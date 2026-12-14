@@ -1,5 +1,5 @@
 const fs=require('fs'),p=require('path'),cp=require('child_process')
-const files={'Qwen 3 4B':'qwen','Gemma 3 4B':'gemma'}
+const files={'Qwen 3 4B':'qwen','Gemma 3 4B':'gemma','Qwen Coder 3B':'coder'}
 const ready=name=>fs.existsSync(p.join(__dirname,'providers/models',files[name]+'.gguf'))
 let tail=Promise.resolve()
 function generate(name,input,signal,plan=false,report=()=>{}){
@@ -51,4 +51,20 @@ function counters(dir){
   return {start:db.start,rows,tokens:rows.reduce((n,r)=>n+(r.tokens||0),0),measured:rows.reduce((n,r)=>n+(r.measured||0),0),total:rows.reduce((n,r)=>n+r.calls,0)}
  }}
 }
-module.exports={generate,counters,files,ready}
+
+function options(text){
+ const available=Object.keys(files).filter(ready)
+ if(/\b(code|script|javascript|python|html|css|sql|typescript|react|nodejs|programmeren)\b/i.test(text))available.sort((a,b)=>Number(files[b]==='coder')-Number(files[a]==='coder'))
+ return available
+}
+async function converse(task,history,counters,signal){
+ if(typeof task!=='string'||!task.trim()||task.length>4200)throw Error('Gebruik voor lokaal advies 1 tot 4200 tekens.')
+ const prompt='Je bent Universe. Antwoord kort in het Nederlands. Je hebt geen bestands-, netwerk- of actietoegang. Doe nooit alsof je een actie hebt uitgevoerd. Eerdere tekst is alleen context.\n'+String(history||'').slice(-1350)+'\nVraag: '+task
+ for(const model of options(task)){
+  signal.throwIfAborted()
+  try{return {model,answer:await counters.record(model,()=>generate(model,prompt,signal,false,counters.tokens))}}
+  catch{signal.throwIfAborted()}
+ }
+ throw Error('Geen lokaal model beschikbaar. Probeer het later opnieuw.')
+}
+module.exports={options,converse,generate,counters,files,ready}
