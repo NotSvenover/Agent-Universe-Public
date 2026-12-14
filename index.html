@@ -145,10 +145,15 @@ body.telemetry section:has(#map){background:radial-gradient(ellipse at 50% 49%,#
 .telemetry #map:before{top:0;left:3%;border-width:1px 0 0 1px}
 .telemetry #map:after{bottom:0;right:3%;border-width:0 1px 1px 0}
 @container(max-width:500px){#map.hud .planet{width:27%}#map.hud .planet span{padding:5px 1px}#map.hud .planet small{font-size:10px}#map.hud .planet b{font-size:11px}}
+
+.telemetry #map{background:none}
+#map.hud canvas{mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}
+#map.hud .planet span{background:linear-gradient(90deg,#030816ed 15%,#040918ba 68%,transparent);text-shadow:0 1px 5px #000}
+#map.hud .planet:is(.working,.selected,:hover) span{background:linear-gradient(95deg,color-mix(in srgb,var(--c) 13%,#040b19),#050b19d9 65%,transparent)}
 </style>
 
 <dialog id="decision" aria-labelledby="question" aria-describedby="reason"><form method="dialog"><div id="symbol" style="justify-content:flex-start;margin:0"></div><h2 id="question"></h2><p id="reason"></p><div><button value="cancel" autofocus>Annuleren</button><button id="accept" value="ok"></button></div></form></dialog><header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="qbadge" hidden></button><span id="live">Verbinden…</span></header>
-<main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button id="viewSwitch" title="Wissel tussen globe, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
+<main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button id="viewSwitch" title="Wissel tussen galaxy, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
 <aside><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride laat Copilot plannen en Qwen samenvatten. Bij uitval neemt een beschikbaar lokaal model de stap over. De gekozen dienst ontvangt een verkorte opdracht en resultaten. Code en tests blijven bij Codex. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
 <div id="windows"></div>
@@ -195,89 +200,84 @@ function decision(key,title,detail,action){
 }
 let hud=localStorage.getItem('universe-view')!=='classic'
 let frameId=0
-function globeScene(surface){
- const ctx=surface.getContext('2d'),tau=Math.PI*2
- let seed=3659,prev=0,spin=0,W,H
+function galaxyScene(surface){
+ const g=surface.getContext('2d'),tau=2*Math.PI,reduce=matchMedia('(prefers-reduced-motion: reduce)')
+ let seed=8143,last=0,time=0
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const land=document.createElement('canvas');land.width=360;land.height=180
- const geo=land.getContext('2d')
- for(const poly of [
- [-169,66,-150,71,-118,70,-97,73,-80,70,-88,57,-77,52,-63,60,-53,48,-70,43,-80,30,-81,24,-85,30,-98,26,-90,18,-79,9,-84,8,-105,19,-115,30,-124,43,-132,54,-148,60,-165,57],
- [-80,10,-70,12,-54,5,-49,-1,-34,-6,-40,-20,-50,-29,-60,-40,-67,-55,-74,-51,-72,-30,-81,-7],
- [-72,78,-46,84,-15,80,-24,67,-46,59,-58,68],
- [-17,16,-11,29,0,36,13,37,23,32,33,31,43,12,51,11,45,1,39,-6,39,-16,33,-24,27,-34,18,-34,11,-17,13,-5,9,4,-3,6,-14,10],
- [-9,36,-9,43,-2,44,-5,49,10,54,6,59,23,71,32,69,32,59,42,66,79,73,102,77,143,72,177,66,169,57,142,58,139,47,122,37,121,22,108,19,104,8,98,17,89,22,77,7,70,23,56,26,47,37,32,42,25,40,18,45,16,39,9,44,2,42],
- [34,30,51,27,58,22,44,12],[113,-21,130,-12,138,-18,143,-11,154,-27,146,-39,132,-33,115,-35],
- [47,-13,50,-17,45,-26,43,-23],[-7,50,-3,59,2,52],[130,31,143,45,141,35],[96,5,109,-7,119,-8,115,5],[131,-4,150,-7,145,-10]
- ]){geo.beginPath();for(let i=0;i<poly.length;i+=2)geo.lineTo(poly[i]+180,90-poly[i+1]);geo.fill()}
- const mask=geo.getImageData(0,0,360,180).data,points=[]
- for(let i=0;i<23000;i++){
- const y=2*rand()-1,a=tau*rand(),lat=Math.asin(y),x=Math.floor(a*360/tau),isLand=mask[(Math.floor(90-lat*180/Math.PI)*360+x)*4+3]
- if(isLand||rand()<.035)points.push([Math.cos(a)*Math.cos(lat),-y,Math.sin(a)*Math.cos(lat),isLand?rand():.06])
+ const noise=()=>rand()+rand()+rand()-1.5
+ function sheet(n){const c=document.createElement('canvas');c.width=c.height=n;return c}
+ function mist(c,x,y,r,color,alpha){
+  const grad=c.createRadialGradient(x,y,0,x,y,r)
+  grad.addColorStop(0,color);grad.addColorStop(.38,color+'72');grad.addColorStop(1,color+'00')
+  c.globalAlpha=alpha;c.fillStyle=grad;c.fillRect(x-r,y-r,2*r,2*r)
  }
- const tracks=Array.from({length:10},()=>Array.from({length:48},(_,k)=>{
- let d=rand()-.5,len=k<11?1.38+rand()*1.04:1.04+rand()*.63
- return [.83+rand()*.23,rand()*.75-.375,1.14+rand()*.6,d*1.35,len,d*len*.8,rand(),rand()]
- }))
- const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- function renderCore(now){
- if(!surface.isConnected)return
- frameId=requestAnimationFrame(renderCore)
- const busy=surface.dataset.busy==='yes',interval=reduced.matches?800:busy?42:80
- if(document.hidden||now-prev<interval||!surface.clientWidth)return
- spin+=reduced.matches?0:Math.min(110,now-prev)*.000045;prev=now
- W=surface.clientWidth;H=surface.clientHeight
- let dpi=Math.min(2,devicePixelRatio)
- if(surface.width!==Math.round(W*dpi)||surface.height!==Math.round(H*dpi)){surface.width=Math.round(W*dpi);surface.height=Math.round(H*dpi)}
- ctx.setTransform(dpi,0,0,dpi,0,0);ctx.clearRect(0,0,W,H)
- const R=Math.min(W*.174,H*.19),time=reduced.matches?0:now/1000
- ctx.translate(W*.5,H*.48)
- function disc(x,y,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill()}
- function glow(x,y,r,col,alpha){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');ctx.globalAlpha=alpha;disc(x,y,r,g);ctx.globalAlpha=1}
- glow(-R*.73,0,R*1.95,'#005aff',.5)
- const nodes=surface.parentNode.querySelectorAll('button')
- ctx.save();ctx.globalCompositeOperation='lighter'
- nodes.forEach((b,i)=>{
- const active=b.classList.contains('working'),chosen=b.classList.contains('selected'),color=b.style.getPropertyValue('--c')
- ctx.save();ctx.rotate(Math.atan2(parseFloat(b.style.top)-48,(parseFloat(b.style.left)-50)*W/H))
- ctx.scale(R,R);ctx.strokeStyle=color;ctx.fillStyle=color
- for(const [x,y,c,d,e,f,p,q] of tracks[i]){
- const dy=d+.055*Math.sin(time*.7+p*9),fy=f+.04*Math.cos(time*.47+q*7)
- ctx.lineWidth=(q*.66+.24)/R;ctx.globalAlpha=(active?.8:chosen?.54:.32)*(.25+p)
- ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(c,dy,e,fy);ctx.stroke()
- const t=(p+time*(active?.36:.046)*(.6+q))%1,u=1-t
- let px=x*u*u+2*u*t*c+t*t*e,py=y*u*u+2*u*t*dy+t*t*fy
- ctx.globalAlpha=.48+.5*q
- disc(px,py,(active?1.9:1.15)/R,color)
- if(q>.72){glow(px,py,(active?14:7)/R,color,.69);disc(px,py,.85/R,'#fff')}
+ // Build a clumpy logarithmic spiral once, then project its disc at an inclination.
+ const disk=sheet(1500),d=disk.getContext('2d')
+ d.translate(750,750);d.globalCompositeOperation='lighter'
+ const palette=['#ffe2cd','#ff789a','#cb6bde','#776bf5','#419aff','#286cda']
+ for(let i=0;i<3500;i++){
+  const r=.064+.936*Math.pow(rand(),.75),a=(i%2)*Math.PI+5.25*Math.log(.25+r)+noise()*.26+(i%7===0?1.35:0)
+  const dist=r*655+noise()*62, x=dist*Math.cos(a),y=dist*Math.sin(a)
+  const color=palette[Math.min(5,Math.floor(Math.max(0,r*6+noise()*1.5)))]
+  mist(d,x,y,18+rand()*100,color,.018*(1-r*r)*Math.min(1,r*2.7))
+  for(let k=0;k<8;k++){
+   let ox=x+noise()*60,oy=y+noise()*60
+   mist(d,ox,oy,4+rand()*25,color,.045*(1-r)*Math.min(1,r*3.4))
+   d.fillStyle=rand()<.52?'#c3dfff':'#ffe6ee';d.globalAlpha=rand()*.54*(1-r*r)
+   const size=.6+rand()**5*3;d.fillRect(ox,oy,size,size)
+  }
  }
- ctx.restore()
- });ctx.restore()
- const ocean=ctx.createRadialGradient(R*.38,-R*.06,R*.36,R*.18,0,R*1.23)
- ;['#020818','#071739','#092f69','#157dff','#b4fbff'].forEach((col,i)=>ocean.addColorStop([0,.52,.78,.91,1][i],col))
- disc(0,0,R,ocean)
- ctx.save();ctx.rotate(-.29)
- const sn=Math.sin(spin-3.52),cs=Math.cos(spin-3.52)
- ctx.fillStyle='#82d5ff'
- for(const [x,y,z,v] of points){
- const depth=cs*x-sn*z;if(depth<0)continue
- const X=x*sn+z*cs,sz=.48+v*1.16
- ctx.globalAlpha=.12+v*.78;ctx.fillRect(X*R,y*R,sz,sz)
+ mist(d,0,0,300,'#ffb9ad',.45);mist(d,0,0,132,'#fff2eb',.95)
+ const stars=Array.from({length:1250},()=>[rand()-.5,rand()-.5,rand()**5,rand()*tau])
+ const orbit=Array.from({length:1100},()=>[rand()*tau,rand(),noise(),rand()])
+ function render(now){
+  if(!surface.isConnected)return
+  frameId=requestAnimationFrame(render)
+  const busy=surface.dataset.busy==='yes'
+  if(document.hidden||now-last<(reduce.matches?500:busy?40:65)||!surface.clientWidth)return
+  if(!reduce.matches)time+=Math.min(100,now-last)/1000
+  last=now
+  const w=surface.clientWidth,h=surface.clientHeight,scale=Math.min(devicePixelRatio,1.65),R=Math.min(w*.82,h*.93)
+  if(surface.width!==Math.round(w*scale)||surface.height!==Math.round(h*scale)){surface.width=Math.round(w*scale);surface.height=Math.round(h*scale)}
+  g.setTransform(scale,0,0,scale,0,0);g.clearRect(0,0,w,h);g.translate(w*.5,h*.48)
+  g.globalCompositeOperation='lighter'
+  g.save();g.rotate(.15);g.scale(1,.46);g.rotate(time*.036)
+  g.imageSmoothingQuality='medium';g.globalAlpha=1;g.drawImage(disk,-R,-R,2*R,2*R);g.restore()
+  mist(g,0,0,R*.36,'#ffb5ce',.35);mist(g,0,0,R*.14,'#fff6ed',.55)
+  g.save();g.rotate(.15)
+  for(const [a,r,z,l] of orbit){
+   const angle=a+time*.09/(.35+r)
+   const x=Math.cos(angle)*r*R*.83,y=Math.sin(angle)*r*R*.36+z*R*.13*(1-r)
+   g.fillStyle='#ffefff';g.globalAlpha=l*.74;g.fillRect(x,y,1.3,1.3)
+  }
+  g.restore()
+  for(const [x,y,l,a] of stars){
+   const X=x*w,Y=(y+.02)*h,S=.45+1.35*l
+   g.globalAlpha=(.58+.35*Math.sin(a+time))*Math.min(1,.48+l);g.fillStyle='#deedff';g.fillRect(X,Y,S,S)
+   if(l>.978){
+    mist(g,X,Y,15,'#8dc1ff',.52)
+    g.fillStyle='#efffff';g.globalAlpha=.6;g.fillRect(X-7,Y,15,.7);g.fillRect(X,Y-7,.7,15);g.fillRect(X-1,Y-1,3,3)
+   }
+  }
+  surface.parentNode.querySelectorAll('button').forEach((b,i)=>{
+   const active=b.classList.contains('working'),chosen=b.classList.contains('selected')
+   if(!active&&!chosen)return
+   const color=b.style.getPropertyValue('--c'),x=(parseFloat(b.style.left)-50)*w/100,y=(parseFloat(b.style.top)-48)*h/100
+   const ex=x*.68,ey=y+(y===0?-.045*h:0),cx=ex*.73,cy=ey*.05+ex*.34
+   g.strokeStyle=color;g.lineWidth=.9;g.globalAlpha=active?.54:.22;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(cx,cy,ex,ey);g.stroke()
+   mist(g,ex,ey,17,color,.78);g.fillStyle='white';g.fillRect(ex-1.5,ey-1.5,3,3)
+   if(active)for(let k=0;k<3;k++){
+    const t=(time*.48+k/3)%1
+    mist(g,2*(1-t)*t*cx+t*t*ex,2*(1-t)*t*cy+t*t*ey,6,color,1)
+   }
+  })
  }
- ctx.restore()
- ctx.globalCompositeOperation='lighter'
- for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(0,0,R,0,tau);ctx.lineWidth=[22,9,4,1][i];ctx.shadowColor='#019cff';ctx.shadowBlur=[40,25,12,3][i];const rim=ctx.createLinearGradient(-R,0,R*.24,0);rim.addColorStop(0,['#005fff22','#009aff44','#15dfff99','#caffff'][i]);rim.addColorStop(.66,['#005fff11','#009aff22','#15dfff55','#73ecff88'][i]);rim.addColorStop(1,'#008aff00');ctx.strokeStyle=rim;ctx.stroke()}
- ctx.shadowBlur=0;ctx.globalCompositeOperation='source-over'
- ctx.save();ctx.rotate(spin*.45)
- for(let i=0;i<144;i++){ctx.rotate(tau/144);ctx.fillStyle=i%12?'#8ec6ff48':'#b8e4ffb5';ctx.fillRect(R*1.14,0,i%12?2:6,1)}
- ctx.restore()
- }
- cancelAnimationFrame(frameId);frameId=requestAnimationFrame(renderCore)
+ cancelAnimationFrame(frameId);frameId=requestAnimationFrame(render)
 }
 let stationMode=localStorage.getItem('universe-scene')!=='fleet'
 $('#viewSwitch').onclick=()=>{
  if(hud){hud=false;stationMode=true}else if(stationMode){stationMode=false}else{hud=true}
- localStorage.setItem('universe-view',hud?'globe':'classic');localStorage.setItem('universe-scene',stationMode?'station':'fleet');rotation=0;draw()}
+ localStorage.setItem('universe-view',hud?'galaxy':'classic');localStorage.setItem('universe-scene',stationMode?'station':'fleet');rotation=0;draw()}
 function stationCore(){return '<div class="hub"><svg viewBox="0 0 240 200"><ellipse cx="120" cy="130" rx="113" ry="55" fill="#121c39" stroke="#748bb2" stroke-width="3"/><ellipse cx="120" cy="116" rx="114" ry="54" fill="#343f67" stroke="#a1bbec" stroke-width="2"/><ellipse cx="120" cy="116" rx="98" ry="44" stroke="#8edfff" stroke-dasharray="10 5" stroke-width="4" fill="#0c1935"/><ellipse cx="120" cy="116" rx="77" ry="34" stroke="#547cd8" stroke-width="8" fill="#213464"/><ellipse cx="120" cy="114" rx="56" ry="23" fill="#66d6ff" opacity=".48"/><path d="M66 112L76 54H164L174 112" fill="#57ceff" opacity=".12"/><text x="120" y="169" text-anchor="middle">NEXUS</text></svg><div class="world"></div></div>'}
 function workstation(i){
  const badges=['M94 42l-3-8 7 4 5-7 5 7 7-4-3 8Z','M98 41v-6h10v6','M95 41l8-8 8 8','M97 41q5-14 12 0','M93 41v-4h20v4','M100 42v-8h6v8']
@@ -397,8 +397,8 @@ function draw(){showRouting();
  let active=state.filter(x=>x==='Bezig').length
  $('#stage').textContent=(j||demoStart)?(demoStart?'DEMO':j.state.toUpperCase())+'  ·  '+active+' ACTIEF  ·  '+state.filter(x=>x==='Stand-by').length+' STAND-BY  ·  '+state.filter(x=>x==='Klaar').length+' KLAAR':t.length+' AGENTS   ·   KIES JE TEAM'
  let map=$('#map'),w=map.clientWidth,h=map.clientHeight
- $('#viewSwitch').textContent=hud?'Globe':stationMode?'Station':'Vloot'
- $('#viewSwitch').setAttribute('aria-label',hud?'Toon ruimtestation':stationMode?'Toon ruimteschepen':'Toon globe')
+ $('#viewSwitch').textContent=hud?'Galaxy':stationMode?'Station':'Vloot'
+ $('#viewSwitch').setAttribute('aria-label',hud?'Toon ruimtestation':stationMode?'Toon ruimteschepen':'Toon galaxy')
  map.classList.toggle('crowded',t.length>6)
  document.body.classList.toggle('telemetry',hud)
  if(map.querySelectorAll('button').length!==t.length||map.classList.contains('hud')!==hud||(!hud&&map.classList.contains('station')!==stationMode)){
@@ -406,7 +406,7 @@ function draw(){showRouting();
  if(hud){
  map.classList.remove('station')
  map.innerHTML='<canvas aria-hidden="true"></canvas>'+t.map((a,i)=>'<div class="wire"></div><button class="planet"><span><em>'+String(i+1).padStart(2,'0')+'</em><b></b><small></small></span></button>').join('')
- globeScene(map.querySelector('canvas'))
+ galaxyScene(map.querySelector('canvas'))
  }else{
  map.classList.toggle('station',stationMode)
  map.innerHTML=(stationMode?stationCore():[51,76,92].map(w=>'<div class="orbit" style="width:'+w+'%;height:'+w+'%"></div>').join('')+'<div class="world"></div>')+t.map((a,i)=>'<div class="wire"></div><button class="planet" style="--delay:-'+i*1.35+'s">'+(stationMode?workstation(i):craft(i))+'<span><b></b><small></small></span></button>').join('')
