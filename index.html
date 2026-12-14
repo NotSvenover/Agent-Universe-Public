@@ -43,9 +43,36 @@ aside{background:linear-gradient(165deg,#11172b,#090d19 68%)}
 #speak[aria-pressed=true]{color:#ffbaba;background:#542235}
 #voiceInfo{font-size:12px;color:#bfd0ef}
 #mix:not([hidden]){display:flex;gap:3px;height:8px;overflow:hidden;border-radius:8px;margin:12px 0}
+
+section:has(#map){background:radial-gradient(ellipse at 42% 52%,#20275a66,transparent 58%),#040716}
+#map .orbit{border-color:#9cbeff30;box-shadow:0 0 34px #627af008}
+#map .orbit:after{content:'';position:absolute;left:50%;top:-2px;width:4px;height:4px;border-radius:50%;background:#bae6ff;box-shadow:0 0 10px 2px #6899ff}
+#map .world{background:radial-gradient(circle at 73% 80%,#040414 12%,#100e37d8 40%,transparent 71%),radial-gradient(ellipse at 23% 10%,#f1ffff,transparent 37%),repeating-linear-gradient(161deg,#537bef,#645bd3 5%,#8a6ae9 9%,#40c6df 14%,#4670e3 17%);box-shadow:inset 4px 5px 12px #a1ffff,inset -2px -3px 7px #6247c5,0 0 38px #586def80,0 0 110px #7048e952}
+#map .world:before{border-width:3px;box-shadow:0 1px 5px #84a1ff,0 4px #cfbaff88,0 6px #7588e844,0 10px #beaaff33}
+.craft{display:block;width:clamp(46px,14cqmin,94px);max-width:95%;margin:auto;filter:drop-shadow(0 4px 8px #0009);animation:drift 4.8s ease-in-out var(--delay) infinite alternate}
+.craft svg{display:block;width:100%;overflow:visible}
+.craft .engine{fill:var(--c);filter:drop-shadow(0 0 4px var(--c));opacity:.48}
+.working .engine{animation:thrust .48s infinite alternate}
+.working .craft,.selected .craft{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--c) 44%,transparent))}
+@keyframes drift{to{transform:translateY(-5px) rotate(3deg)}}
+@keyframes thrust{to{opacity:1;transform:translateY(3px)}}
+#map .planet span{border-radius:11px;background:#080d20ee;padding:5px 10px}
+#map .planet:focus-visible,button:focus-visible{outline:2px solid #8ceadc;outline-offset:3px}
+#decision{color:#f5f7ff;background:radial-gradient(ellipse at 0 0,#223257,transparent 60%),#101529;border:1px solid #879bd647;padding:26px;border-radius:23px;width:min(420px,92vw);box-shadow:0 30px 100px #000a}
+#decision::backdrop{background:#020513b8;backdrop-filter:blur(7px)}
+#decision h2{margin:14px 0 8px;font-size:21px}
+#decision p{line-height:1.55;color:#c5d0ed;overflow-wrap:anywhere}
+#decision form>div{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+#decision button{width:auto;margin:0;padding:10px 17px;border-radius:12px}
+#decision .danger{background:#ff99a8;color:#300d19}
+#decision svg{width:26px;height:26px;color:#99eadd}
+.uiGlyph{vertical-align:-3px;margin-right:6px;pointer-events:none}
+#tabs{flex-wrap:wrap}
+#tabs button{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#map *,#dust,#map *:after{animation:none!important;transition:none!important}}
 </style>
 
-<header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="qbadge" hidden></button><span id="live">Verbinden…</span></header>
+<dialog id="decision" aria-labelledby="question" aria-describedby="reason"><form method="dialog"><div id="symbol" style="justify-content:flex-start;margin:0"></div><h2 id="question"></h2><p id="reason"></p><div><button value="cancel" autofocus>Annuleren</button><button id="accept" value="ok"></button></div></form></dialog><header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="qbadge" hidden></button><span id="live">Verbinden…</span></header>
 <main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
 <aside><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride laat Copilot plannen en Qwen samenvatten. Bij uitval neemt een beschikbaar lokaal model de stap over. De gekozen dienst ontvangt een verkorte opdracht en resultaten. Code en tests blijven bij Codex. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
@@ -63,7 +90,7 @@ aside{background:linear-gradient(165deg,#11172b,#090d19 68%)}
 <div id="msg"></div><div id="edit">
 <label>Projectnaam<input id="blankName" maxlength="60" placeholder="Naam voor een lege projectchat"></label><button id="newBlank">＋ Project toevoegen</button><br><small>OF START MET EEN OPDRACHT</small><h2>Wat wil je maken?</h2>
 <textarea id="task" rows="4" maxlength="36000" placeholder="Bijv. Ontwerp een app voor mijn sportclub en schrijf de code voor de startpagina."></textarea>
-<div id="smartNote" class="policy"><b>Slimme modelkeuze</b><p>Luna voor lichte taken, 6.1 Sol voor code en 6.2 Sol voor moeilijkere code. Maximaal één specialist krijgt 6.3 Astra voor complex, essentieel werk.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">Bij starten krijgen de Codex-agents netwerktoegang en mogen ze in een nieuwe projectmap code uitvoeren, bestanden wijzigen en lokale pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen het kopje ‘Gedeeld met agents’ van deze missie wordt met de gekozen modellen gedeeld. Actieve agents maken hun stap af als je de limiet verlaagt.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een robot om zijn rol of model te wijzigen.</p>
+<div id="smartNote" class="policy"><b>Slimme modelkeuze</b><p>Luna voor lichte taken, 6.1 Sol voor code en 6.2 Sol voor moeilijkere code. Maximaal één specialist krijgt 6.3 Astra voor complex, essentieel werk.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">Bij starten krijgen de Codex-agents netwerktoegang en mogen ze in een nieuwe projectmap code uitvoeren, bestanden wijzigen en lokale pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen het kopje ‘Gedeeld met agents’ van deze missie wordt met de gekozen modellen gedeeld. Actieve agents maken hun stap af als je de limiet verlaagt.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een ruimteschip om zijn rol of model te wijzigen.</p>
 <h3 id="agent"></h3>
 <div id="manual"><label>Naam<input id="name" maxlength="32"></label>
 
@@ -81,7 +108,27 @@ aside{background:linear-gradient(165deg,#11172b,#090d19 68%)}
 </div>
 <div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
 <script>const $=s=>document.querySelector(s),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function sky(){let c=$('canvas'),g=c.getContext('2d');c.width=c.parentElement.clientWidth;c.height=c.parentElement.clientHeight;for(let i=0;i<1600;i++){g.fillStyle='rgba(204,222,255,'+Math.random()**3+')';let d=Math.random()*1.7;g.fillRect(Math.random()*c.width,Math.random()*c.height,d,d)}}
+const glyphs={trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',rename:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',toChat:'M3 4h18v13H9l-6 4zM7 9h10M7 13h6',toAgent:'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',speak:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3',chatStop:'M5 5h14v14H5z'}
+function glyph(key){return '<svg class="uiGlyph" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[key]+'"/></svg>'}
+for(const key of Object.keys(glyphs))$('#'+key).insertAdjacentHTML('afterbegin',glyph(key))
+function decision(key,title,detail,action){
+ const d=$('#decision');if(d.open)return Promise.resolve(false)
+ $('#question').textContent=title;$('#reason').textContent=detail;$('#symbol').innerHTML=glyph(key)
+ $('#accept').textContent=action;$('#accept').className=key==='speak'?'primary':'danger'
+ d.returnValue='cancel';d.showModal()
+ return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='ok'),{once:true}))
+}
+function craft(i){
+ const wing=['M47 29L12 57 5 83 42 70Z','M43 32L8 16 19 67 42 78Z','M44 23L21 45 4 46 12 70 40 67Z','M42 43L9 29 5 54 39 76Z','M44 18L13 43 7 75 40 57Z','M39 34L22 20 9 78 40 70Z'][i%6]
+ const side='<path d="'+wing+'" fill="#8099c4" stroke="#d7eaff" stroke-width="1.4"/><path d="M37 46L18 55 15 67 40 59Z" fill="currentColor"/><path d="M22 40l6-10 5 10v32H22Z" fill="#263859" stroke="#acc5ed"/><path class="engine" d="M23 73h9l-5 14Z"/>'
+ return '<div class="craft" aria-hidden="true"><svg viewBox="0 0 100 100" style="color:var(--c)">'+side+'<g transform="translate(100 0) scale(-1 1)">'+side+'</g><path class="engine" d="M42 74h16l-8 22Z"/><path d="M50 6Q30 34 36 66L42 78H58L64 66Q70 34 50 6" fill="#d9e7ff"/><path d="M50 6V78H58L64 66Q70 34 50 6" fill="#7893be"/><path d="M50 20Q38 32 41 49L50 54 59 49Q62 32 50 20" fill="#101931" stroke="#e0faff"/><path d="M50 25L44 39 50 45 56 39Z" fill="currentColor"/><path d="M43 61h14m-13 6h12" stroke="#263c67" stroke-width="3"/></svg></div>'
+}
+function sky(){let c=$('canvas'),g=c.getContext('2d');c.width=c.parentElement.clientWidth;c.height=c.parentElement.clientHeight;g.globalCompositeOperation='lighter'
+for(let i=0;i<76;i++){
+ const u=i/76,x=c.width*u,y=c.height*(.84-.68*u+.13*Math.sin(i*12)),r=Math.max(1,c.width*.18)
+ const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,i%3?'#573ec50e':'#167eb719');grad.addColorStop(1,'#00000000');g.fillStyle=grad;g.fillRect(x-r,y-r,2*r,2*r)
+}
+for(let i=0;i<1600;i++){g.fillStyle='rgba(204,222,255,'+Math.random()**3+')';let d=Math.random()*1.7;g.fillRect(Math.random()*c.width,Math.random()*c.height,d,d)}}
 sky();onresize=sky
 let ready=false;let jobs=[],team=[],models=[],busy=[],id='',index=0,previous='',roles=[],sending=false
 const url=location.pathname, colors=['#66eddf','#b19aff','#739eff','#ff9cc5','#ffc977','#92dfff','#da94ff','#79eba8','#f89973','#89a3ff']
@@ -126,7 +173,7 @@ function panelExtras(){
  document.querySelectorAll('[data-unqueue]').forEach(b=>b.onclick=()=>action({op:'dequeue',key:b.dataset.unqueue,id:r}))
  }
 }
-$('#trash').onclick=async()=>{let r=focused;if(confirm('“'+projectName(r)+'” naar de prullenbak verplaatsen? Je kunt het project herstellen. Bestanden blijven bewaard.')){await action({op:'trash',id:r});if(!rootJob(r))choose(jobs[0]?.id||'')}}
+$('#trash').onclick=async()=>{let r=focused;if(await decision('trash','Project verwijderen?','“'+projectName(r)+'” naar de prullenbak verplaatsen? Je kunt het project herstellen. Bestanden blijven bewaard.','Verplaatsen')){await action({op:'trash',id:r});if(!rootJob(r))choose(jobs[0]?.id||'')}}
 $('#newBlank').onclick=async()=>{const task=$('#blankName').value.trim();if(task){await action({op:'create',task});$('#blankName').value=''}else $('#blankName').focus()}
 $('#blankName').onkeydown=e=>{if(e.key==='Enter')$('#newBlank').click()}
 $('#wide').onclick=()=>{document.body.classList.toggle('wide');sky();draw()}
@@ -142,7 +189,7 @@ $('#queueMsg').onclick=async()=>{
  await load()
  }catch(e){$('#msg').textContent=e.message}finally{$('#queueMsg').disabled=false}
 }
-$('#chatStop').onclick=()=>{if(confirm('Deze opdracht stoppen? De wachtrij wacht dan op je beslissing.'))action({op:'stop',id})}
+$('#chatStop').onclick=async()=>{const target=id;if(await decision('chatStop','Opdracht stoppen?','De wachtrij wacht daarna op je beslissing.','Stoppen'))action({op:'stop',id:target})}
 $('#message').addEventListener('input',()=>{let m=$('#message');m.style.height='auto';m.style.height=Math.min(170,m.scrollHeight+3)+'px'})
 function glow(){
  const box=$('#dust')
@@ -162,7 +209,7 @@ function draw(){showRouting();
  $('#stage').textContent=(j||demoStart)?(demoStart?'DEMO':j.state.toUpperCase())+'  ·  '+active+' ACTIEF  ·  '+state.filter(x=>x==='Stand-by').length+' STAND-BY  ·  '+state.filter(x=>x==='Klaar').length+' KLAAR':t.length+' AGENTS   ·   KIES JE TEAM'
  let map=$('#map'),w=map.clientWidth,h=map.clientHeight
  if(map.querySelectorAll('button').length!==t.length){
- map.innerHTML=[51,76,92].map(w=>'<div class="orbit" style="width:'+w+'%;height:'+w+'%"></div>').join('')+'<div class="world"></div>'+t.map((a,i)=>'<div class="wire"></div><button class="planet" style="--delay:-'+i*1.35+'s"><div class="bot"><i class="jet"></i><i class="arm"></i><i class="arm r"></i><i class="body"></i><i class="head"><i class="antenna"></i><i class="face"><i class="eyes"></i></i></i></div><span><b></b><small></small></span></button>').join('')
+ map.innerHTML=[51,76,92].map(w=>'<div class="orbit" style="width:'+w+'%;height:'+w+'%"></div>').join('')+'<div class="world"></div>'+t.map((a,i)=>'<div class="wire"></div><button class="planet" style="--delay:-'+i*1.35+'s">'+craft(i)+'<span><b></b><small></small></span></button>').join('')
  }
  let wires=map.querySelectorAll('.wire')
  map.querySelectorAll('button').forEach((b,i)=>{
@@ -278,7 +325,7 @@ function settings(){
  $('#smartNote').hidden=!automatic();if(!models.includes('gpt-6.3-astra'))$('#smartNote p').textContent='Desktopmodellen niet beschikbaar. Luna, 6.1 Sol en 6 Astra worden gebruikt.'
  $('#tip').hidden=automatic()
  $('#teamHead').hidden=automatic()
- $('#tip').textContent=automatic()?'De Commander kiest 2–5 specialisten. De robots tonen de beschikbare modellen.':'Kies een robot om zijn rol of model te wijzigen.'
+ $('#tip').textContent=automatic()?'De Commander kiest 2–5 specialisten. De ruimteschepen tonen de beschikbare modellen.':'Kies een ruimteschip om zijn rol of model te wijzigen.'
  $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':team.length+' modelaanroepen per missie'
 }
 function flow(j){
@@ -382,15 +429,15 @@ function hint(){
 let voice=null
 function cancelVoice(){
  const old=voice; voice=null;old?.abort()
- $('#speak').setAttribute('aria-pressed','false');$('#speak').textContent='Dicteren';$('#voiceInfo').textContent=''
+ $('#speak').setAttribute('aria-pressed','false');$('#speak').innerHTML=glyph('speak')+'Dicteren';$('#voiceInfo').textContent=''
 }
-$('#speak').onclick=()=>{
+$('#speak').onclick=async()=>{
  if(voice){voice.stop();return}
  const input=$('#message'),Speech=window.SpeechRecognition||window.webkitSpeechRecognition
  input.focus()
  if(!Speech){$('#voiceInfo').textContent='Gebruik Win + H om te dicteren.';return}
  if(!sessionStorage.voiceOk){
- if(!confirm('Je browser kan audio naar zijn spraakdienst sturen. Dicteren starten?'))return
+ if(!await decision('speak','Dicteren starten?','Je browser kan audio naar zijn spraakdienst sturen. Controleer je tekst voor je die verstuurt.','Dicteren'))return;input.focus()
  sessionStorage.voiceOk='1'
  }
  const rec=voice=new Speech(),target=focused
