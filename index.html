@@ -70,10 +70,58 @@ section:has(#map){background:radial-gradient(ellipse at 42% 52%,#20275a66,transp
 #tabs{flex-wrap:wrap}
 #tabs button{white-space:nowrap}
 @media(prefers-reduced-motion:reduce){#map *,#dust,#map *:after{animation:none!important;transition:none!important}}
+
+footer #viewSwitch{width:auto;padding:7px 12px;border-radius:20px;font-size:12px;color:#b9f4f4;background:#101b31}
+#map.station .planet{width:min(32cqw,39cqh);isolation:isolate;overflow:visible}
+#map.station .planet:hover{background:none}
+#map.station .planet span{position:absolute;bottom:1%;left:50%;transform:translateX(-50%);background:linear-gradient(145deg,#17263bfa,#090f21fa);box-shadow:0 6px 13px #0006;max-width:100%;padding:5px 10px;line-height:1.16;border-color:#94b4df38}
+#map.station .planet b{font-size:clamp(10px,1.9cqmin,14px)}
+#map.station .planet small{font-size:clamp(9px,1.5cqmin,12px);color:#bfcbdf}
+#map.station .planet:is(.working,:hover,.selected) span{border-color:var(--c)}
+#map.station .planet.working small{color:#8dfadc}
+#map.station .planet.error small{color:#ff9684}
+.deck{width:100%;display:block;overflow:visible;color:var(--c)}
+.deck .person{transform:translate(-23px,-4px);transition:transform 1.2s ease}
+.working .deck .person{transform:translate(1px,5px)}
+.done .deck .person{transform:translate(-12px,0)}
+.deck .helmet{animation:breathe 3s var(--delay) ease-in-out infinite alternate}
+.deck .suit{animation:stroll 6s var(--delay) ease-in-out infinite alternate}
+.working .deck .suit,.done .deck .suit{animation:none}
+.working .glove{animation:keys .28s infinite alternate}
+.working .glove.alt{animation-delay:-.28s}
+.deck .screen{opacity:.42}
+.working .screen,.selected .screen{opacity:1;filter:drop-shadow(0 0 4px var(--c))}
+.working .scan{animation:scan 1.7s linear infinite}
+.done .helmet{animation:none}
+.planet:hover .helmet{transform:translateY(-3px)}
+#map.station .wire{display:block;position:absolute;top:48%;left:50%;transform-origin:left center;height:clamp(9px,2cqmin,21px);margin-top:-1cqmin;border-block:2px solid #53648a;background:repeating-linear-gradient(90deg,#243452 0 13px,#141f39 13px 15px);box-shadow:0 5px #0e162a,0 6px #34415f;z-index:0}
+#map.station .wire.path:after{top:36%}
+.station .hub{position:absolute;width:min(34cqw,36cqh);top:48%;left:50%;transform:translate(-50%,-50%);z-index:1;pointer-events:none}
+.station .hub svg{display:block;width:100%;overflow:visible}
+.station .hub .world{width:44%;top:38%;animation:hologram 4s ease-in-out infinite alternate}
+.station .hub .world:before{border-width:2px}
+.station .hub text{font:bold 10px monospace;letter-spacing:2px;fill:#bdfbff}
+#map.station.crowded .planet{width:min(25cqw,28cqh)}
+#map.station.crowded .hub{width:min(24cqw,24cqh)}
+@keyframes hologram{to{translate:0 -5px}}
+@keyframes breathe{to{transform:translateY(-2px) rotate(1deg)}}
+@keyframes keys{to{transform:translateY(4px)}}
+@keyframes scan{to{transform:translateY(19px)}}
+@keyframes stroll{0%,20%{transform:translate(0,0)}45%{transform:translate(-7px,-3px)}65%,100%{transform:translate(-16px,1px)}}
+@container(max-width:480px){#map.station .planet span{padding:3px 5px;bottom:-12%}#map.station .planet small{font-size:9px}}
+@media(max-width:620px){footer{gap:4px}footer #stage{font-size:9px;letter-spacing:.3px}footer button{flex-shrink:0}}
+@media(prefers-reduced-motion:reduce){#map.station *{animation:none!important;transition:none!important}}
+
+#map.station .working{z-index:3}
+#map.station .working:before{content:attr(data-activity);position:absolute;top:-3%;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;background:#d6fff5;color:#092738;font-weight:650;font-size:clamp(10px,1.58cqmin,12px);padding:4px 9px;border-radius:12px;box-shadow:0 2px 15px #8dfadc30}
+#map.station .working:after{content:'';position:absolute;top:calc(-3% + 19px);left:47%;border:5px solid transparent;border-top-color:#d6fff5}
+@container(max-width:500px){#map.station .working:before{top:-11%;padding:2px 5px}#map.station .working:after{display:none}}
+#map.station.crowded .working:before{top:-9%;padding:2px 5px}
+#map.station.crowded .working:after{display:none}
 </style>
 
 <dialog id="decision" aria-labelledby="question" aria-describedby="reason"><form method="dialog"><div id="symbol" style="justify-content:flex-start;margin:0"></div><h2 id="question"></h2><p id="reason"></p><div><button value="cancel" autofocus>Annuleren</button><button id="accept" value="ok"></button></div></form></dialog><header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="qbadge" hidden></button><span id="live">Verbinden…</span></header>
-<main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
+<main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button id="viewSwitch" title="Wissel tussen ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
 <aside><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride laat Copilot plannen en Qwen samenvatten. Bij uitval neemt een beschikbaar lokaal model de stap over. De gekozen dienst ontvangt een verkorte opdracht en resultaten. Code en tests blijven bij Codex. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
 <div id="windows"></div>
@@ -90,7 +138,7 @@ section:has(#map){background:radial-gradient(ellipse at 42% 52%,#20275a66,transp
 <div id="msg"></div><div id="edit">
 <label>Projectnaam<input id="blankName" maxlength="60" placeholder="Naam voor een lege projectchat"></label><button id="newBlank">＋ Project toevoegen</button><br><small>OF START MET EEN OPDRACHT</small><h2>Wat wil je maken?</h2>
 <textarea id="task" rows="4" maxlength="36000" placeholder="Bijv. Ontwerp een app voor mijn sportclub en schrijf de code voor de startpagina."></textarea>
-<div id="smartNote" class="policy"><b>Slimme modelkeuze</b><p>Luna voor lichte taken, 6.1 Sol voor code en 6.2 Sol voor moeilijkere code. Maximaal één specialist krijgt 6.3 Astra voor complex, essentieel werk.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">Bij starten krijgen de Codex-agents netwerktoegang en mogen ze in een nieuwe projectmap code uitvoeren, bestanden wijzigen en lokale pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen het kopje ‘Gedeeld met agents’ van deze missie wordt met de gekozen modellen gedeeld. Actieve agents maken hun stap af als je de limiet verlaagt.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een ruimteschip om zijn rol of model te wijzigen.</p>
+<div id="smartNote" class="policy"><b>Slimme modelkeuze</b><p>Luna voor lichte taken, 6.1 Sol voor code en 6.2 Sol voor moeilijkere code. Maximaal één specialist krijgt 6.3 Astra voor complex, essentieel werk.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">Bij starten krijgen de Codex-agents netwerktoegang en mogen ze in een nieuwe projectmap code uitvoeren, bestanden wijzigen en lokale pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen het kopje ‘Gedeeld met agents’ van deze missie wordt met de gekozen modellen gedeeld. Actieve agents maken hun stap af als je de limiet verlaagt.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een agent om zijn rol of model te wijzigen.</p>
 <h3 id="agent"></h3>
 <div id="manual"><label>Naam<input id="name" maxlength="32"></label>
 
@@ -117,6 +165,37 @@ function decision(key,title,detail,action){
  $('#accept').textContent=action;$('#accept').className=key==='speak'?'primary':'danger'
  d.returnValue='cancel';d.showModal()
  return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='ok'),{once:true}))
+}
+let stationMode=localStorage.getItem('universe-scene')!=='fleet'
+$('#viewSwitch').onclick=()=>{stationMode=!stationMode;localStorage.setItem('universe-scene',stationMode?'station':'fleet');rotation=0;draw()}
+function stationCore(){return '<div class="hub"><svg viewBox="0 0 240 200"><ellipse cx="120" cy="130" rx="113" ry="55" fill="#121c39" stroke="#748bb2" stroke-width="3"/><ellipse cx="120" cy="116" rx="114" ry="54" fill="#343f67" stroke="#a1bbec" stroke-width="2"/><ellipse cx="120" cy="116" rx="98" ry="44" stroke="#8edfff" stroke-dasharray="10 5" stroke-width="4" fill="#0c1935"/><ellipse cx="120" cy="116" rx="77" ry="34" stroke="#547cd8" stroke-width="8" fill="#213464"/><ellipse cx="120" cy="114" rx="56" ry="23" fill="#66d6ff" opacity=".48"/><path d="M66 112L76 54H164L174 112" fill="#57ceff" opacity=".12"/><text x="120" y="169" text-anchor="middle">NEXUS</text></svg><div class="world"></div></div>'}
+function workstation(i){
+ const badges=['M94 42l-3-8 7 4 5-7 5 7 7-4-3 8Z','M98 41v-6h10v6','M95 41l8-8 8 8','M97 41q5-14 12 0','M93 41v-4h20v4','M100 42v-8h6v8']
+ const screens=['M145 83l8-7 6 4 9-10','M145 71h20m-20 5h14m-14 5h19','M150 72l-5 5 5 5m12-10 5 5-5 5m-5-12-3 14','M144 82l8-10 6 8 5-5 6 7','M150 77l5 5 10-12','M144 82v-6m6 6V71m6 11v-8m6 8V69']
+ return '<svg class="deck" aria-hidden="true" viewBox="0 0 240 185">'+
+ '<path d="M12 95L73 59H166L228 95V118L164 157H77L12 118Z" fill="#10192e" stroke="#586b90" stroke-width="2"/>'+
+ '<path d="M14 109L78 148H163L226 109" stroke="currentColor" stroke-width="3" fill="none"/>'+
+ '<path d="M12 96L78 57H162L228 96L163 137H77Z" fill="#47577a" stroke="#9babd0" stroke-width="2"/>'+
+ '<path d="M25 96L80 64H161L215 96L160 130H80Z" fill="#253454" stroke="currentColor"/>'+
+ '<path d="M25 96L80 64H161L215 96L160 130H80Z" fill="currentColor" opacity=".14"/>'+
+ '<path d="M53 80l80 50m-28-66 87 48M56 115l82-51m-36 66 84-52" stroke="#bce2ff" opacity=".18"/>'+
+ '<path d="M26 94V70l53-31h81l53 31v24l-53-30H79Z" fill="#151f39" stroke="#667ea6" stroke-width="2"/>'+
+ '<path d="M29 73l51-30h80l50 30" fill="none" stroke="currentColor" stroke-width="3"/>'+
+ '<path d="M35 81l31-18m106-5 30 18" stroke="#7894c4" stroke-width="5" stroke-dasharray="4 3"/>'+
+ '<ellipse cx="118" cy="100" rx="55" ry="14" fill="#0b1329" opacity=".6"/>'+
+ '<g class="person"><g class="suit"><ellipse cx="103" cy="99" rx="21" ry="5" fill="#030d22" opacity=".65"/>'+
+ '<path d="M94 86v9h-5m23-9v9h5" stroke="#c5d3f0" stroke-width="10" stroke-linecap="round"/>'+
+ '<rect x="83" y="62" width="40" height="28" rx="10" fill="#7586a4" stroke="#122441" stroke-width="2"/>'+
+ '<rect x="87" y="64" width="32" height="26" rx="9" fill="#f3f6ff"/><path d="M88 81h30" stroke="currentColor" stroke-width="6"/>'+
+ '<g class="helmet"><rect x="75" y="37" width="56" height="36" rx="17" fill="#9baac9" stroke="#18284a" stroke-width="2"/><rect x="76" y="34" width="54" height="35" rx="16" fill="#f4f9ff"/>'+
+ '<rect x="81" y="41" width="45" height="25" rx="12" fill="#0c1830" stroke="currentColor" stroke-width="2"/>'+
+ '<path d="M87 52q3-9 17-7" stroke="#aecaff" stroke-width="2" fill="none" opacity=".55"/><path d="M98 52v6m14-6v6" stroke="currentColor" stroke-linecap="round" stroke-width="4"/>'+
+ '<path d="'+badges[i%6]+'" fill="currentColor" stroke="#475273"/><path d="M76 48v10m54-10v10" stroke="currentColor" stroke-width="6"/></g>'+
+ '<circle class="glove" cx="85" cy="83" r="6" fill="#e1edff"/><circle class="glove alt" cx="121" cy="83" r="6" fill="#e1edff"/></g></g>'+
+ '<path d="M99 100v14l38 13 44-21V93Z" fill="#111d39" stroke="#6b80a6"/><path d="M96 98l37-17 52 11-48 24Z" fill="#8095ba" stroke="#bdcff1"/>'+
+ '<path d="M113 98l16-7 16 4-16 8Z" fill="#101d32" stroke="currentColor"/><path d="M156 85v10m-9 1h16" stroke="#273459" stroke-width="4"/>'+
+ '<rect x="137" y="63" width="39" height="26" rx="4" fill="#101a30" stroke="#a2bbdd" stroke-width="2"/><g class="screen" stroke="currentColor" fill="none" stroke-width="2"><path d="'+screens[i%6]+'"/><path class="scan" d="M141 66h31" opacity=".4"/></g>'+
+ '<path d="M55 92h15v12H55Z" fill="#354569" stroke="#9cb1d5"/><path d="M55 95h15" stroke="currentColor" stroke-width="3"/></svg>'
 }
 function craft(i){
  const wing=['M47 29L12 57 5 83 42 70Z','M43 32L8 16 19 67 42 78Z','M44 23L21 45 4 46 12 70 40 67Z','M42 43L9 29 5 54 39 76Z','M44 18L13 43 7 75 40 57Z','M39 34L22 20 9 78 40 70Z'][i%6]
@@ -208,17 +287,30 @@ function draw(){showRouting();
  let active=state.filter(x=>x==='Bezig').length
  $('#stage').textContent=(j||demoStart)?(demoStart?'DEMO':j.state.toUpperCase())+'  ·  '+active+' ACTIEF  ·  '+state.filter(x=>x==='Stand-by').length+' STAND-BY  ·  '+state.filter(x=>x==='Klaar').length+' KLAAR':t.length+' AGENTS   ·   KIES JE TEAM'
  let map=$('#map'),w=map.clientWidth,h=map.clientHeight
- if(map.querySelectorAll('button').length!==t.length){
- map.innerHTML=[51,76,92].map(w=>'<div class="orbit" style="width:'+w+'%;height:'+w+'%"></div>').join('')+'<div class="world"></div>'+t.map((a,i)=>'<div class="wire"></div><button class="planet" style="--delay:-'+i*1.35+'s">'+craft(i)+'<span><b></b><small></small></span></button>').join('')
+ $('#viewSwitch').textContent=stationMode?'Station':'Vloot'
+ $('#viewSwitch').setAttribute('aria-label',stationMode?'Toon ruimteschepen':'Toon ruimtestation')
+ map.classList.toggle('crowded',t.length>6)
+ if(map.querySelectorAll('button').length!==t.length||map.classList.contains('station')!==stationMode){
+ map.classList.toggle('station',stationMode)
+ map.innerHTML=(stationMode?stationCore():[51,76,92].map(w=>'<div class="orbit" style="width:'+w+'%;height:'+w+'%"></div>').join('')+'<div class="world"></div>')+t.map((a,i)=>'<div class="wire"></div><button class="planet" style="--delay:-'+i*1.35+'s">'+(stationMode?workstation(i):craft(i))+'<span><b></b><small></small></span></button>').join('')
  }
  let wires=map.querySelectorAll('.wire')
  map.querySelectorAll('button').forEach((b,i)=>{
  let a=t[i],s=state[i],angle=i*Math.PI*2/t.length-Math.PI/2+rotation+(t.length===6?Math.PI/6:0),x=37*Math.cos(angle),y=36*Math.sin(angle),color=s==='Fout'?'#ff8b76':colors[i],dx=x*w/100,dy=y*h/100
- if(t.length>7&&(w<540||h<530)){x=[-35,0,35,-35,35,-35,35,-35,0,35][i];y=[-35,-35,-35,-12,-12,12,12,35,35,35][i];dx=x*w/100;dy=y*h/100}
+ if(stationMode&&t.length<=6){
+ const step=2*Math.PI/t.length,theta=Math.round(rotation/step)*step+i*step-Math.PI/2
+ x=38*Math.cos(theta);y=33*Math.sin(theta);dx=x*w/100;dy=y*h/100
+ }else if(stationMode){
+ const spots=[[-34,-33],[0,-33],[34,-33],[36,-11],[36,12],[34,35],[0,35],[-34,35],[-36,12],[-36,-11]]
+ const n=(i+Math.round(rotation*t.length/(2*Math.PI))%t.length+t.length)%t.length
+ ;[x,y]=spots[Math.round(n*10/t.length)%10];dx=x*w/100;dy=y*h/100
+ }else if(t.length>7&&(w<540||h<530)){x=[-35,0,35,-35,35,-35,35,-35,0,35][i];y=[-35,-35,-35,-12,-12,12,12,35,35,35][i];dx=x*w/100;dy=y*h/100}
  b.className='planet '+((idle?idle.name===a.name:index===(a.slot??i))?'selected ':'')+({Bezig:'working',Klaar:'done',Fout:'error'}[s]||'')
  b.style.left=50+x+'%';b.style.top=48+y+'%';b.style.setProperty('--c',color)
  b.querySelector('b').textContent=!j&&automatic()&&!demoStart?['Commander','Onderzoek','Bouw','Ontwerp','Test','Oplevering'][i]||a.name:a.name
  let sub=b.querySelector('small');sub.className=s||'';sub.textContent=s?(s==='Klaar'?'✓ ':s==='Bezig'?'● ':'')+s:a.model.replace('gpt-','').replace('-',' ')
+ const phaseText={Commander:'Planning',Analist:'Onderzoek',Developer:'Ontwikkeling',Designer:'Ontwerp',Tester:'Controle',Manager:'Oplevering'}
+ b.dataset.activity=phaseText[a.name]||['Planning','Onderzoek','Uitvoering','Controle','Oplevering'][a.stage]||'Aan het werk'
  b.title=a.name+' · '+a.model+' · '+a.role
  b.onclick=()=>{tab='agent';idle=a.slot===-1?a:null;if(!idle)index=a.slot??i;render();if(innerWidth<=900)$('aside').scrollIntoView({behavior:'smooth'})}
  let wire=wires[i],back=s==='Klaar'&&(demoStart||a.end>Date.now()-3400)
@@ -325,7 +417,7 @@ function settings(){
  $('#smartNote').hidden=!automatic();if(!models.includes('gpt-6.3-astra'))$('#smartNote p').textContent='Desktopmodellen niet beschikbaar. Luna, 6.1 Sol en 6 Astra worden gebruikt.'
  $('#tip').hidden=automatic()
  $('#teamHead').hidden=automatic()
- $('#tip').textContent=automatic()?'De Commander kiest 2–5 specialisten. De ruimteschepen tonen de beschikbare modellen.':'Kies een ruimteschip om zijn rol of model te wijzigen.'
+ $('#tip').textContent=automatic()?'De Commander kiest 2–5 specialisten. Kies een agent om het model te bekijken.':'Kies een ruimteschip om zijn rol of model te wijzigen.'
  $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':team.length+' modelaanroepen per missie'
 }
 function flow(j){
