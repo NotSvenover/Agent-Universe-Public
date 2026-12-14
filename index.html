@@ -28,6 +28,21 @@ aside{overflow:auto;background:linear-gradient(145deg,#121a30,#090d1c 70%);borde
 @media(min-width:1180px){body.projects:not(.wide) main{grid-template-columns:clamp(195px,15vw,244px) minmax(0,1fr) clamp(400px,34vw,680px)}}
 @media(max-width:900px){#wide{display:none}}#newBlank{margin-bottom:20px;color:var(--mint)}#blankName{margin-top:8px}#chatStop[hidden]{display:none}
 #composer>div{flex-wrap:wrap}#composer #queueMsg{font-size:12px;padding:8px}#composer:has(#queueMsg:not([hidden])) #sendChat:disabled{display:none}#pendingQueue:empty{display:none}#dialog .turn p{overflow-wrap:anywhere}#map .planet{min-width:0}#projects .chosen small{color:#abedda}@media(max-width:1179px){body.projects #projects:not([hidden]){display:block;position:fixed;left:8px;top:66px;max-height:70vh;width:260px;z-index:20;box-shadow:0 12px 40px #0009;border-radius:12px}body.projects:not(.drawer) #projects:not([hidden]){display:none}}@media(min-width:1180px){#drawer{display:none}}
+
+body{background:radial-gradient(ellipse at 42% 42%,#181936,#070a16 68%);font-family:Inter,"Segoe UI",sans-serif}
+header{background:#090c19e6;box-shadow:0 6px 32px #0002}
+aside{background:linear-gradient(165deg,#11172b,#090d19 68%)}
+#dialog .turn{background:transparent;border:0;padding:12px 4px;width:100%}
+#dialog .mine{background:linear-gradient(125deg,#20314a,#192838);width:fit-content;max-width:90%;padding:13px 17px;border-radius:20px 20px 5px 20px}
+#dialog p{line-height:1.65;font-size:15px}
+#composer{background:#151d30;border:1px solid #ffffff24;box-shadow:0 10px 38px #0003;padding:14px;border-radius:23px}
+#composer:focus-within{border-color:#7ce6da88}
+#composer>div{flex-wrap:wrap}
+#composer #sendChat{margin-left:auto;background:#88efdc;color:#081d22;border-radius:18px}
+#speak{width:auto;margin:0;border-radius:18px}
+#speak[aria-pressed=true]{color:#ffbaba;background:#542235}
+#voiceInfo{font-size:12px;color:#bfd0ef}
+#mix:not([hidden]){display:flex;gap:3px;height:8px;overflow:hidden;border-radius:8px;margin:12px 0}
 </style>
 
 <header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="qbadge" hidden></button><span id="live">Verbinden…</span></header>
@@ -37,7 +52,7 @@ aside{overflow:auto;background:linear-gradient(145deg,#121a30,#090d1c 70%);borde
 <div id="windows"></div>
 <div id="allUsage" style="border-top:1px solid #ffffff20;margin-top:12px;padding-top:12px" hidden>
 <div class="quotahead"><b>Totaal · <span id="calls"></span></b><small id="since"></small></div>
-<small id="tokenCount"></small><div id="byAI"></div><small>Aanroepen vanuit Universe, inclusief mislukte pogingen. Elke dienst heeft een eigen limiet.</small></div>
+<small id="tokenCount"></small><div id="mix" title="Verdeling van gemeten tokens per AI" aria-label="Verdeling van gemeten tokens"></div><div id="byAI"></div><small>Aanroepen vanuit Universe, inclusief mislukte pogingen. Elke dienst heeft een eigen limiet.</small></div>
 <div id="qnotice"></div>
 <details><summary id="qsummary">Reserve instellen</summary>
 <label>Onderbreek bij<select id="reserve"><option>5</option><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option><option>40</option></select></label>
@@ -62,7 +77,7 @@ aside{overflow:auto;background:linear-gradient(145deg,#121a30,#090d1c 70%);borde
 <form id="renameBox" hidden><input aria-label="Projectnaam" maxlength="60" required id="projectName"><button>Opslaan</button> <button type="button" id="cancelName">Annuleren</button></form>
 <div id="pendingQueue"></div><div id="dialog" role="log" aria-label="Projectgesprek"></div>
 <form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
-<div><button hidden id="attach" type="button" aria-label="Afbeelding of video toevoegen" title="Afbeelding of video toevoegen">＋</button><select id="intent" aria-label="Soort bericht"><option value="ask">Vraag stellen</option><option value="edit">Aanpassen</option></select><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><small id="help"></small><details id="mediaHelp"><summary>Afbeelding of video · plakken of slepen</summary><p>Maximaal 4 afbeeldingen of 1 video van maximaal 30 minuten. Tot 100 MB per bestand. Bij verzenden gaan afbeeldingen of maximaal 12 videobeelden en de beschikbare transcriptie van de eerste 5 minuten naar Codex. Beelden en transcript blijven lokaal bij je gesprek bewaard. Het originele bestand wordt na verwerking verwijderd uit de tijdelijke uploadmap.</p></details></form>
+<div><button hidden id="attach" type="button" aria-label="Afbeelding of video toevoegen" title="Afbeelding of video toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><small id="help"></small><details id="mediaHelp"><summary>Afbeelding of video · plakken of slepen</summary><p>Maximaal 4 afbeeldingen of 1 video van maximaal 30 minuten. Tot 100 MB per bestand. Bij verzenden gaan afbeeldingen of maximaal 12 videobeelden en de beschikbare transcriptie van de eerste 5 minuten naar Codex. Beelden en transcript blijven lokaal bij je gesprek bewaard. Het originele bestand wordt na verwerking verwijderd uit de tijdelijke uploadmap.</p></details></form>
 </div>
 <div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
 <script>const $=s=>document.querySelector(s),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -119,9 +134,9 @@ $('#queueMsg').onclick=async()=>{
  const r=focused,task=$('#message').value.trim()
  if(!task)return $('#message').focus()
  if(staged(r).length){$('#chatNotice').textContent='Stuur bijlagen zodra de huidige opdracht is afgerond.';return}
- $('#queueMsg').disabled=true
+ cancelVoice();$('#queueMsg').disabled=true
  try{
- const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'enqueue',id:r,items:[task],build:$('#intent').value==='edit'})})
+ const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'enqueue',id:r,items:[task],build:wantsChanges(task)})})
  if(!res.ok)throw Error(await res.json())
  if(focused===r&&$('#message').value.trim()===task){$('#message').value='';sessionStorage.removeItem(draftKey(r))}
  await load()
@@ -230,7 +245,10 @@ async function inspectQuota(op){
  $('#calls').textContent=d.total+' aanroepen'
  $('#tokenCount').textContent=d.tokens.toLocaleString('nl-NL')+' gemeten tokens · '+d.measured+' van '+d.total+' aanroepen gemeten'
  $('#since').textContent='sinds '+new Date(d.start).toLocaleDateString('nl-NL')
- $('#byAI').innerHTML=d.rows.map(row=>'<div class="qrow"><div>'+esc(row.name)+'<br><small>'+esc(row.status)+(row.tokens?' · '+row.tokens.toLocaleString('nl-NL')+' tokens':'')+(row.errors?' · '+row.errors+' mislukt':'')+'</small></div><b>'+row.calls+'</b></div>').join('')
+ const colors=['#73ead3','#a693ff','#70b8ff','#ffc782','#e993cb']
+ $('#mix').innerHTML=d.rows.map((row,i)=>row.tokens?'<span title="'+esc(row.name)+' · '+row.tokens+' tokens" style="flex:'+Number(row.tokens)+';background:'+colors[i%colors.length]+'"></span>':'').join('')
+ $('#mix').hidden=!d.tokens
+ $('#byAI').innerHTML=d.rows.map((row,i)=>'<div class="qrow"><div><span style="color:'+colors[i%colors.length]+'">●</span> '+esc(row.name)+'<br><small>'+esc(row.status)+(row.tokens?' · '+row.tokens.toLocaleString('nl-NL')+' tokens':'')+(row.errors?' · '+row.errors+' mislukt':'')+'</small></div><b>'+row.calls+'</b></div>').join('')
  }).catch(()=>{})
  $('#budget').hidden=false;$('#qbadge').hidden=false
  $('#qbadge').textContent=q.windows.length?'Codex · '+q.remaining+'% over':'Codex · onbekend'
@@ -351,11 +369,47 @@ function viewTab(){
  $('#dialog').hidden=$('#composer').hidden=!show;$('#idleInfo').hidden=show
  if(show&&messagesKey==='')$('#dialog').scrollTop=$('#dialog').scrollHeight
 }
-function hint(){
- const edit=$('#intent').value==='edit'
- $('#message').placeholder=edit?'Wat wil je aanpassen?':'Vraag iets over dit project…'
- $('#help').textContent=(edit?'Wijzigt bestanden in dit project.':'Alleen antwoord, geen wijzigingen.')+' Shift + Enter voor een nieuwe regel.'
+
+function wantsChanges(text){
+ const t=text.trim().toLowerCase()
+ if(!job()?.project||/^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|doe dit niet|do not change|don't change)\b/.test(t))return false
+ return /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(t)||/^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren)[?.! ]*$/.test(t)
 }
+function hint(){
+ $('#message').placeholder='Stuur een bericht aan Universe…'
+ $('#help').textContent=wantsChanges($('#message').value)?'Universe kan bestanden in dit project wijzigen.':'Enter om te sturen · Shift + Enter voor een nieuwe regel'
+}
+let voice=null
+function cancelVoice(){
+ const old=voice; voice=null;old?.abort()
+ $('#speak').setAttribute('aria-pressed','false');$('#speak').textContent='Dicteren';$('#voiceInfo').textContent=''
+}
+$('#speak').onclick=()=>{
+ if(voice){voice.stop();return}
+ const input=$('#message'),Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+ input.focus()
+ if(!Speech){$('#voiceInfo').textContent='Gebruik Win + H om te dicteren.';return}
+ if(!sessionStorage.voiceOk){
+ if(!confirm('Je browser kan audio naar zijn spraakdienst sturen. Dicteren starten?'))return
+ sessionStorage.voiceOk='1'
+ }
+ const rec=voice=new Speech(),target=focused
+ rec.lang='nl-NL';rec.continuous=true
+ rec.onresult=e=>{
+ if(voice!==rec||target!==focused)return
+ for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){
+ const value=e.results[i][0].transcript.trim()
+ if(value&&input.value.length+value.length+1<=input.maxLength){
+ input.value+=(input.value?' ':'')+value;input.dispatchEvent(new Event('input',{bubbles:true}))
+ }}
+ }
+ rec.onend=()=>{if(rec===voice)cancelVoice()}
+ rec.onerror=()=>{if(rec===voice){cancelVoice();$('#voiceInfo').textContent='Dicteren mislukt. Probeer Win + H.'}}
+ $('#speak').textContent='Stop opname';$('#speak').setAttribute('aria-pressed','true')
+ try{rec.start()}catch{rec.onerror()}
+}
+$('#message').addEventListener('input',hint)
+
 function chatRender(){
  if(!chatReady)return
  sidebar();viewTab()
@@ -364,9 +418,9 @@ function chatRender(){
  if(!j)return
  if(switched){
  $('#message').value=sessionStorage.getItem(draftKey(r))||''
- $('#intent').value=sessionStorage.getItem('mode-'+r)||'ask';hint()
+ cancelVoice();hint()
  }
- $('#intent').options[1].disabled=!j.project
+
  $('#threadName').textContent=projectName(r)
  $('#threadState').textContent=j.empty?'Nieuw':j.state
  $('#queueMsg').hidden=!j.project||(!busy.includes(j.id)&&!waiting.some(x=>x.root===r))
@@ -378,9 +432,9 @@ function chatRender(){
  let time=new Date(t.created).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
  let answer=t.team.at(-1)?.result||t.team.find(a=>a.error)?.error||t.pauseReason||(t.state==='Bezig'?(t.team.filter(x=>x.state==='Bezig').map(x=>x.name).join(' + ')||'Agent')+' · bezig…'+(t.team.some(a=>a.state==='Klaar')?'\nAfgerond · '+t.team.filter(a=>a.state==='Klaar').map(a=>a.name).join(', '):''):t.state)
  let q=t.task.length>440?'<details><summary>Bekijk de opdracht</summary><p>'+esc(t.task)+'</p></details>':'<p>'+esc(t.task)+'</p>'
- return '<div class="turn mine"><small>Jij · '+time+(t.edit?' · Aanpassen':'')+'</small>'+mediaSummary(t)+q+'</div><div class="turn"><small>'+esc(t.team.length>1?'Projectteam':t.team[0].model)+'</small><p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
+ return '<div class="turn mine"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div><div class="turn"><small>'+esc(t.team.length>1?'Projectteam':t.team[0].model)+'</small><p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
  }).join('')
- if(!list.length)d.innerHTML='<h2>Waar wil je aan werken?</h2><p>Stel een vraag of kies Aanpassen om in dit project te bouwen.</p>'
+ if(!list.length)d.innerHTML='<h2>Waar wil je aan werken?</h2><p>Stel een vraag of beschrijf wat je wilt laten bouwen.</p>'
  d.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.previousElementSibling.innerText);b.textContent='Gekopieerd ✓'})
  messagesKey=key
  if(switched||atEnd||list.length===1)d.scrollTop=d.scrollHeight
@@ -396,14 +450,14 @@ $('#toAgent').onclick=()=>{tab='agent';viewTab()}
 $('#rename').onclick=()=>{$('#renameBox').hidden=false;$('#projectName').value=projectName(focused);$('#projectName').select()}
 $('#cancelName').onclick=()=>$('#renameBox').hidden=true
 $('#renameBox').onsubmit=async e=>{e.preventDefault();await action({op:'rename',id:focused,task:$('#projectName').value});$('#renameBox').hidden=true}
-$('#intent').onchange=()=>{sessionStorage.setItem('mode-'+focused,$('#intent').value);hint()}
+
 $('#message').oninput=()=>sessionStorage.setItem(draftKey(focused),$('#message').value)
 $('#message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#sendChat').disabled)$('#composer').requestSubmit();else if(!$('#queueMsg').hidden)$('#queueMsg').click()}}
 $('#composer').onsubmit=async e=>{
  e.preventDefault()
- const r=focused,old=id,task=$('#message').value.trim()||(staged(focused).length?'Beschrijf wat je ziet in de bijlage en leg uit wat er gebeurt.':''),build=$('#intent').value==='edit'
+ const r=focused,old=id,task=$('#message').value.trim()||(staged(focused).length?'Beschrijf wat je ziet in de bijlage en leg uit wat er gebeurt.':''),build=wantsChanges(task)
  if(!task||!r||sendingRoots.has(r)||$('#sendChat').disabled)return
- sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
+ cancelVoice();sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
  try{
   const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments})}),next=await res.json()
   if(!res.ok)throw Error(next)
