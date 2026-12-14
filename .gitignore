@@ -1,0 +1,9 @@
+*
+!/.gitignore
+!/*.cjs
+!/*.html
+!/*.cmd
+!/README.md
+!/providers/
+!/providers/*.mjs
+!/providers/package*.json

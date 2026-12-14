@@ -1,0 +1,61 @@
+const fs=require('fs'),p=require('path'),cp=require('child_process'),readline=require('readline')
+function account(){
+ return new Promise((resolve,reject)=>{
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CODEX_')))
+  const c=cp.spawn(process.execPath,[p.join(env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js'),'app-server'],{env,windowsHide:true})
+  const send=(method,id,params)=>c.stdin.write(JSON.stringify({method,id,params})+'\n')
+  let done=false
+  const timer=setTimeout(()=>finish(null),10000)
+  function finish(data){
+   if(done)return
+   done=true;clearTimeout(timer);c.stdin.end()
+   if(!data&&c.pid&&c.exitCode===null)cp.spawn('taskkill.exe',['/pid',String(c.pid),'/t','/f'],{windowsHide:true,stdio:'ignore'}).on('error',()=>{})
+   data?resolve(data):reject(Error('Geen actuele Codex-meting'))
+  }
+  c.stderr.resume();c.on('error',()=>finish(null));c.on('close',()=>finish(null));c.stdin.on('error',()=>finish(null))
+  readline.createInterface({input:c.stdout}).on('line',line=>{
+   try{
+    const m=JSON.parse(line)
+    if(m.id===1){send('initialized');send('account/rateLimits/read',2)}
+    if(m.id===2)finish(m.result)
+   }catch{}
+  })
+  send('initialize',1,{clientInfo:{name:'universe',version:'3.0'}})
+ })
+}
+function parse(result,reserve){
+ const limits=result?.rateLimitsByLimitId?.codex||result?.rateLimits
+ const windows=[limits?.primary,limits?.secondary].map(item=>{
+  if(!item||!Number.isFinite(item.usedPercent)||item.usedPercent<0||item.usedPercent>100||!(item.windowDurationMins>0)||!(item.resetsAt*1000>Date.now()))throw Error('Onvolledige meting')
+  return {minutes:item.windowDurationMins,left:100-item.usedPercent,reset:item.resetsAt*1000}
+ })
+ const remaining=Math.min(...windows.map(w=>w.left))
+ const blocked=result.ordinaryUsageAllowed===false||limits.spendControlReached||limits.rateLimitReachedType
+ const hard=!!blocked||remaining<=reserve
+ const hold=hard||remaining<=reserve+5
+ return {windows,reserve,remaining,hard,hold,at:Date.now(),reason:blocked?'Codex meldt een limiet.':hold?'Reserve beschermd · nog '+remaining+'% in het krapste venster.':''}
+}
+function create(dir,notify,read=account){
+ const file=p.join(dir,'reserve.json')
+ let reserve=5,flight,last
+ try{const n=JSON.parse(fs.readFileSync(file));if([5,10,15,20,25,30,40].includes(n))reserve=n}catch{}
+ const unknown=()=>({reserve,at:Date.now(),windows:[],hold:true,hard:true,reason:'Geen actuele Codex-meting. Uit voorzorg gepauzeerd.'})
+ function get(){
+  if(!last||Date.now()-last.at>90000||last.windows.some(w=>w.reset<=Date.now()))return unknown()
+  return last
+ }
+ function check(age=0){
+  if(flight)return flight
+  if(last&&Date.now()-last.at<age&&last.reserve===reserve&&last.windows.every(w=>w.reset>Date.now()))return Promise.resolve(last)
+  flight=Promise.resolve().then(read).then(d=>parse(d,reserve)).catch(unknown).then(v=>{last=v;notify(v);return v}).finally(()=>flight=null)
+  return flight
+ }
+ function set(n){
+  if(![5,10,15,20,25,30,40].includes(n))throw Error('Ongeldige reserve')
+  fs.writeFileSync(file,JSON.stringify(n));reserve=n
+  return check()
+ }
+ return {get,check,set}
+}
+module.exports={create,parse,account}
+

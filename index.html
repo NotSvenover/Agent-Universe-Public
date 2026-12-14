@@ -1,0 +1,482 @@
+<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Universe</title>
+<style>
+:root{color-scheme:dark;--line:#ffffff18;--mint:#83f5d6}*{box-sizing:border-box}body{margin:0;color:#edf2ff;background:#050817;font:14px "Segoe UI",sans-serif}header,nav,footer{display:flex;align-items:center;gap:14px}header{height:66px;background:#090d1c;padding:0 2.4vw;border-bottom:1px solid var(--line)}strong{letter-spacing:4px;font-size:17px}small,footer,nav,label{font-size:12px;color:#a6b6d2}#live{margin-left:auto;color:var(--mint);background:#11282d;padding:7px 13px;border-radius:20px;font-size:12px}main{display:grid;grid-template-columns:1fr clamp(355px,30vw,460px);height:calc(100dvh - 66px)}section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 49%,#385cb656,transparent 36%),radial-gradient(ellipse at 14% 64%,#4a28764a,transparent 53%),radial-gradient(ellipse at 95% 22%,#15518145,transparent 60%),#060918}canvas{position:absolute;inset:0;pointer-events:none}nav,footer{position:absolute;left:3%;right:3%;z-index:5;justify-content:space-between}nav{top:18px}footer{bottom:16px;justify-content:center}button,input,textarea,select{font:inherit;background:#10182beb;border:1px solid #ffffff20;border-radius:12px;color:inherit;padding:10px 13px}button,select,summary{cursor:pointer}button:hover,select:hover,input:focus,textarea:focus{border-color:var(--mint)}button:disabled{opacity:.42;cursor:default}#history{max-width:45%;color:#e1e9fa}#new{color:var(--mint)}#demo{margin-left:auto}footer button{border-radius:50%;font-size:18px;padding:5px;width:36px}#stage{letter-spacing:1.6px;font-size:11px;text-align:center}
+#map{position:absolute;inset:74px 0 78px;container-type:size}.orbit,.planet,.world,.path{position:absolute;transform:translate(-50%,-50%);left:50%;top:48%}.orbit{border:1px solid #b1dbff24;border-radius:50%}.orbit:nth-child(2){border-style:dashed}.world{width:clamp(72px,23cqmin,164px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 75% 78%,#030825 3%,#101549cc 28%,transparent 66%),radial-gradient(circle at 22% 12%,#bcffff,transparent 44%),repeating-linear-gradient(165deg,#3b58bc,#598ee0 7%,#3fb5e5 10%,#876ee4 14%,#596ace 20%);box-shadow:inset 4px 4px 10px #aeffff,inset -3px -3px 12px #7272e4,0 0 24px #4ccaff66,0 0 90px #6b74fe55}
+.world:before,.world:after{content:"";position:absolute;inset:35% -37%;border:5px solid #99edffb0;box-shadow:0 1px 5px #84a1ff,0 4px 0 #b0cbff59,0 8px 0 #c6ceff44;border-radius:50%;transform:rotate(-18deg);clip-path:polygon(0 0,20% 0,20% 50%,80% 50%,80% 0,100% 0,100% 150%,0 150%)}.world:after{inset:30% -48%;border-width:1px;box-shadow:none}
+.planet{width:22%;padding:0;background:none;border:0;text-align:center;transition:left .7s,top .7s;z-index:2}.planet b,.planet small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.planet span{display:inline-block;max-width:100%;border:1px solid transparent;padding:4px 10px 6px;border-radius:13px;background:#080e21bb}.planet small{font-size:11px;margin-top:2px}.planet b{font-size:13px}.selected span,.planet:hover span{border-color:var(--c);background:#111b34}.selected b{color:var(--c)}
+.bot{width:clamp(51px,15cqmin,95px);margin:auto;position:relative;aspect-ratio:1;animation:float 3.6s ease-in-out infinite alternate;animation-delay:var(--delay);filter:drop-shadow(0 4px 10px #0007)}.bot *{position:absolute;display:block}.head,.body,.arm{background:radial-gradient(ellipse at 30% 10%,white,#eef4ff 33%,#a0b0d1 72%,#556483);box-shadow:inset 0 -3px 4px #17234966}.head{inset:14% 15% 36%;border-radius:46% 46% 37% 37%;z-index:2;animation:look 6s ease-in-out infinite;animation-delay:var(--delay)}.head:before,.head:after{content:"";position:absolute;top:36%;width:11%;height:43%;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}.head:before{left:-6%}.head:after{right:-6%}.face{inset:17% 9% 12%;border-radius:40%;background:linear-gradient(155deg,#365371,#0b1428 50%);border:2px solid #536287}.eyes{inset:26% 23%;animation:blink 4.4s infinite;animation-delay:var(--delay)}.eyes:before,.eyes:after{content:"";position:absolute;left:0;height:100%;width:24%;background:var(--c);border-radius:10px;box-shadow:0 0 7px var(--c)}.eyes:after{left:auto;right:0}.antenna{width:4%;left:48%;top:-21%;height:24%;background:#c9d6ff}.antenna:before{content:"";position:absolute;top:-35%;left:-105%;width:310%;aspect-ratio:1;border-radius:50%;background:var(--c);box-shadow:0 0 9px var(--c)}.body{inset:59% 29% 10%;border-radius:32% 32% 50% 50%}.body:before{content:"";position:absolute;inset:28% 30% 22%;border-radius:50%;background:var(--c);border:2px solid #35435e}.arm{top:63%;left:15%;width:13%;height:23%;border-radius:50%;transform-origin:50% 15%;transform:rotate(22deg)}.arm.r{left:72%;transform:rotate(-22deg)}.jet{inset:82% 40% -7%;background:linear-gradient(var(--c),transparent);border-radius:50%;filter:blur(3px);animation:jet .5s infinite alternate;transform-origin:top}.working .arm,.planet:hover .r{animation:wave .42s infinite alternate}.working .arm.r{animation-delay:-.42s}.working .bot{animation-duration:1s;filter:drop-shadow(0 0 12px var(--c))}.working .jet{bottom:-28%}.working span{box-shadow:0 0 16px #62ffd833}.done .arm.r{transform:rotate(-130deg)}.error .head{animation:none;transform:rotate(12deg)}.path{z-index:1;transform-origin:left;height:1px;background:linear-gradient(90deg,transparent,var(--c))}.path:after{content:"";position:absolute;background:white;width:9px;height:4px;border-radius:50%;box-shadow:0 0 12px 3px var(--c);animation:send 1.6s infinite linear}.incoming:after{animation-direction:reverse;animation-iteration-count:2;animation-fill-mode:forwards}.incoming{animation:fade 3.2s forwards}.Bezig{color:var(--mint)}.Klaar{color:#97caff}.Fout,#msg{color:#ffad92}
+@keyframes fade{90%{opacity:1}to{opacity:0}}@keyframes send{from{left:0;opacity:0}20%,80%{opacity:1}to{left:99%;opacity:0}}@keyframes jet{to{transform:scaleY(.65)}}@keyframes float{from{transform:translateY(-7%) rotate(-3deg)}to{transform:translateY(4%) rotate(3deg)}}@keyframes wave{from{transform:rotate(-30deg)}to{transform:rotate(-119deg)}}@keyframes blink{0%,43%,49%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}@keyframes look{0%,40%,100%{transform:rotate(0)}55%,75%{transform:rotate(-8deg) translateX(-4%)}}
+aside{overflow:auto;background:linear-gradient(145deg,#121a30,#090d1c 70%);border-left:1px solid var(--line);padding:clamp(19px,2vw,32px);scrollbar-color:#3a4760 transparent}aside input,aside select,textarea{width:100%;display:block;color:white;background:#080e1f;margin:6px 0 12px;resize:vertical;font-size:14px;line-height:1.4}aside small,h3{letter-spacing:1.6px;font-size:11px;color:#a4baff}h2{font-size:24px;letter-spacing:-.6px;margin:6px 0 14px}h3{margin:16px 0 9px}p,#answer{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;color:#c5d0e7}p{font-size:13px;margin:6px 0 10px}#answer{font-size:14px}details{margin-top:14px;color:#a3b8db;font-size:12px}button.primary{background:linear-gradient(110deg,#8ff6d9,#83dff9);color:#082032;width:100%;font-weight:700;border:none;padding:14px;margin:16px 0 9px}button.primary:hover{filter:brightness(1.1)}#cost{display:block;letter-spacing:0;text-align:center}#agent{color:var(--mint)}#name:disabled{opacity:.8}#msg{margin-bottom:6px}
+@media(max-width:900px){main{display:block}section{height:max(610px,84dvh)}header small{display:none}header strong{font-size:14px}nav{gap:4px}nav>*{padding:9px 6px;font-size:11px}#history{max-width:38%}.planet{width:25%}.planet span{padding:4px}.planet b{font-size:11px}.planet small{font-size:10px}.bot{width:clamp(44px,14cqmin,84px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.clockbox{background:#080f20;border:1px solid #293755;border-radius:16px;padding:15px;margin-bottom:16px}.times{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:17px 0}.times b{display:block;font-size:clamp(13px,1.12vw,18px);font-variant-numeric:tabular-nums;margin-top:4px}.times div:nth-child(2){color:var(--mint)}.clockbox small{font-size:11px;letter-spacing:0}.track{display:flex;gap:4px;margin:10px 0}.track i{height:5px;border-radius:9px;flex:1;background:#263451}.track .Klaar{background:#72e4c4}.track .Bezig{background:repeating-linear-gradient(115deg,#5687e5 0 7px,#9abaff 7px 14px);animation:slide 2s infinite linear}@keyframes slide{to{background-position:62px 0}}.timeline{display:grid;gap:4px;margin-top:13px}.timeline button{text-align:left;font-size:12px;padding:8px;background:transparent;display:grid;grid-template-columns:1fr auto;gap:4px;border-color:transparent}.timeline button.current{border-color:#415576;background:#17223c}.timeline button:hover{border-color:#83f5d6}.timeline small{grid-column:1/-1;line-height:1.45;overflow-wrap:anywhere}.timeline b{overflow-wrap:anywhere}.clockbox details{margin:9px 0 0}.clockbox summary{color:#a7b9d8}.clockbox p{font-size:12px}.times div{white-space:nowrap}#brief{margin-bottom:13px}#brief p{max-height:250px;overflow:auto}
+.chain{display:flex;justify-content:space-between;margin:12px 0;gap:3px}.chain div{border-top:2px solid currentColor;text-align:center;padding:6px 1px;flex:1;background:#ffffff06;font-size:11px}.chain .Wacht{color:#7d8ba6}.chain button{padding:2px 4px;background:none;border:0}.chain .Bezig{color:var(--mint)}.feed{max-height:160px;overflow:auto;scrollbar-color:#384565 transparent}.feed p{font-size:12px;border-left:2px solid #446185;padding-left:9px}#memory{display:inline;width:auto;accent-color:var(--mint)}#pool{padding-bottom:14px}#mode{color:var(--mint)}
+#budget{border-radius:18px;background:linear-gradient(125deg,#162d39,#12172e 80%);padding:15px 17px;border:1px solid #89eed733;margin:0 0 21px}.quotahead,.qrow{display:flex;align-items:center;justify-content:space-between}.quotahead b{font-size:15px}.quotahead button{font-size:20px;padding:1px 8px;background:none;border:none;color:#91f5de}.qrow{margin-top:11px;font-size:12px}.qrow strong{font-size:19px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}.qrow small{letter-spacing:0;color:#aabed2}.qbar{height:7px;position:relative;background:#050d1e;border-radius:4px;margin-top:5px}.qbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#659df7,#82f3d9)}.qbar em{position:absolute;height:13px;width:2px;top:-3px;background:#ffe1a0}.qbar.warn i{background:#ffb18e}#qnotice,.hold{font-size:13px;color:#ffca91;line-height:1.55}.hold{margin-bottom:13px}#budget details{margin-top:11px}#budget summary{color:#92dbc9}#reserve{padding:7px}#reserve option{font-size:14px}.policy{border-left:2px solid #74d6ce;padding-left:12px;margin:12px 0 0}.policy b{color:#c6fff0}#qbadge{font-size:12px;margin-left:auto;color:#bbdbfc}#live{margin-left:0}button.primary:disabled{opacity:.55}#config{padding:10px 0}#config summary{margin-bottom:10px}#rights{font-size:12px}#cost{padding-bottom:12px}#smartNote{color:#c3d1ef}#budget[hidden],#qbadge[hidden]{display:none}@media(max-width:600px){#qbadge{font-size:10px}header strong{letter-spacing:1px}#live{padding:4px;font-size:10px}}
+#projects{background:#090e1e;border-right:1px solid #ffffff15;overflow:auto;padding:21px 14px;min-width:0}#projects h3{margin:0 6px 15px}#projects input,#projects button{width:100%;margin-bottom:6px}#projects input{font-size:13px;background:#070a15;margin:6px 0 16px}#projects button{text-align:left;background:none;border-color:transparent;padding:12px}#projects button:hover{background:#18223c}#projects button.chosen{background:#172a38;border-color:#48776f}#projects #fresh{color:#82efd1;background:#102830}#projects b,#projects small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#projects small{margin-top:5px;font-size:11px}#projects .chosen b{color:#91f5d6}#projectHeading{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;color:white}#projectHeading:empty{display:none}
+#thread{min-height:0}#thread h2{font-size:19px;margin:0;overflow-wrap:anywhere}#tabs{display:flex;align-items:center;gap:6px;margin:0 0 13px}#tabs button{padding:8px 11px;font-size:12px}#tabs .on{background:#293b55;border-color:#75e7ce;color:#99ffe2}#rename{margin-left:auto}
+#dialog{display:flex;flex-direction:column;gap:13px;overflow:auto;max-height:calc(100dvh - 420px);min-height:214px;padding-right:6px;scrollbar-color:#354567 transparent}#dialog .turn{padding:12px 14px;border-radius:16px;background:#171e35;width:95%;border:1px solid #ffffff0f;overflow-wrap:anywhere}#dialog .mine{margin-left:auto;background:#103137;border-radius:16px 16px 4px 16px}#dialog p{margin:5px 0 0;font-size:14px;color:#e3ecff;white-space:pre-wrap;line-height:1.55}#dialog small{color:#91b8ff;letter-spacing:0}#dialog .mine small{color:#7eeed3}#dialog summary{font-size:13px}#dialog details{margin-top:6px}#dialog .turn{flex-shrink:0}#composer{padding:10px 0 0}#message{margin:0 0 7px;min-height:64px;max-height:200px}#composer div{display:flex;gap:7px;align-items:center}#intent,#sendChat{width:auto;margin:0;font-size:13px;padding:10px}#intent{flex:1;min-width:0}#composer small{display:block;letter-spacing:0;margin-top:8px}#chatNotice{color:#ffcb90}#thread[hidden],#dialog[hidden],#composer[hidden],#monitor[hidden],#budget[hidden]{display:none}#conversationTitle{margin:0 0 13px;display:flex;align-items:center;justify-content:space-between;gap:9px}#renameBox{margin:0 0 15px}#renameBox input{margin-bottom:6px}.threadMode #budget{display:none}.threadMode.showQuota #budget{display:block}.threadMode #dialog{height:calc(100dvh - 405px);max-height:none}.threadMode #monitor{display:none}
+@media(min-width:1180px){body.projects main{grid-template-columns:clamp(195px,16vw,255px) minmax(0,1fr) clamp(375px,30vw,510px)}body.projects #history,body.projects #new{display:none}}
+@media(max-width:1179px){#projects,#projectHeading{display:none}}
+@media(max-width:900px){body.projects section{height:490px}body.projects aside{padding-top:16px}.threadMode #dialog{height:55dvh}}
+@media(max-width:620px){body.projects:has(.threadMode) section{height:74px}body.projects:has(.threadMode) #map,body.projects:has(.threadMode) footer,body.projects:has(.threadMode) #demo{display:none}body.projects:has(.threadMode) #history{max-width:65%;width:65%}}
+#composer #pendingFiles{display:flex;flex-wrap:wrap}#pendingFiles button{font-size:12px;overflow-wrap:anywhere;padding:6px;margin-bottom:5px;color:var(--mint)}#attach{font-size:21px;padding:5px 11px;color:var(--mint)}#composer #mediaPick{display:none}#dialog .mediaInfo{font-size:12px;color:#99eaca;overflow-wrap:anywhere}#mediaHelp{margin:8px 0}#mediaHelp p{font-size:12px}#intent{max-width:49%}.threadMode #dialog{height:calc(100dvh - 465px)}@media(max-width:900px){.threadMode #dialog{height:48dvh}}section{background:radial-gradient(ellipse at 48% 49%,#1d4d795c,transparent 45%),radial-gradient(ellipse at 7% 84%,#4720814a,transparent 46%),radial-gradient(ellipse at 92% 9%,#18547647,transparent 50%),#050817}
+#dust{position:absolute;inset:0;pointer-events:none}#dust i{position:absolute;width:3px;height:3px;background:#baf3ff;box-shadow:0 0 8px #8cd8ff;border-radius:50%;animation:twinkle infinite alternate ease-in-out}@keyframes twinkle{0%{opacity:.14;transform:translateY(15px)}100%{opacity:.85;transform:translateY(-13px)}}
+.world{box-shadow:inset 4px 5px 15px #aeffff,inset -4px -6px 16px #2c358a,0 0 24px #4ccaff66,0 0 96px #5963ee77}.orbit{border-color:#add6ff21}.planet span{background:#0b1223de;backdrop-filter:blur(10px)}.planet.working span{border-color:#70fdcf}.planet .Stand-by{color:#8f9eba}.planet:hover span{box-shadow:0 0 24px #57c7f02b}
+#tabs{flex-wrap:wrap;gap:4px}#tabs button{padding:7px 9px}#trash{color:#ffb1b2}#projects #bin{margin:25px 6px;padding-top:16px;border-top:1px solid #ffffff15}#bin summary{color:#99abc8}#pendingQueue{font-size:13px}#pendingQueue details{margin:6px 0;padding:8px 11px;background:#142039;border-radius:10px;max-height:24vh;overflow:auto}#pendingQueue p{white-space:pre-wrap}#pendingQueue button{padding:5px;font-size:12px}
+#dialog .turn{border:0;background:transparent;padding:10px 5px;width:100%}#dialog .mine{background:#202d44;border-radius:19px 19px 4px 19px;width:fit-content;max-width:90%;padding:12px 16px}#dialog .turn p{font-size:14px;line-height:1.6}#dialog pre{overflow:auto;background:#080e1a;border-radius:9px;padding:12px;white-space:pre-wrap}#dialog code{color:#a5f2df;background:#090f1d;padding:2px 4px;border-radius:4px}#dialog a{color:#9edfff}#dialog .copyTurn{font-size:11px;padding:3px 6px;background:none;border:0;color:#91aacb}
+#composer{padding:10px 13px;border:1px solid #42506a;background:#111b2f;border-radius:19px;margin-top:10px}#message{border:none;background:none;min-height:44px;padding:5px;font-size:15px;outline:none}#composer:focus-within{border-color:#71c5ca}#composer #sendChat{margin-left:auto;background:#94f3d9;border-radius:22px}#composer #help{letter-spacing:0;font-size:11px}#chatNotice:empty{display:none}#chatStop{color:#ffb4a3}#idleInfo{background:#162641;border-radius:12px;padding:12px;margin:12px 0}#idleInfo:empty{display:none}
+@media(min-width:901px){.threadMode #thread{display:flex;flex-direction:column;height:100%}.threadMode #thread[hidden]{display:none}.threadMode #dialog{flex:1;height:auto;min-height:145px}.threadMode #composer{flex-shrink:0}.threadMode.showQuota #thread{height:auto}.threadMode.showQuota #dialog{height:300px;flex:auto}aside{padding:20px}#threadName{font-weight:600}body.wide.projects main{grid-template-columns:0 0 minmax(0,1fr)}body.wide.projects #projects,body.wide.projects section{visibility:hidden}body.wide aside>*{max-width:880px;margin-inline:auto}body.wide #wide{color:var(--mint)}}
+@media(min-width:1180px){body.projects:not(.wide) main{grid-template-columns:clamp(195px,15vw,244px) minmax(0,1fr) clamp(400px,34vw,680px)}}
+@media(max-width:900px){#wide{display:none}}#newBlank{margin-bottom:20px;color:var(--mint)}#blankName{margin-top:8px}#chatStop[hidden]{display:none}
+#composer>div{flex-wrap:wrap}#composer #queueMsg{font-size:12px;padding:8px}#composer:has(#queueMsg:not([hidden])) #sendChat:disabled{display:none}#pendingQueue:empty{display:none}#dialog .turn p{overflow-wrap:anywhere}#map .planet{min-width:0}#projects .chosen small{color:#abedda}@media(max-width:1179px){body.projects #projects:not([hidden]){display:block;position:fixed;left:8px;top:66px;max-height:70vh;width:260px;z-index:20;box-shadow:0 12px 40px #0009;border-radius:12px}body.projects:not(.drawer) #projects:not([hidden]){display:none}}@media(min-width:1180px){#drawer{display:none}}
+</style>
+
+<header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="qbadge" hidden></button><span id="live">Verbinden…</span></header>
+<main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
+<aside><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride laat Copilot plannen en Qwen samenvatten. Bij uitval neemt een beschikbaar lokaal model de stap over. De gekozen dienst ontvangt een verkorte opdracht en resultaten. Code en tests blijven bij Codex. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
+<div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
+<div id="windows"></div>
+<div id="allUsage" style="border-top:1px solid #ffffff20;margin-top:12px;padding-top:12px" hidden>
+<div class="quotahead"><b>Totaal · <span id="calls"></span></b><small id="since"></small></div>
+<small id="tokenCount"></small><div id="byAI"></div><small>Aanroepen vanuit Universe, inclusief mislukte pogingen. Elke dienst heeft een eigen limiet.</small></div>
+<div id="qnotice"></div>
+<details><summary id="qsummary">Reserve instellen</summary>
+<label>Onderbreek bij<select id="reserve"><option>5</option><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option><option>40</option></select></label>
+<p>De kleinste resterende ruimte bepaalt de grens. Vijf procentpunten eerder starten geen nieuwe stappen. Bij de reserve of een ontbrekende meting worden actieve Codex-stappen onderbroken. Na een automatische pauze hervat Universe zodra beide vensters weer boven de startgrens zitten. Handmatige pauzes blijven staan. Een onderbroken stap begint opnieuw met de opgeslagen bestanden.</p>
+<p>Accountbreed Codex-verbruik. Metingen kunnen vertraagd zijn. Alleen deze versie van Universe kan haar eigen stappen pauzeren.</p>
+<small id="reading"></small></details>
+</div>
+<div id="msg"></div><div id="edit">
+<label>Projectnaam<input id="blankName" maxlength="60" placeholder="Naam voor een lege projectchat"></label><button id="newBlank">＋ Project toevoegen</button><br><small>OF START MET EEN OPDRACHT</small><h2>Wat wil je maken?</h2>
+<textarea id="task" rows="4" maxlength="36000" placeholder="Bijv. Ontwerp een app voor mijn sportclub en schrijf de code voor de startpagina."></textarea>
+<div id="smartNote" class="policy"><b>Slimme modelkeuze</b><p>Luna voor lichte taken, 6.1 Sol voor code en 6.2 Sol voor moeilijkere code. Maximaal één specialist krijgt 6.3 Astra voor complex, essentieel werk.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">Bij starten krijgen de Codex-agents netwerktoegang en mogen ze in een nieuwe projectmap code uitvoeren, bestanden wijzigen en lokale pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen het kopje ‘Gedeeld met agents’ van deze missie wordt met de gekozen modellen gedeeld. Actieve agents maken hun stap af als je de limiet verlaagt.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een robot om zijn rol of model te wijzigen.</p>
+<h3 id="agent"></h3>
+<div id="manual"><label>Naam<input id="name" maxlength="32"></label>
+
+<label>Rol<textarea id="role" rows="3" maxlength="1800"></textarea></label>
+<button id="add">＋ Agent</button> <button id="remove">Verwijder</button></div><label>Model<select id="model"></select></label>
+<details><summary>Modellen en privacy</summary><p>Alle getoonde GPT-modellen werken via je ChatGPT-account in Codex. Elke aanroep telt mee voor je gebruikslimiet. Claude en GitHub Copilot gebruiken hun eigen aanmelding. Start Ollama met een geïnstalleerd model om lokaal te werken.</p><button id="refresh">Zoek lokale modellen</button><p id="found"></p><p>Elke gekozen dienst ontvangt de opdracht en eerdere bijdragen. Cloudmodellen gebruiken je accountlimiet. Voor volledig lokaal gebruik kies je bij elke agent Ollama. Missies worden lokaal opgeslagen in %LOCALAPPDATA%\AgentUniverse. Bouwen werkt uitsluitend met de ChatGPT-modellen. Elke bouwmissie krijgt een eigen map onder Projecten. De sandbox beperkt schrijven, maar kan bestanden buiten het project lezen.</p></details>
+</details></div>
+<div id="thread" hidden>
+<div id="conversationTitle"><h2 id="threadName"></h2><small id="threadState"></small></div>
+<div id="tabs"><button id="toChat">Gesprek</button><button id="toAgent">Agents</button><button id="wide" title="Gesprek vergroten of verkleinen">⤢</button><button id="rename">Hernoem</button><button id="trash">Verwijder</button></div>
+<form id="renameBox" hidden><input aria-label="Projectnaam" maxlength="60" required id="projectName"><button>Opslaan</button> <button type="button" id="cancelName">Annuleren</button></form>
+<div id="pendingQueue"></div><div id="dialog" role="log" aria-label="Projectgesprek"></div>
+<form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
+<div><button hidden id="attach" type="button" aria-label="Afbeelding of video toevoegen" title="Afbeelding of video toevoegen">＋</button><select id="intent" aria-label="Soort bericht"><option value="ask">Vraag stellen</option><option value="edit">Aanpassen</option></select><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><small id="help"></small><details id="mediaHelp"><summary>Afbeelding of video · plakken of slepen</summary><p>Maximaal 4 afbeeldingen of 1 video van maximaal 30 minuten. Tot 100 MB per bestand. Bij verzenden gaan afbeeldingen of maximaal 12 videobeelden en de beschikbare transcriptie van de eerste 5 minuten naar Codex. Beelden en transcript blijven lokaal bij je gesprek bewaard. Het originele bestand wordt na verwerking verwijderd uit de tijdelijke uploadmap.</p></details></form>
+</div>
+<div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
+<script>const $=s=>document.querySelector(s),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function sky(){let c=$('canvas'),g=c.getContext('2d');c.width=c.parentElement.clientWidth;c.height=c.parentElement.clientHeight;for(let i=0;i<1600;i++){g.fillStyle='rgba(204,222,255,'+Math.random()**3+')';let d=Math.random()*1.7;g.fillRect(Math.random()*c.width,Math.random()*c.height,d,d)}}
+sky();onresize=sky
+let ready=false;let jobs=[],team=[],models=[],busy=[],id='',index=0,previous='',roles=[],sending=false
+const url=location.pathname, colors=['#66eddf','#b19aff','#739eff','#ff9cc5','#ffc977','#92dfff','#da94ff','#79eba8','#f89973','#89a3ff']
+const job=()=>jobs.find(j=>j.id===id),agents=()=>job()?.team||team
+function options(){return models.map((m,i)=>'<option value="'+i+'">'+esc(m.startsWith('gpt-')?m.replace('gpt-','GPT ').replace('-',' · ').replace(/(terra|sol|astra|luna)/,v=>v[0].toUpperCase()+v.slice(1))+'  /  ChatGPT':m)+'</option>').join('')}
+let demoStart=0,rotation=0
+function demo(){
+ if(!demoStart)return
+ let elapsed=(Date.now()-demoStart)/1000,phase=Math.floor(elapsed/4)
+ if(phase>4){demoStart=0;$('#demo').textContent='▷ Voorbeeld';draw();return}
+ draw();setTimeout(demo,500)
+}
+$('#demo').onclick=()=>{if(demoStart){demoStart=0;$('#demo').textContent='▷ Voorbeeld';draw();return}if(id)choose('');demoStart=Date.now();$('#demo').textContent='■ Stop demo';demo()}
+for(let side of ['left','right'])$('#'+side).onclick=()=>{rotation+=(side==='left'?-1:1)*Math.PI*2/roster(job()).length;draw()}
+let bin=[],waiting=[],pausedQueues=[],idle=null
+function roster(j){
+ if(!j)return team
+ const core=(rootJob(rootOf(j))?.team||[]).map(t=>[t.name,t.role])
+ const roster=[]
+ for(const [name,role] of [...core,...roles]){
+  if(roster.some(x=>x.name===name))continue
+  const i=j.team.findIndex(x=>x.name===name)
+  if(i>=0&&!j.empty)roster.push({...j.team[i],slot:i})
+  else roster.push({name,role,state:'Stand-by',model:'',slot:-1})
+ }
+ const missing=j.team.map((a,i)=>({...a,slot:i})).filter(a=>!roster.some(x=>x.slot===a.slot)&&!j.empty)
+ return [...roster.filter(x=>x.slot>=0),...missing,...roster.filter(x=>x.slot<0)].slice(0,10).sort((a,b)=>[...new Set([...core,...roles].map(x=>x[0]))].indexOf(a.name)-[...new Set([...core,...roles].map(x=>x[0]))].indexOf(b.name))
+}
+function formatAnswer(text){
+ return esc(text).split('```').map((s,i)=>i%2?'<pre><code>'+s.replace(/^[\w-]*\n/,'')+'</code></pre>':s.replace(/^#{1,4} (.+)$/gm,'<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s"<>')]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')).join('')
+}
+function panelExtras(){
+ const r=rootOf(job()),tasks=waiting.filter(x=>x.root===r),halt=pausedQueues.includes(r)
+ $('#binCount').textContent='Prullenbak · '+bin.length
+ $('#binItems').innerHTML=bin.map(b=>'<button data-restore="'+b.id+'">↶ '+esc(b.title)+'</button>').join('')||'<small>Leeg</small>'
+ document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=async()=>{await action({op:'restore',id:b.dataset.restore});choose(threadJobs(b.dataset.restore)[0]?.id||'')})
+ const key=JSON.stringify([r,tasks,halt])
+ if($('#pendingQueue').dataset.key!==key){
+ $('#pendingQueue').dataset.key=key
+ $('#pendingQueue').innerHTML=tasks.length?'<details><summary>'+tasks.length+' in wachtrij · '+(halt?'gepauzeerd':'op volgorde')+'</summary><button id="holdQ">'+(halt?'Wachtrij hervatten':'Pauzeer na huidige opdracht')+'</button>'+tasks.map(x=>'<details><summary>'+esc(x.task.split('\n')[0])+'</summary><p>'+esc(x.task)+'</p><button data-unqueue="'+x.key+'">Uit wachtrij halen</button></details>').join('')+'</details>':''
+ if($('#holdQ'))$('#holdQ').onclick=()=>action({op:halt?'continueQueue':'holdQueue',id:r})
+ document.querySelectorAll('[data-unqueue]').forEach(b=>b.onclick=()=>action({op:'dequeue',key:b.dataset.unqueue,id:r}))
+ }
+}
+$('#trash').onclick=async()=>{let r=focused;if(confirm('“'+projectName(r)+'” naar de prullenbak verplaatsen? Je kunt het project herstellen. Bestanden blijven bewaard.')){await action({op:'trash',id:r});if(!rootJob(r))choose(jobs[0]?.id||'')}}
+$('#newBlank').onclick=async()=>{const task=$('#blankName').value.trim();if(task){await action({op:'create',task});$('#blankName').value=''}else $('#blankName').focus()}
+$('#blankName').onkeydown=e=>{if(e.key==='Enter')$('#newBlank').click()}
+$('#wide').onclick=()=>{document.body.classList.toggle('wide');sky();draw()}
+$('#queueMsg').onclick=async()=>{
+ const r=focused,task=$('#message').value.trim()
+ if(!task)return $('#message').focus()
+ if(staged(r).length){$('#chatNotice').textContent='Stuur bijlagen zodra de huidige opdracht is afgerond.';return}
+ $('#queueMsg').disabled=true
+ try{
+ const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'enqueue',id:r,items:[task],build:$('#intent').value==='edit'})})
+ if(!res.ok)throw Error(await res.json())
+ if(focused===r&&$('#message').value.trim()===task){$('#message').value='';sessionStorage.removeItem(draftKey(r))}
+ await load()
+ }catch(e){$('#msg').textContent=e.message}finally{$('#queueMsg').disabled=false}
+}
+$('#chatStop').onclick=()=>{if(confirm('Deze opdracht stoppen? De wachtrij wacht dan op je beslissing.'))action({op:'stop',id})}
+$('#message').addEventListener('input',()=>{let m=$('#message');m.style.height='auto';m.style.height=Math.min(170,m.scrollHeight+3)+'px'})
+function glow(){
+ const box=$('#dust')
+ for(let i=0;i<34;i++){
+ const dot=document.createElement('i')
+ dot.style.cssText='top:'+Math.random()*100+'%;left:'+Math.random()*100+'%;animation-delay:-'+Math.random()*12+'s;animation-duration:'+(3+Math.random()*8)+'s'
+ box.append(dot)
+ }
+}
+glow()
+
+function draw(){showRouting();
+ let j=job(),t=roster(j),phase=Math.floor((Date.now()-demoStart)/4000)
+ if(j&&demoStart){demoStart=0;$('#demo').textContent='▷ Voorbeeld'}
+ let state=t.map((a,i)=>{let n=i===0?0:i===t.length-1?3:a.name==='Tester'?2:1;return demoStart?(phase>n?'Klaar':phase===n?'Bezig':'Wacht'):a.state})
+ let active=state.filter(x=>x==='Bezig').length
+ $('#stage').textContent=(j||demoStart)?(demoStart?'DEMO':j.state.toUpperCase())+'  ·  '+active+' ACTIEF  ·  '+state.filter(x=>x==='Stand-by').length+' STAND-BY  ·  '+state.filter(x=>x==='Klaar').length+' KLAAR':t.length+' AGENTS   ·   KIES JE TEAM'
+ let map=$('#map'),w=map.clientWidth,h=map.clientHeight
+ if(map.querySelectorAll('button').length!==t.length){
+ map.innerHTML=[51,76,92].map(w=>'<div class="orbit" style="width:'+w+'%;height:'+w+'%"></div>').join('')+'<div class="world"></div>'+t.map((a,i)=>'<div class="wire"></div><button class="planet" style="--delay:-'+i*1.35+'s"><div class="bot"><i class="jet"></i><i class="arm"></i><i class="arm r"></i><i class="body"></i><i class="head"><i class="antenna"></i><i class="face"><i class="eyes"></i></i></i></div><span><b></b><small></small></span></button>').join('')
+ }
+ let wires=map.querySelectorAll('.wire')
+ map.querySelectorAll('button').forEach((b,i)=>{
+ let a=t[i],s=state[i],angle=i*Math.PI*2/t.length-Math.PI/2+rotation+(t.length===6?Math.PI/6:0),x=37*Math.cos(angle),y=36*Math.sin(angle),color=s==='Fout'?'#ff8b76':colors[i],dx=x*w/100,dy=y*h/100
+ if(t.length>7&&(w<540||h<530)){x=[-35,0,35,-35,35,-35,35,-35,0,35][i];y=[-35,-35,-35,-12,-12,12,12,35,35,35][i];dx=x*w/100;dy=y*h/100}
+ b.className='planet '+((idle?idle.name===a.name:index===(a.slot??i))?'selected ':'')+({Bezig:'working',Klaar:'done',Fout:'error'}[s]||'')
+ b.style.left=50+x+'%';b.style.top=48+y+'%';b.style.setProperty('--c',color)
+ b.querySelector('b').textContent=!j&&automatic()&&!demoStart?['Commander','Onderzoek','Bouw','Ontwerp','Test','Oplevering'][i]||a.name:a.name
+ let sub=b.querySelector('small');sub.className=s||'';sub.textContent=s?(s==='Klaar'?'✓ ':s==='Bezig'?'● ':'')+s:a.model.replace('gpt-','').replace('-',' ')
+ b.title=a.name+' · '+a.model+' · '+a.role
+ b.onclick=()=>{tab='agent';idle=a.slot===-1?a:null;if(!idle)index=a.slot??i;render();if(innerWidth<=900)$('aside').scrollIntoView({behavior:'smooth'})}
+ let wire=wires[i],back=s==='Klaar'&&(demoStart||a.end>Date.now()-3400)
+ wire.className='wire'+(s==='Bezig'?' path':back?' path incoming':'')
+ wire.style.cssText='--c:'+color+';width:'+Math.hypot(dx,dy)+'px;transform:rotate('+Math.atan2(dy,dx)+'rad)'
+ })
+ $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':t.length+' modelaanroepen · '+new Set(t.map(a=>a.model)).size+' verschillende modellen'
+}
+onresize=()=>{sky();if(team.length)draw()}
+function duration(ms){
+ let n=Math.max(0,Math.floor(ms/1000)),z=x=>String(x).padStart(2,'0')
+ return (n>=3600?Math.floor(n/3600)+':':'')+z(Math.floor(n/60)%60)+':'+z(n%60)
+}
+function timing(j,now){
+ const agents=j.team,done=agents.filter(a=>a.state==='Klaar').length
+ const live=j.state==='Bezig',finished=['Klaar','Gestopt','Fout'].includes(j.state)
+ const end=Math.max(j.created,...agents.map(a=>a.end||a.start||0))
+ const elapsed=(finished?end:now)-j.created
+ const ranges=agents.map(a=>{
+ let history=jobs.filter(b=>b.id!==j.id&&!!b.project===!!j.project&&b.task.length>j.task.length/3&&b.task.length<j.task.length*3).flatMap(b=>b.team.filter(t=>t.name===a.name&&t.state==='Klaar'&&t.end>t.start).map(t=>(t.end-t.start)/60000)).sort((x,y)=>x-y)
+ let pair=j.parallel?[[.25,2],[5,20],[3,12],[2,8],[1,6]][a.stage]:j.project?[[.25,2],[3,12],[8,30],[3,12],[1,5]][a.stage]||[2,10]:[.25,2]
+ if(history.length>=3){let mid=history[Math.floor(history.length/2)];pair=[mid*.6,mid*1.7]}
+ let spent=a.state==='Bezig'?(now-a.start)/60000:0
+ return pair.map((m,i)=>Math.max(m-spent,m*(i?.35:.1)))
+ })
+ let left=[0,0]
+ for(const stage of new Set(agents.map(a=>a.stage))){
+ let r=ranges.filter((_,i)=>agents[i].stage===stage&&['Wacht','Bezig'].includes(agents[i].state))
+ left=left.map((n,k)=>n+Math.max(0,...r.map(x=>x[k]),r.reduce((s,x)=>s+x[k],0)/(j.limit||Math.max(1,r.length))))
+ }
+ const range=r=>r[1]<1?'< 1 min':Math.max(1,Math.floor(r[0]))+'–'+Math.ceil(r[1])+' min'
+ return {elapsed,done,ranges,range,live,rest:live?range(left):j.state==='Klaar'?'0 min':'—',total:live?range(left.map(n=>n+elapsed/60000)):j.state==='Klaar'?duration(elapsed):'—'}
+}
+function tickMission(){
+ const j=job(),box=$('#missionTime')
+ if(!j||!box)return
+ const now=Date.now(),m=timing(j,now)
+ const title={Commander:'Taken verdelen',Analist:'Bronnen en vereisten onderzoeken',Designer:'Interface en gebruikservaring uitwerken',Developer:'Code schrijven en testen',Tester:'Werking controleren en fouten herstellen',Manager:'Resultaten controleren en opleveren'}
+ const put=(key,value)=>{let e=box.querySelector(key);if(e&&e.textContent!==value)e.textContent=value}
+ put('#elapsed',duration(m.elapsed));put('#remain',j.parallel&&j.team.length===1?'Plan…':m.rest);put('#overall',j.parallel&&j.team.length===1?'Plan…':m.total)
+ j.team.forEach((a,i)=>{
+ let working=a.state==='Bezig',spent=a.start?duration((a.end||now)-a.start):''
+ put('#status'+i,a.state+(spent?' · '+spent:''))
+ put('#doing'+i,working?((j.parallel?(a.message||a.role).slice(0,130):j.project&&title[a.name]||a.role)+' · nog ± '+m.range(m.ranges[i])):'')
+ })
+}
+function missionPanel(j){
+ let m=timing(j,Date.now())
+ return '<div class="clockbox" id="missionTime"><small>Missie · '+esc(j.state)+' &nbsp; / &nbsp; '+m.done+' van '+j.team.length+' agents klaar</small><div class="track">'+j.team.map(a=>'<i class="'+a.state+'"></i>').join('')+'</div><div class="times"><div><small>Verstreken</small><b id="elapsed"></b></div><div><small>Nog ±</small><b id="remain"></b></div><div><small>Totaal ±</small><b id="overall"></b></div></div><div class="timeline">'+j.team.map((a,i)=>'<button data-idx="'+i+'" class="'+(index===i?'current':'')+'"><b>'+esc(a.name)+'</b><span id="status'+i+'" class="'+a.state+'"></span>'+(a.why?'<small>'+esc(a.model)+'</small>':'')+(a.state==='Bezig'?'<small id="doing'+i+'"></small>':'')+'</button>').join('')+'</div><details><summary>Hoe betrouwbaar is de schatting?</summary><p>De tijden per fase zijn ruwe aannames. Vanaf drie vergelijkbare eerdere runs telt de mediane looptijd per rol mee. Parallel werk telt één keer. De raming schuift op als een stap uitloopt. Verstreken tijd omvat pauzes. Taaklabels beschrijven de toegewezen rol, geen afzonderlijke opdrachten. De balk telt afgeronde agents.</p></details></div>'
+}
+
+function limits(n){return [1,2,3,4,5].map(k=>'<option '+(k===n?'selected':'')+' value="'+k+'">'+k+' tegelijk</option>').join('')}
+function automatic(){return ready&&$('#access').value==='build'&&$('#mode').value==='auto'}
+let metering=false,currentQuota=null
+function quotaUI(){
+ if(!metering)return
+ if(chatReady&&job())$('#sendChat').disabled=busy.includes(id)||['Bezig','Gepauzeerd'].includes(job().state)||sendingRoots.has(focused)||(metering&&!currentQuota)||!!currentQuota?.hold
+ const q=currentQuota
+ const codex=automatic()||team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model))
+ $('#start').disabled=codex&&(!q||q.hold)
+ if($('#resume'))$('#resume').disabled=busy.includes(id)||((!q||q.hold)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
+}
+async function inspectQuota(op){
+ try{
+ const r=await fetch(url+(op?'/action':'/usage'),op?{method:'POST',body:JSON.stringify({op,limit:Number($('#reserve').value)})}:{})
+ if(!r.ok)throw Error()
+ const q=await r.json();currentQuota=q
+ fetch(url+'/totals').then(r=>r.ok?r.json():null).then(d=>{
+ if(!d?.rows)return
+ $('#allUsage').hidden=false
+ $('#calls').textContent=d.total+' aanroepen'
+ $('#tokenCount').textContent=d.tokens.toLocaleString('nl-NL')+' gemeten tokens · '+d.measured+' van '+d.total+' aanroepen gemeten'
+ $('#since').textContent='sinds '+new Date(d.start).toLocaleDateString('nl-NL')
+ $('#byAI').innerHTML=d.rows.map(row=>'<div class="qrow"><div>'+esc(row.name)+'<br><small>'+esc(row.status)+(row.tokens?' · '+row.tokens.toLocaleString('nl-NL')+' tokens':'')+(row.errors?' · '+row.errors+' mislukt':'')+'</small></div><b>'+row.calls+'</b></div>').join('')
+ }).catch(()=>{})
+ $('#budget').hidden=false;$('#qbadge').hidden=false
+ $('#qbadge').textContent=q.windows.length?'Codex · '+q.remaining+'% over':'Codex · onbekend'
+ $('#windows').innerHTML=q.windows.map(w=>'<div class="qrow"><div>'+(w.minutes===300?'5 uur':w.minutes===10080?'Week':w.minutes+' min')+' <small> · reset '+new Date(w.reset).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</small></div><strong>'+w.left+'%</strong></div><div class="qbar '+(w.left<=q.reserve+5?'warn':'')+'"><i style="width:'+w.left+'%"></i><em style="left:'+q.reserve+'%"></em></div>').join('')
+ $('#qnotice').textContent=q.reason||''
+ $('#qsummary').textContent='Reserve '+q.reserve+'% · geen nieuwe stappen bij '+(q.reserve+5)+'%'
+ $('#reading').textContent='Meting '+new Date(q.at).toLocaleTimeString('nl-NL')
+ $('#reserve').value=String(q.reserve)
+ }catch{currentQuota=null;$('#qnotice').textContent='Geen verbinding met de verbruiksmeter.';$('#qbadge').textContent='Codex · offline';$('#windows').innerHTML=''}
+ quotaUI()
+}
+$('#reserve').onchange=()=>inspectQuota('reserve')
+$('#refreshQuota').onclick=()=>inspectQuota('refreshUsage')
+$('#qbadge').onclick=()=>{$('aside').classList.add('showQuota');$('#budget').scrollIntoView({behavior:'smooth'});$('#budget details').open=true}
+function enableMeter(){
+ metering=true
+ inspectQuota()
+ setInterval(()=>inspectQuota(),5000)
+}
+
+function settings(){
+ $('#automatic').hidden=!ready||$('#access').value!=='build'
+ $('#pool').hidden=!automatic()
+ $('#permission').hidden=$('#access').value!=='build';$('#manual').hidden=automatic()
+ $('#model').parentElement.hidden=automatic()
+ $('#agent').hidden=automatic()
+ $('#smartNote').hidden=!automatic();if(!models.includes('gpt-6.3-astra'))$('#smartNote p').textContent='Desktopmodellen niet beschikbaar. Luna, 6.1 Sol en 6 Astra worden gebruikt.'
+ $('#tip').hidden=automatic()
+ $('#teamHead').hidden=automatic()
+ $('#tip').textContent=automatic()?'De Commander kiest 2–5 specialisten. De robots tonen de beschikbare modellen.':'Kies een robot om zijn rol of model te wijzigen.'
+ $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':team.length+' modelaanroepen per missie'
+}
+function flow(j){
+ if(j.legacy)return j.state==='Bezig'?'<p>Bedien de actieve missie vanuit het oorspronkelijke venster.</p>':''
+ if(!j.parallel)return ''
+ let steps=['Plan','Bouw','Samen','Test','Oplevering']
+ let html='<div class="chain">'+steps.map((s,i)=>{
+ let list=j.team.filter(a=>a.stage===i),state=list.some(a=>a.state==='Fout')?'Fout':list.some(a=>a.state==='Bezig')?'Bezig':list.length&&list.every(a=>a.state==='Klaar')?'Klaar':'Wacht'
+ return '<div class="'+state+'">'+s+'<br>'+list.map(a=>'<button title="'+esc(a.name).replaceAll('"','&quot;')+'" data-idx="'+j.team.indexOf(a)+'" class="'+a.state+'">'+(a.state==='Klaar'?'✓':a.state==='Bezig'?'●':a.state==='Fout'?'!':'○')+'</button>').join('')+'</div>'
+ }).join('')+'</div>'
+ if(!['Gestopt','Klaar'].includes(j.state))html+='<label>Maximum per missie<select id="changeLimit">'+limits(j.limit)+'</select></label>'
+ let a=j.team[index],prior=j.team.filter(t=>t.stage===a.stage-1)
+ if(a.why)html+='<p class="policy"><b>'+esc(a.model)+'</b><br>'+esc(a.why)+'</p>';html+='<p><b>'+esc(a.name)+'</b> · '+esc(a.role)+'</p>'
+ if(prior.length)html+='<p>Afhankelijk van '+prior.map(t=>esc(t.name)+(t.state==='Klaar'?' ✓':'')).join(', ')+'</p>'
+ if(j.conflicts?.length)html+='<details><summary>'+j.conflicts.length+' bestandsconflicten gemeld</summary><p>'+esc(j.conflicts.join('\n'))+'</p></details>'
+ if(j.events?.length)html+='<details class="feed" open><summary>Teamberichten · '+j.events.length+'</summary>'+j.events.slice(0,20).map(e=>'<p><small>'+new Date(e.time).toLocaleTimeString('nl-NL')+'</small> '+esc(e.text)+'</p>').join('')+'</details>'
+ return html+'<p>Obsidian · '+(j.memory?'Gedeelde notities aan':'Alleen status en overdracht')+'</p>'
+}
+
+const pendingMedia=new Map(),preparing=new Set()
+function staged(r){return pendingMedia.get(r)||[]}
+function mediaRow(){
+ const div=$('#pendingFiles')
+ div.replaceChildren()
+ for(const [i,f] of staged(focused).entries()){
+ const b=document.createElement('button');b.type='button';b.textContent=f.name+' ×';b.disabled=preparing.has(focused)
+ b.onclick=()=>{staged(focused).splice(i,1);mediaRow()}
+ div.append(b)
+ }
+ $('#attach').disabled=preparing.has(focused)
+ if(preparing.has(focused))$('#chatNotice').textContent='Bestand verwerken · beelden en eventuele spraak uitlezen…'
+}
+function selectMedia(files){
+ if(!focused||preparing.has(focused))return
+ const all=[...staged(focused),...Array.from(files)]
+ const err=all.length>4||all.length>1&&all.some(f=>f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v)$/i.test(f.name))?'Maximaal vier afbeeldingen óf één video.':all.some(f=>f.size>100*1024*1024)?'Maximaal 100 MB per bestand.':''
+ if(err){seen.set(focused,err);$('#chatNotice').textContent=err;return}
+ seen.delete(focused);pendingMedia.set(focused,all);chatRender();$('#message').focus()
+}
+$('#attach').onclick=()=>$('#mediaPick').click()
+$('#mediaPick').onchange=e=>{selectMedia(e.target.files);e.target.value=''}
+$('#thread').addEventListener('paste',e=>{if(e.clipboardData?.files?.length){e.preventDefault();selectMedia(e.clipboardData.files)}})
+for(const type of ['dragover','drop'])$('#thread').addEventListener(type,e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();if(type==='drop')selectMedia(e.dataTransfer.files)}})
+async function uploadMedia(r){
+ const ids=[]
+ for(const file of staged(r)){
+  if(!file.cacheId){
+   const res=await fetch(url+'/attachment',{method:'POST',headers:{'X-Project':r,'X-Filename':encodeURIComponent(file.name)},body:file})
+   const data=await res.json();if(!res.ok)throw Error(data)
+   file.cacheId=data.id
+  }
+  ids.push(file.cacheId)
+ }
+ return ids
+}
+function mediaSummary(t){
+ return (t.media||[]).map(m=>'<p class="mediaInfo">'+esc(m.name)+' · '+(m.video?m.count+' beelden · '+esc(m.audio):'Afbeelding')+'</p>'+(m.transcript?'<details><summary>Spraak bekijken</summary><p>'+esc(m.transcript)+'</p></details>':'')).join('')
+}
+
+let chatReady=false,tab='chat',focused='',sendingRoots=new Set(),messagesKey='',seen=new Map()
+const rootOf=j=>j?.rootId||j?.id||''
+const threadJobs=r=>jobs.filter(j=>rootOf(j)===r)
+const rootJob=r=>jobs.find(j=>j.id===r)
+const projectName=r=>rootJob(r)?.title||rootJob(r)?.task.slice(0,45)||'Project'
+const draftKey=r=>'universe-draft-'+r
+function groups(){
+ const groups=new Map()
+ for(const j of jobs)if(!groups.has(rootOf(j)))groups.set(rootOf(j),j)
+ return [...groups.values()]
+}
+function sidebar(){
+ if(!chatReady)return
+ panelExtras();const q=$('#searchProjects').value.toLowerCase(),list=groups()
+ $('#projectHeading').textContent=id?projectName(rootOf(job())):'Nieuw project'
+ $('#history').innerHTML='<option value="">＋ Nieuw project</option>'+list.map(j=>'<option value="'+j.id+'">'+esc(projectName(rootOf(j)))+' · '+esc(j.state)+'</option>').join('')
+ $('#history').value=id
+ $('#projectList').innerHTML=list.filter(j=>projectName(rootOf(j)).toLowerCase().includes(q)).map(j=>{
+ let r=rootOf(j),active=r===rootOf(job())
+ return '<button class="'+(active?'chosen':'')+'" data-project="'+j.id+'"><b>'+esc(projectName(r))+'</b><small class="'+j.state+'">'+(j.state==='Bezig'?'● ':'')+esc(j.state)+' · '+threadJobs(r).filter(x=>!x.empty).length+' '+(threadJobs(r).filter(x=>!x.empty).length===1?'opdracht':'opdrachten')+'</small></button>'
+ }).join('')||'<small>Geen projecten gevonden</small>'
+ document.querySelectorAll('[data-project]').forEach(b=>b.onclick=()=>choose(b.dataset.project))
+}
+function viewTab(){
+ const active=!!job()&&chatReady,show=active&&tab==='chat'
+ $('#thread').hidden=!active
+ $('aside').classList.toggle('threadMode',show)
+ $('#toAgent').classList.toggle('on',!show);$('#toChat').classList.toggle('on',show)
+ $('#dialog').hidden=$('#composer').hidden=!show;$('#idleInfo').hidden=show
+ if(show&&messagesKey==='')$('#dialog').scrollTop=$('#dialog').scrollHeight
+}
+function hint(){
+ const edit=$('#intent').value==='edit'
+ $('#message').placeholder=edit?'Wat wil je aanpassen?':'Vraag iets over dit project…'
+ $('#help').textContent=(edit?'Wijzigt bestanden in dit project.':'Alleen antwoord, geen wijzigingen.')+' Shift + Enter voor een nieuwe regel.'
+}
+function chatRender(){
+ if(!chatReady)return
+ sidebar();viewTab()
+ const j=job(),r=rootOf(j),switched=focused!==r
+ if(switched){focused=r;$('#renameBox').hidden=true;$('aside').classList.remove('showQuota');messagesKey=''}
+ if(!j)return
+ if(switched){
+ $('#message').value=sessionStorage.getItem(draftKey(r))||''
+ $('#intent').value=sessionStorage.getItem('mode-'+r)||'ask';hint()
+ }
+ $('#intent').options[1].disabled=!j.project
+ $('#threadName').textContent=projectName(r)
+ $('#threadState').textContent=j.empty?'Nieuw':j.state
+ $('#queueMsg').hidden=!j.project||(!busy.includes(j.id)&&!waiting.some(x=>x.root===r))
+ $('#chatStop').hidden=j.legacy||j.state!=='Bezig'
+ const list=threadJobs(r).filter(x=>!x.empty).reverse(),key=r+list.map(t=>t.id+t.state+t.team.map(a=>a.state).join()).join()
+ if(key!==messagesKey){
+ const d=$('#dialog'),atEnd=d.scrollHeight-d.scrollTop-d.clientHeight<60
+ d.innerHTML=list.map(t=>{
+ let time=new Date(t.created).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+ let answer=t.team.at(-1)?.result||t.team.find(a=>a.error)?.error||t.pauseReason||(t.state==='Bezig'?(t.team.filter(x=>x.state==='Bezig').map(x=>x.name).join(' + ')||'Agent')+' · bezig…'+(t.team.some(a=>a.state==='Klaar')?'\nAfgerond · '+t.team.filter(a=>a.state==='Klaar').map(a=>a.name).join(', '):''):t.state)
+ let q=t.task.length>440?'<details><summary>Bekijk de opdracht</summary><p>'+esc(t.task)+'</p></details>':'<p>'+esc(t.task)+'</p>'
+ return '<div class="turn mine"><small>Jij · '+time+(t.edit?' · Aanpassen':'')+'</small>'+mediaSummary(t)+q+'</div><div class="turn"><small>'+esc(t.team.length>1?'Projectteam':t.team[0].model)+'</small><p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
+ }).join('')
+ if(!list.length)d.innerHTML='<h2>Waar wil je aan werken?</h2><p>Stel een vraag of kies Aanpassen om in dit project te bouwen.</p>'
+ d.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.previousElementSibling.innerText);b.textContent='Gekopieerd ✓'})
+ messagesKey=key
+ if(switched||atEnd||list.length===1)d.scrollTop=d.scrollHeight
+ }
+ const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd'].includes(j.state)
+ $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.reason||''))
+ mediaRow();$('#sendChat').disabled=blocked||sendingRoots.has(r)||(metering&&!currentQuota)||!!currentQuota?.hold
+}
+$('#searchProjects').oninput=sidebar
+$('#drawer').onclick=()=>document.body.classList.toggle('drawer');$('#fresh').onclick=()=>choose('')
+$('#toChat').onclick=()=>{idle=null;$('#idleInfo').textContent='';tab='chat';$('aside').classList.remove('showQuota');viewTab();$('#dialog').scrollTop=$('#dialog').scrollHeight;$('#message').focus()}
+$('#toAgent').onclick=()=>{tab='agent';viewTab()}
+$('#rename').onclick=()=>{$('#renameBox').hidden=false;$('#projectName').value=projectName(focused);$('#projectName').select()}
+$('#cancelName').onclick=()=>$('#renameBox').hidden=true
+$('#renameBox').onsubmit=async e=>{e.preventDefault();await action({op:'rename',id:focused,task:$('#projectName').value});$('#renameBox').hidden=true}
+$('#intent').onchange=()=>{sessionStorage.setItem('mode-'+focused,$('#intent').value);hint()}
+$('#message').oninput=()=>sessionStorage.setItem(draftKey(focused),$('#message').value)
+$('#message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#sendChat').disabled)$('#composer').requestSubmit();else if(!$('#queueMsg').hidden)$('#queueMsg').click()}}
+$('#composer').onsubmit=async e=>{
+ e.preventDefault()
+ const r=focused,old=id,task=$('#message').value.trim()||(staged(focused).length?'Beschrijf wat je ziet in de bijlage en leg uit wat er gebeurt.':''),build=$('#intent').value==='edit'
+ if(!task||!r||sendingRoots.has(r)||$('#sendChat').disabled)return
+ sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
+ try{
+  const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments})}),next=await res.json()
+  if(!res.ok)throw Error(next)
+  pendingMedia.delete(r);if(sessionStorage.getItem(draftKey(r))?.trim()===task)sessionStorage.removeItem(draftKey(r))
+  if(focused===r){if($('#message').value.trim()===task)$('#message').value='';$('#message').style.height='auto';hint()}
+  await load()
+  if(focused===r&&jobs.some(t=>t.id===next)){id=next;index=0;tab='chat';render();$('#dialog').scrollTop=$('#dialog').scrollHeight}
+ }catch(err){seen.set(r,err.message)}finally{preparing.delete(r);sendingRoots.delete(r);chatRender()}
+}
+
+function render(){
+ chatRender();
+ queueMicrotask(quotaUI);
+ draw();let j=job(),a=agents()[index]
+ $('#idleInfo').textContent=idle?idle.name+' · Stand-by. '+idle.role:''
+ $('#edit').hidden=!!j;$('#monitor').hidden=!j
+ if(!j){
+ settings();
+ $('#agent').textContent=automatic()?'MODEL '+(index+1)+' / '+team.length:a.name+'   /   '+['COMMANDO','SPECIALIST','CONTROLE','EINDREDACTIE'][index===0?0:index===team.length-1?3:a.name==='Tester'?2:1]
+ $('#name').value=a.name;$('#name').disabled=a.name==='Developer'||index===0||index===team.length-1||a.name==='Tester'
+ $('#role').value=a.role;$('#model').innerHTML=options();$('#model').value=models.indexOf(a.model)
+ $('#remove').disabled=a.name==='Developer'||index===0||index===team.length-1||team.length<=3;$('#add').disabled=team.length>=10;return
+ }
+ let active=!j.legacy&&j.state==='Bezig',retry=!j.legacy&&['Gepauzeerd','Fout'].includes(j.state)
+ $('#monitor').innerHTML=(j.pauseReason&&j.state==='Gepauzeerd'?'<div class="hold">'+esc(j.pauseReason)+' Opgeslagen. Universe hervat automatisch zodra de meting genoeg ruimte aangeeft.</div>':'')+missionPanel(j)+flow(j)+(j.project?'<button id="openFolder">Open projectmap ↗</button> <button id="copyPath">Kopieer pad</button><p><a style="color:#83f5d6" href="obsidian://open?vault=2d1af52bedc99c63&amp;file=Agent%20Universe%2FMissies%2F'+encodeURIComponent(j.rootId||j.id)+'">Open in Obsidian ↗</a></p><details><summary>Projectpad</summary><p id="projectPath">'+esc(j.project)+'</p></details>':'')+'<details id="brief"><summary>Volledige opdracht</summary><p>'+esc(j.task)+'</p></details>'+(active?'<button id="pause">Pauze na deze stap</button> ':'')+(retry?(j.state==='Fout'?'<label>Opnieuw proberen met<select id="retry"><option value="">Zelfde model</option>'+options()+'</select></label>':'')+'<button id="resume" '+(busy.includes(id)?'disabled':'')+'>Hervatten</button> ':'')+(active||retry?'<button id="stop">Stop</button>':'')+'<h3>AGENT '+(index+1)+' / '+j.team.length+'</h3><h2>'+esc(a.name)+'</h2><b class="'+a.state+'">'+a.state+'</b> · '+esc(a.model)+(a.end&&a.start?' · '+Math.round((a.end-a.start)/1000)+' s':'')+'<p>'+esc(a.role)+'</p><h3>'+ (index===j.team.length-1?'EINDRESULTAAT':'BIJDRAGE')+'</h3><div id="answer">'+esc(a.result||a.error||(a.state==='Bezig'?'Werkt aan de opdracht sinds '+new Date(a.start).toLocaleTimeString('nl-NL'):a.state==='Gestopt'?'Gestopt':'Wacht op de vorige stap.'))+'</div>'+(a.result?'<button class="primary" id="download">Bewaar bijdrage ↓</button>':'')
+ if($('#changeLimit'))$('#changeLimit').onchange=e=>action({op:'limit',id,limit:Number(e.target.value)})
+ tickMission();document.querySelectorAll('[data-idx]').forEach(btn=>btn.onclick=()=>{idle=null;index=Number(btn.dataset.idx);render()});if(j.project){
+ $('#openFolder').onclick=async()=>{try{let r=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'open',id})});if(!r.ok)throw Error(await r.json());$('#msg').textContent='Verkenner aangevraagd. Geen venster? Kopieer het pad naar de adresbalk van Verkenner.'}catch(e){$('#msg').textContent=e.message}}
+ $('#copyPath').onclick=async()=>{try{await navigator.clipboard.writeText(j.project);$('#copyPath').textContent='Gekopieerd ✓'}catch{$('#projectPath').parentElement.open=true;window.getSelection().selectAllChildren($('#projectPath'))}}
+ }for(let op of ['pause','resume','stop'])if($('#'+op))$('#'+op).onclick=()=>action({op,id,model:$('#retry')?.value?models[$('#retry').value]:undefined})
+ if(a.result)$('#download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a.result],{type:'text/plain'}));link.download='Universe-'+(index+1)+'.md';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)}
+}
+function choose(v){document.body.classList.remove('drawer');idle=null;document.body.classList.remove('wide');tab='chat';messagesKey='';demoStart=0;$('#demo').textContent='▷ Voorbeeld';id=v;index=0;$('#history').value=v;$('#msg').textContent='';render();$('aside').scrollTop=0}
+async function load(){
+ let s=await(await fetch(url+'/state')).text()
+ $('#live').textContent='● Verbonden'
+ if(previous===s){if(id){draw();tickMission()}return}
+ let d=JSON.parse(s),before=job()?.state
+ $('#providers').hidden=!d.routing
+ routeSettings=d;showRouting()
+ chatReady=!!d.chatReady;$('#attach').hidden=!d.mediaReady;$('#mediaHelp').hidden=!d.mediaReady;document.body.classList.toggle('projects',chatReady);$('#projects').hidden=!chatReady;bin=d.trash||[];waiting=d.waiting||[];pausedQueues=d.queuePaused||[];if(d.meterReady&&!metering)enableMeter();if(!d.meterReady){$('#start').disabled=true;$('#msg').textContent='Oud venster zonder verbruiksbeveiliging. Open Start Universe.cmd voor een nieuwe missie.'}ready=!!d.parallelReady;jobs=d.jobs;busy=d.busy;models=d.models;roles=d.roles
+ if(id&&!job()){id=jobs[0]?.id||'';index=0;idle=null;tab='chat';document.body.classList.remove('wide')}
+ if(!team.length){team=roles.map(([name,role],i)=>({name,role,model:models[[4,4,1,0,4,1][i]]}));id=chatReady?(jobs.find(t=>t.project)?.id||jobs[0]?.id||''):(ready&&jobs[0]?.legacy?'':jobs[0]?.id||'')}
+ if(chatReady&&id&&job()){let lastTurn=threadJobs(rootOf(job()))[0];if(lastTurn.id!==id){id=lastTurn.id;index=0;idle=null}}
+ $('#history').innerHTML='<option value="">Team samenstellen</option>'+jobs.map(j=>'<option value="'+j.id+'">'+j.state+' · '+esc(j.task.slice(0,44))+'</option>').join('')
+ $('#history').value=id
+ if(job()?.state==='Bezig'&&(!job().team[index]||before!=='Bezig'))index=Math.max(0,job().team.findIndex(a=>a.state==='Bezig'));if(job()?.state==='Klaar'&&before!=='Klaar')index=job().team.length-1
+ if(job()?.state==='Fout'&&before!=='Fout')index=job().team.findIndex(a=>a.state==='Fout')
+ if(chatReady)sidebar();if(id||!previous){let scroll=$('aside').scrollTop;render();if(previous)$('aside').scrollTop=scroll}
+ previous=s
+}
+async function action(d){
+ if(sending)return;sending=true;$('#msg').textContent=''
+ try{let r=await fetch(url+'/action',{method:'POST',body:JSON.stringify(d)}),v=await r.json();if(!r.ok){if(metering)inspectQuota();throw Error(v)}
+ await load();if(d.op==='create')choose(v);if(d.op==='start'){choose(v);$('#task').value=''}
+ }catch(e){$('#msg').textContent=e.message}finally{sending=false}
+}
+$('#history').onchange=e=>choose(e.target.value);$('#new').onclick=()=>choose('')
+for(let k of ['name','role','model'])$('#'+k).oninput=e=>{team[index][k]=k==='model'?models[e.target.value]:e.target.value;draw()}
+$('#add').onclick=()=>{index=team.length-1;team.splice(index,0,{name:'Specialist',role:'Werk een eigen invalshoek uit.',model:models[0]});render()}
+$('#remove').onclick=()=>{team.splice(index,1);index=0;render()}
+$('#limit').innerHTML=limits(2);$('#mode').onchange=render;$('#access').onchange=()=>{$('#rights').hidden=$('#access').value!=='build';render()}
+$('#start').onclick=()=>action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build:$('#access').value==='build',team,task:$('#task').value})
+let routeSettings={}
+function showRouting(){
+ const mode=routeSettings.routes?.[rootOf(job())]||routeSettings.routing
+ if(mode){$('#routeName').textContent=mode;if(document.activeElement!==$('#route'))$('#route').value=mode}
+}
+$('#route').onchange=e=>action({op:'routing',id:rootOf(job())||'default',model:e.target.value})
+$('#refresh').onclick=async()=>{models=await(await fetch(url+'/models')).json();$('#found').textContent=(models.filter(m=>m.startsWith('Ollama · ')).length)+' lokale modellen gevonden';render()}
+async function poll(){try{await load()}catch{$('#live').textContent='Offline · laatste meting'}setTimeout(poll,1000)}
+fetch(url+'/models').finally(poll)
+</script></html>
+
+
+

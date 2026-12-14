@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@github/copilot": "^1.0.125",
+    "node-llama-cpp": "^3.22.4"
+  }
+}
