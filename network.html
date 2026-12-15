@@ -260,7 +260,7 @@ const openWorkshop=(()=>{
  sky.firstChild.innerHTML=pairs.map(([a,b,c])=>{
  const [x,y]=coords.get(a),[u,v]=coords.get(b)
  const path='M'+x+' '+y+' Q'+((x+u)/2+(v-y)*.17)+' '+((y+v)/2-(u-x)*.17)+' '+u+' '+v
- return '<path d="'+path+'" stroke="'+c+'" opacity=".65" fill="none" stroke-width=".18"/>'+(matchMedia('(prefers-reduced-motion: reduce)').matches?'':'<circle r=".48" fill="'+c+'"><animateMotion dur="1.8s" repeatCount="indefinite" path="'+path+'"/></circle>')
+ return '<path d="'+path+'" stroke="'+c+'" opacity=".65" fill="none" stroke-width=".18"/>'+(matchMedia('(prefers-reduced-motion: reduce)').matches?'':'<path d="'+path+'" pathLength="100" fill="none" stroke="'+c+'" stroke-width=".34" stroke-linecap="round" stroke-dasharray="14 86"><animate attributeName="stroke-dashoffset" from="14" to="-86" dur="1.8s" repeatCount="indefinite"/></path>')
  }).join('')
  }
  sky.querySelector('output').innerHTML=live.slice(0,3).map(e=>'<div style="color:'+(e.error?'#ff808c':e.end?'#ffce87':'#87edff')+'">'+esc((e.end?e.model+' → Universe':(senders(e).join(' + ')||'Universe')+' → '+e.model)+' · '+(e.role||'Gesprek')+(e.error?' · fout':''))+'</div>').join('')
