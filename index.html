@@ -183,7 +183,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 #agentsSwitch[aria-pressed=true],#panelSwitch[aria-expanded=true]{color:#87efff;border-color:#76deff88}
 @media(max-width:700px){body header{gap:5px;padding:0 6px}body header :is(strong,svg,#live){display:none}body header button{font-size:11px;padding:7px}body footer #stage{font-size:9px;letter-spacing:0}body main>section footer{gap:6px!important}body main>section footer button{width:auto!important;min-width:32px;padding:5px;font-size:11px}body.agentsOn footer #stage{display:none}}
 </style><main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button style="width:auto;padding:0 10px;font-size:12px" id="agentsSwitch" aria-pressed="false">Agents</button><button id="viewSwitch" title="Wissel tussen brein, galaxy, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
-<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride laat Copilot plannen en Qwen samenvatten. Bij uitval neemt een beschikbaar lokaal model de stap over. De gekozen dienst ontvangt een verkorte opdracht en resultaten. Code en tests blijven bij Codex. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option>Gemini</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
+<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride gebruikt Gemini, Copilot en lokale modellen voor vragen. Copilot plant en Qwen vat samen. Bij uitval neemt een beschikbaar lokaal model de stap over. De gekozen dienst ontvangt een verkorte opdracht en resultaten. Code en tests blijven bij Codex. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option>Gemini</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
 <div id="windows"></div>
 <div id="allUsage" style="border-top:1px solid #ffffff20;margin-top:12px;padding-top:12px" hidden>
@@ -212,8 +212,8 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 <div id="tabs"><button id="toChat">Gesprek</button><button id="toAgent">Agents</button><button id="wide" title="Gesprek vergroten of verkleinen">⤢</button><button id="rename">Hernoem</button><button id="trash">Verwijder</button></div>
 <form id="renameBox" hidden><input aria-label="Projectnaam" maxlength="60" required id="projectName"><button>Opslaan</button> <button type="button" id="cancelName">Annuleren</button></form>
 <div id="pendingQueue"></div><div id="dialog" role="log" aria-label="Projectgesprek"></div>
-<form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
-<div><button hidden id="attach" type="button" aria-label="Afbeelding of video toevoegen" title="Afbeelding of video toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><small id="help"></small><details id="mediaHelp"><summary>Afbeelding of video · plakken of slepen</summary><p>Maximaal 4 afbeeldingen of 1 video van maximaal 30 minuten. Tot 100 MB per bestand. Bij verzenden gaan afbeeldingen of maximaal 12 videobeelden en de beschikbare transcriptie van de eerste 5 minuten naar Codex. Beelden en transcript blijven lokaal bij je gesprek bewaard. Het originele bestand wordt na verwerking verwijderd uit de tijdelijke uploadmap.</p></details></form>
+<form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v,.txt,.md,.csv,.tsv,.json,.jsonl,.yaml,.yml,.xml,.log,.js,.cjs,.mjs,.ts,.jsx,.tsx,.py,.java,.cs,.cpp,.lua,.html,.css,.sql,.sh,.ps1,.pdf,.docx,.xlsx,.pptx,.srt,.vtt,.toml,.go,.rs,.php,.ini,.c,.h,.rb" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
+<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Hybride stuurt tekst naar Gemini of Copilot, beelden naar Gemini of Codex. Geen wachtwoorden meesturen.</p></details></form>
 </div>
 <div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
 <!-- FreeSurfer fsaverage5 pial surfaces, Nilearn, rounded millimetres. See README. -->
@@ -587,7 +587,7 @@ function automatic(){return ready&&$('#access').value==='build'&&$('#mode').valu
 let metering=false,currentQuota=null
 function quotaUI(){
  if(!metering)return
- if(chatReady&&job())$('#sendChat').disabled=busy.includes(id)||['Bezig','Gepauzeerd'].includes(job().state)||sendingRoots.has(focused)||!!currentQuota?.hold&&staged(focused).length>0
+ if(chatReady&&job())$('#sendChat').disabled=busy.includes(id)||['Bezig','Gepauzeerd'].includes(job().state)||sendingRoots.has(focused)
  const q=currentQuota
  const codex=automatic()||team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model))
  $('#start').disabled=codex&&(!q||q.hold)
@@ -668,12 +668,12 @@ function mediaRow(){
  div.append(b)
  }
  $('#attach').disabled=preparing.has(focused)
- if(preparing.has(focused))$('#chatNotice').textContent='Bestand verwerken · beelden en eventuele spraak uitlezen…'
+ if(preparing.has(focused))$('#chatNotice').textContent='Bestand verwerken · inhoud uitlezen…'
 }
 function selectMedia(files){
  if(!focused||preparing.has(focused))return
  const all=[...staged(focused),...Array.from(files)]
- const err=all.length>4||all.length>1&&all.some(f=>f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v)$/i.test(f.name))?'Maximaal vier afbeeldingen óf één video.':all.some(f=>f.size>100*1024*1024)?'Maximaal 100 MB per bestand.':''
+ const err=all.length>4||all.length>1&&all.some(f=>f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v)$/i.test(f.name))?'Maximaal vier bestanden óf één video.':all.some(f=>f.size>100*1024*1024)?'Maximaal 100 MB per bestand.':''
  if(err){seen.set(focused,err);$('#chatNotice').textContent=err;return}
  seen.delete(focused);pendingMedia.set(focused,all);chatRender();$('#message').focus()
 }
@@ -694,7 +694,7 @@ async function uploadMedia(r){
  return ids
 }
 function mediaSummary(t){
- return (t.media||[]).map(m=>'<p class="mediaInfo">'+esc(m.name)+' · '+(m.video?m.count+' beelden · '+esc(m.audio):'Afbeelding')+'</p>'+(m.transcript?'<details><summary>Spraak bekijken</summary><p>'+esc(m.transcript)+'</p></details>':'')).join('')
+ return (t.media||[]).map(m=>'<p class="mediaInfo">'+esc(m.name)+' · '+(m.document?m.characters+' tekens'+(m.truncated?' · ingekort':''):m.video?m.count+' beelden · '+esc(m.audio):'Afbeelding')+'</p>'+(m.transcript?'<details><summary>Spraak bekijken</summary><p>'+esc(m.transcript)+'</p></details>':'')).join('')
 }
 
 let chatReady=false,tab='chat',focused='',sendingRoots=new Set(),messagesKey='',seen=new Map()
@@ -730,13 +730,16 @@ function viewTab(){
 }
 
 function wantsChanges(text){
+ if($('#chatIntent').value==='ask')return false
+ if($('#chatIntent').value==='edit')return true
  const t=text.trim().toLowerCase()
  if(!job()?.project||/^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|doe dit niet|do not change|don't change)\b/.test(t))return false
  return /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(t)||/^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren)[?.! ]*$/.test(t)
 }
+$('#chatIntent').onchange=hint
 function hint(){
  $('#message').placeholder='Stuur een bericht aan Universe…'
- $('#help').textContent=wantsChanges($('#message').value)?'Universe kan bestanden in dit project wijzigen.':'Enter om te sturen · Shift + Enter voor een nieuwe regel'
+ $('#help').textContent=wantsChanges($('#message').value)?'Universe kan bestanden in dit project wijzigen.':'Enter verstuurt · Shift + Enter voor nieuwe regel'
 }
 let voice=null
 let talkRec,talkRequest,spoken=false
@@ -844,7 +847,7 @@ function chatRender(){
  if(!chatReady)return
  sidebar();viewTab()
  const j=job(),r=rootOf(j),switched=focused!==r
- if(switched){focused=r;$('#renameBox').hidden=true;$('aside').classList.remove('showQuota');messagesKey=''}
+ if(switched){$('#chatIntent').value='auto';focused=r;$('#renameBox').hidden=true;$('aside').classList.remove('showQuota');messagesKey=''}
  if(!j)return
  if(switched){
  $('#message').value=sessionStorage.getItem(draftKey(r))||''
@@ -871,7 +874,7 @@ function chatRender(){
  }
  const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd'].includes(j.state)
  $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.hold?'Codex gepauzeerd · tekstvragen via lokale AI. Gebruik ☏ Gesprek tijdens lopende taken.':currentQuota?.reason||''))
- mediaRow();$('#sendChat').disabled=blocked||sendingRoots.has(r)||!!currentQuota?.hold&&staged(focused).length>0
+ mediaRow();$('#sendChat').disabled=blocked||sendingRoots.has(r)
 }
 $('#searchProjects').oninput=sidebar
 function panel(open){
@@ -900,14 +903,14 @@ $('#message').oninput=()=>sessionStorage.setItem(draftKey(focused),$('#message')
 $('#message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#sendChat').disabled)$('#composer').requestSubmit();else if(!$('#queueMsg').hidden)$('#queueMsg').click()}}
 $('#composer').onsubmit=async e=>{
  e.preventDefault()
- const r=focused,old=id,task=$('#message').value.trim()||(staged(focused).length?'Beschrijf wat je ziet in de bijlage en leg uit wat er gebeurt.':''),build=wantsChanges(task)
+ const r=focused,old=id,task=$('#message').value.trim()||(staged(focused).length?'Analyseer de bijlage en vat de belangrijkste informatie samen.':''),build=wantsChanges(task)
  if(!task||!r||sendingRoots.has(r)||$('#sendChat').disabled)return
  if(build&&currentQuota?.hold&&!staged(r).length)return openWorkshop(task)
  cancelVoice();sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
  try{
   const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments})}),next=await res.json()
   if(!res.ok){if(build&&(await (await fetch(url+"/usage")).json()).hold)return openWorkshop(task);throw Error(next)}
-  pendingMedia.delete(r);if(sessionStorage.getItem(draftKey(r))?.trim()===task)sessionStorage.removeItem(draftKey(r))
+  if(focused===r)$('#chatIntent').value='auto';pendingMedia.delete(r);if(sessionStorage.getItem(draftKey(r))?.trim()===task)sessionStorage.removeItem(draftKey(r))
   if(focused===r){if($('#message').value.trim()===task)$('#message').value='';$('#message').style.height='auto';hint()}
   await load()
   if(focused===r&&jobs.some(t=>t.id===next)){id=next;index=0;tab='chat';render();$('#dialog').scrollTop=$('#dialog').scrollHeight}

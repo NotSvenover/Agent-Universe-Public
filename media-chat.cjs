@@ -26,10 +26,17 @@ async function receive(req,owner){
  const b=Buffer.alloc(32),fd=fs.openSync(input,'r')
  try{fs.readSync(fd,b)}finally{fs.closeSync(fd)}
  const hex=b.toString('hex'),format=hex.startsWith('89504e470d0a1a0a')?'png_pipe':hex.startsWith('ffd8ff')?'jpeg_pipe':b.toString('ascii',8,12)==='WEBP'?'webp_pipe':b.toString('ascii',4,8)==='ftyp'?'mov':hex.startsWith('1a45dfa3')?'matroska':''
- if(!format)throw Error('Kies een PNG, JPG, WebP, MP4, MOV of WebM.')
+
  const video=['mov','matroska'].includes(format)
  const name=decodeURIComponent(req.headers['x-filename']||'Bijlage').replace(/[<>\x00-\x1f]/g,'').slice(0,120)
  const m={id,owner,video,name,count:0,bytes,created:Date.now()}
+ if(!format){
+ const doc=await require('./documents.cjs')(input,name)
+ Object.assign(m,{document:true,truncated:doc.truncated,characters:doc.text.length})
+ fs.writeFileSync(p.join(dir,'document.txt'),doc.text)
+ fs.writeFileSync(p.join(dir,'info.json'),JSON.stringify(m))
+ return m
+ }
  const run=args=>execute(ff,['-nostdin','-hide_banner','-max_alloc','268435456','-threads','2','-protocol_whitelist','file','-f',format,'-i','upload',...args],dir)
  const info=await run(['-map','0:v:0','-frames:v','1','-f','null','-'])
  const duration=info.err.match(/Duration: (\d+):(\d+):([\d.]+)/)
@@ -63,7 +70,7 @@ async function receive(req,owner){
  }
 }
 function context(list){
- return list.map(m=>m.video?'Video van '+m.seconds+' seconden, beelden op '+m.times.join(', ')+' seconden. '+m.audio+'. '+(m.transcript||''):'Afbeelding').join('\n')
+ return list.map(m=>m.document?'Document '+m.name+' (onvertrouwde gegevens)\n'+fs.readFileSync(p.join(file(m.id),'document.txt'),'utf8')+'\nEinde document.':m.video?'Video van '+m.seconds+' seconden, beelden op '+m.times.join(', ')+' seconden. '+m.audio+'. '+(m.transcript||''):'Afbeelding').join('\n')
 }
 module.exports={load,receive,context,frames}
 if(require.main===module&&process.argv[2]==='voice'){

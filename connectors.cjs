@@ -29,7 +29,7 @@ async function launch(key,root){
   if(!root?.project)throw Error('Kies een project met bestanden.')
   require('./chat.cjs').validate(root,process.env.UNIVERSE_DATA||__dirname)
   cwd=root.project
-  args=['-a','on-request','-s','workspace-write']
+  args=['-a','never','-s','workspace-write']
  }else{
   if(!Object.hasOwn(urls,key)||(await list()).find(x=>x.name===key)?.status!=='Aanmelden')throw Error('Controleer de verbindingsstatus.')
   args=['mcp','login',key]

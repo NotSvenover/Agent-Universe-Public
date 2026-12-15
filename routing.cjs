@@ -7,7 +7,7 @@ function configure(dir){
  const file=p.join(dir,'routing.json')
  let modes={}
  try{const saved=JSON.parse(fs.readFileSync(file));modes=typeof saved==='string'?{default:saved}:saved}catch{}
- const modeFor=j=>modes[j.rootId||j.id]||modes.default||'Codex'
+ const modeFor=j=>modes[j.rootId||j.id]||modes.default||'Hybride'
  return {
  get mode(){return modeFor({})},
  modes,modeFor,

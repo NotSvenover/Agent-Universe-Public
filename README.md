@@ -5,10 +5,18 @@ Windows met Node.js 24 of hoger. Open de map en start 'Start Universe.cmd'. Voor
 Lokale modellen, verbruiksgegevens en accounts blijven op de oorspronkelijke computer. Voor de Clipverse-chat en code is er optionele apparaatsynchronisatie. Clone Clipverse apart om die studio te gebruiken. Gebruik op een gedeeld apparaat geen permanente aanmelding.
 De visuele breinweergave gebruikt afgeronde coördinaten van de FreeSurfer fsaverage5 pial-oppervlakken uit Nilearn (https://github.com/nilearn/nilearn/tree/main/nilearn/datasets/data/fsaverage5). De verbindingen illustreren agentactiviteit.
 
+## Projectchat en bestanden
+
+Met Alleen vragen laat je Universe een opdracht uitleggen zonder code te wijzigen. Met Bewerken vraag je een projectwijziging aan. Bij weinig Codex-tegoed gebruik je Code voor een lokaal voorstel.
+
+Gebruik + of sleep tekst, broncode, PDF, DOCX, XLSX of PPTX in de chat. Documenten vereisen npm ci --prefix providers. De lezer verwerkt maximaal 16 MB en 100.000 tekens per document. Hij leest tekst, voert geen macro’s uit en gebruikt geen OCR. Stuur geen geheimen mee. De uitgelezen tekst blijft lokaal bij je bijlage. Het antwoord kan via de gekoppelde synchronisatie worden gedeeld tussen je eigen apparaten.
+
+Interactieve CLI-sessies gebruiken workspace-write en never voor goedkeuringsvragen binnen die omgeving. Als een actie buiten de beschikbare rechten valt kan die mislukken. Windows en externe diensten bepalen hun eigen machtigingen.
+
 ## Lokaal gesprek
 Klik op Gesprek in de bovenbalk om ook tijdens een lopende missie lokaal advies te krijgen. Dit losse gesprek kan geen bestanden wijzigen. Bij sluiten verdwijnt de gesprekstekst. Met Praat wordt één vraag opgenomen en beantwoord. Spraakherkenning kan via de browserdienst lopen. De optionele beltoon signaleert fouten of pauzes in een open venster en belt geen telefoonnummer.
 
-Hybride gebruikt voor korte tekstvragen bij voorkeur lokale modellen. Kies Codex voor antwoorden met toegang tot bestanden en internet. Bij de reservegrens blijven gewone tekstvragen tot 4200 tekens beschikbaar via lokale modellen. Bewerken en beeldanalyse vereisen een geschikte agent. Het nieuwe optionele codeermodel komt uit Qwen/Qwen2.5-Coder-3B-Instruct-GGUF op Hugging Face. Bewaar qwen2.5-coder-3b-instruct-q4_k_m.gguf als providers/models/coder.gguf.
+Hybride gebruikt voor projectvragen eerst Gemini, daarna GitHub Copilot en dan lokale modellen. Bijlagen en gesprekscontext kunnen naar die diensten gaan. Kies een lokaal model voor lokaal tekstadvies. Kies Codex voor antwoorden met toegang tot bestanden en internet. Bij de reservegrens blijven gewone tekstvragen tot 4200 tekens beschikbaar via lokale modellen. Bewerken en beeldanalyse vereisen een geschikte agent. Het nieuwe optionele codeermodel komt uit Qwen/Qwen2.5-Coder-3B-Instruct-GGUF op Hugging Face. Bewaar qwen2.5-coder-3b-instruct-q4_k_m.gguf als providers/models/coder.gguf.
 
 ## AI-netwerk en lokaal programmeren
 

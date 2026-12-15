@@ -16,6 +16,28 @@
 #work textarea{min-height:80px}#work pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#040914;padding:12px;font-size:13px}
 #work button{margin:4px}#patchStatus{color:#86e1fa;overflow-wrap:anywhere}
 @media(max-width:700px){body header button{padding:5px!important;font-size:10px!important}#dash,#work{padding:12px}#rowsNet>div{font-size:10px}#skyNodes{inset:105px 20px 86px}}
+
+body.telemetry header{background:#030912;border:0;padding:0 2vw}
+body.telemetry header strong{font:600 13px "Segoe UI";letter-spacing:5px}
+body.telemetry header button,body.telemetry nav button{border:1px solid transparent;background:transparent;color:#aec4d6}
+body.telemetry header button:hover,body.telemetry nav button:hover{background:#12304a;color:white}
+body.telemetry #panelSwitch{background:#103144;border-color:#235269;color:#bcecff}
+body.telemetry section:has(#map){background:radial-gradient(ellipse at 50% 48%,#0a2641,#040e1c 49%,#030912 78%)}
+body.telemetry #map.hud:before,body.telemetry #map.hud:after{display:none}
+body.telemetry #map.brain{background:none}
+#halo{position:absolute;inset:0;pointer-events:none;display:none}
+body.telemetry section:has(.brain) #halo{display:block}
+#halo svg{position:absolute;left:50%;top:48.6%;transform:translate(-50%,-50%);width:min(86vw,78dvh);height:auto;overflow:visible}
+#halo .dial{transform-origin:200px 200px;animation:dialMove 130s linear infinite}
+@keyframes dialMove{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#halo .dial{animation:none}}
+#nowTask{position:absolute;bottom:79px;left:50%;transform:translateX(-50%);z-index:4;max-width:76vw;text-align:center;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d0f4ff;font:500 13px "Segoe UI";text-shadow:0 1px 5px #000}
+#nowTask:empty{display:none}
+body.telemetry main section footer{bottom:14px;left:50%;right:auto;width:max-content;max-width:98%;transform:translateX(-50%);height:44px;background:#081827db;border:1px solid #73d5ff22;border-radius:22px;padding:4px 14px;backdrop-filter:blur(16px)}
+body.telemetry footer button{border:none;background:none;color:#bce4fa}
+body.telemetry #stage{font:10px Consolas;letter-spacing:1px;color:#90b3c9}
+body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
+@media(max-width:700px){body.telemetry main section footer{padding:3px 6px}body.telemetry #stage{max-width:31vw;white-space:normal;letter-spacing:0;font-size:9px}#nowTask{font-size:11px}}
 </style>
 <dialog id="dash"><button class="exitNet" aria-label="Sluiten">×</button><h2>AI-netwerk</h2><details style="margin:12px 0"><summary>Pc en laptop · GitHub</summary>
 <p>Haal de code van Clipverse op uit je privérepo. Sluit Clipverse eerst. Je hebt Git voor Windows en toegang tot NotSvenover/Clipverse nodig.</p>
@@ -32,9 +54,9 @@
 <input hidden id="displayCode" readonly aria-label="Persoonlijke koppelcode" style="width:100%;margin-top:8px"></div>
 <hr><button id="saveThread">Projectgesprek downloaden (.txt)</button>
 <p><small>Het tekstbestand kan persoonlijke gegevens bevatten. Bewaar het privé. Video’s, accounts en de wachtrij blijven lokaal.</small></p></details><details id="pluginsBox" style="margin:12px 0"><summary>Koppelingen en computerbediening</summary>
-<p>Start een aparte Codex-sessie in je gekozen project. Deze gebruikt je Codex-tegoed en valt buiten de automatische stop van Universe. Sluit de sessie na gebruik. Geef aan welke site of app je wilt bedienen. Gebruik universe_browser voor een afzonderlijk Edge-profiel.</p>
+<p>Start zonder extra CLI-goedkeuringsvragen een aparte Codex-sessie in je gekozen project. Deze gebruikt je Codex-tegoed en valt buiten de automatische stop van Universe. Sluit de sessie na gebruik. Geef aan welke site of app je wilt bedienen. Gebruik universe_browser voor een afzonderlijk Edge-profiel.</p>
 <button id="sessionGo">Open interactieve sessie</button> <button id="plugRefresh">Status vernieuwen</button>
-<p id="plugNote" role="status"></p><div id="plugList"></div></details><div id="netInfo"></div><div id="mixMonth"></div><small id="meterNote"></small><h3>Activiteit</h3><div id="streamNet"></div><h3>Verbruik deze maand</h3><div id="rowsNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Kies Gemini voor tekstvragen, planning en samenvatting. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
+<p id="plugNote" role="status"></p><div id="plugList"></div></details><div id="netInfo"></div><div id="mixMonth"></div><small id="meterNote"></small><h3>Activiteit</h3><div id="streamNet"></div><h3>Verbruik deze maand</h3><div id="rowsNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Hybride gebruikt Gemini voor vragen en bijlagen. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
 <dialog id="work"><button class="exitNet" aria-label="Sluiten">×</button><h2>Lokaal programmeren</h2>
 <p id="workTitle"></p><small>Alleen het gekozen fragment gaat naar lokale modellen. Een tweede model leest het voorstel na. Controleer de code zelf voor je opslaat.</small>
 <label>Bestand<select id="pickSource"></select></label><input id="newSource" hidden placeholder="Nieuw bestand, bijvoorbeeld app.js"><label>Vanaf regel · maximaal 8.400 tekens<input type="number" id="startLine" value="1" min="1"></label>
@@ -45,6 +67,7 @@
 <script>
 const openWorkshop=(()=>{
  const dash=$('#dash'),work=$('#work'),sky=document.createElement('div')
+ $('section').insertAdjacentHTML('beforeend','<div id="halo" aria-hidden="true"><svg viewBox="0 0 400 400" fill="none" stroke="#76d9fa"><circle cx="200" cy="200" r="172" opacity=".16" stroke-width=".45"/><circle class="dial" cx="200" cy="200" r="177" pathLength="240" stroke-width="2.3" stroke-dasharray=".1 .9" opacity=".4"/><circle cx="200" cy="200" r="184" stroke-width=".8" pathLength="360" stroke-dasharray="14 3 2 3 1 67" transform="rotate(-12 200 200)" opacity=".55"/><path d="M7 200h13m360 0h13M200 7v13m0 360v13" stroke-width=".7"/></svg></div><div id="nowTask"></div>')
  sky.id='skyNodes';$('section').append(sky)
  $('header').insertAdjacentHTML('beforeend','<button id="showNet">AI-netwerk</button><button id="showWork" title="Lokaal programmeren">Code</button>')
  for(const b of document.querySelectorAll('.exitNet'))b.onclick=()=>b.closest('dialog').close()
@@ -185,6 +208,8 @@ const openWorkshop=(()=>{
  function drawNet(){
  if(!data?.monthly)return
  const {monthly,catalog,active,recent}=data
+ const current=active.find(e=>e.job===job()?.id)||active[0]
+ $('#nowTask').textContent=current?[current.model,current.role,current.task?.slice(0,68)].filter(Boolean).join('   ·   '):''
  if(!$('#gemStatus').textContent)$('#gemStatus').textContent=data.gemini?'Gekoppeld':'Niet gekoppeld'
  const rows=[...monthly]
  for(const name of catalog)if(!rows.some(r=>r.name===name))rows.push({name,calls:0,status:name.startsWith('gpt-')?'Gedeeld Codex-quotum':'Limiet onbekend'})

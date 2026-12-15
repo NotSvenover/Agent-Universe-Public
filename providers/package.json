@@ -2,6 +2,8 @@
   "dependencies": {
     "@github/copilot": "^1.0.125",
     "@playwright/mcp": "0.0.87",
-    "node-llama-cpp": "^3.22.4"
+    "fflate": "0.8.4",
+    "node-llama-cpp": "^3.22.4",
+    "pdfjs-dist": "6.5.438"
   }
 }
