@@ -274,6 +274,22 @@ function brainScene(surface){
    }
   }
  }
+ // Smooth independent changes of viewpoint, breathing and cortical activity.
+ const rand=(a,b)=>a+Math.random()*(b-a)
+ function drift(value,range){
+  let from=value,to=range(),start=0,duration=rand(3,6)
+  return time=>{
+   if(time>=start+duration){from=to;to=range();start=time;duration=rand(3,7)}
+   const u=(time-start)/duration
+   return from+(to-from)*u*u*(3-2*u)
+  }
+ }
+ const turn=drift(1.16,()=>rand(.48,2.1)),tilt=drift(.38,()=>rand(.08,.72)),roll=drift(0,()=>rand(-.18,.18))
+ const waves=[],heat=new Float32Array(n),phase=rand(0,6.28)
+ let nextWave=0,energy=0,flow=0
+ for(const strand of strands){
+  strand.phase=rand(0,6.28);strand.speed=rand(.65,1.45)*(Math.random()<.5?-1:1)
+ }
  let t=0,last=0,drag=0,origin=null,offset=0
  surface.style.pointerEvents='auto';surface.style.touchAction='pan-y';surface.style.cursor='grab'
  surface.onpointerdown=e=>{surface.setPointerCapture(e.pointerId);origin=e.clientX;offset=drag}
@@ -285,27 +301,49 @@ function brainScene(surface){
   frameId=requestAnimationFrame(render)
   const busy=surface.dataset.busy==='yes'
   if(document.hidden||!surface.clientWidth||now-last<(origin!==null?24:reduced.matches?500:busy?28:32))return
-  if(!reduced.matches)t+=Math.min(now-last,100)*.001
+  const dt=reduced.matches?0:Math.min(now-last,100)*.001
+  t+=dt;energy+=((busy?1:0)-energy)*(1-Math.exp(-dt*2))
+  flow+=dt*(1+energy*.8)
+  if(t>=nextWave){
+   const i=3*Math.floor(Math.random()*n)
+   waves.push({i,born:t-(t===0?.85:0),speed:rand(42,65),width:rand(19,31)})
+   nextWave=t+rand(1.35,2.65)/(1+energy)
+  }
+  while(waves.length&&(t-waves[0].born)*waves[0].speed>250)waves.shift()
   last=now
   const w=surface.clientWidth,h=surface.clientHeight,dpi=Math.min(devicePixelRatio,1.8)
   if(surface.width!==Math.round(w*dpi)||surface.height!==Math.round(h*dpi)){surface.width=Math.round(w*dpi);surface.height=Math.round(h*dpi)}
   c.setTransform(dpi,0,0,dpi,0,0);c.clearRect(0,0,w,h);c.translate(w/2,h*.48)
-  const R=Math.min(w*.306,h*.343),a=1.19+drag+Math.sin(t*.23)*.51,b=.34+.14*Math.cos(.32*t),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b)
+  const R=Math.min(w*.306,h*.343),a=turn(t)+drag+.15*Math.sin(.63*t+phase),b=tilt(t)+.055*Math.sin(.84*t),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b)
   function light(x,y,r,color,alpha){
    const f=c.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,color);f.addColorStop(1,color+'00');c.globalAlpha=alpha;c.fillStyle=f;c.fillRect(x-r,y-r,2*r,2*r)
   }
-  light(0,0,R*1.45,'#074493',.47)
+  c.rotate(roll(t)+.035*Math.sin(t*.78))
+  light(0,0,R*1.45,'#074493',.44)
+  light(-.38*R,.2*R,R*.94,'#392082',.24)
+  const breath=.024*Math.sin(1.68*flow+phase)+.014*Math.sin(.83*t)
   c.globalCompositeOperation='lighter'
   for(let i=0;i<pts.length;i+=3){
-   const x=pts[i],y=pts[i+1],z=pts[i+2],dx=x*ca-y*sa,dy=x*sa+y*ca,depth=dy*cb+z*sb
+   const X=pts[i],Y=pts[i+1],Z=pts[i+2]
+   let pulse=0
+   for(const wave of waves){
+    const j=wave.i,d=Math.sqrt((X-pts[j])**2+(Y-pts[j+1])**2+(Z-pts[j+2])**2)
+    const age=t-wave.born,u=(d-age*wave.speed)/wave.width
+    if(Math.abs(u)<1)pulse=Math.max(pulse,(1-u*u)**2*Math.min(1,age*3))
+   }
+   heat[i/3]=pulse
+   const swell=1+breath+pulse*(.041+.015*energy),twist=Math.sin(Z*.038+flow*.98+phase)
+   const x=X*swell+twist*Y*.047,y=Y*swell-twist*X*.047,z=Z*swell+2.7*Math.sin(Y*.052+flow*1.23)
+   const dx=x*ca-y*sa,dy=x*sa+y*ca,depth=dy*cb+z*sb
    const scale=R/(90-depth*.095)
    v[i]=dx*scale;v[i+1]=(dy*sb-z*cb)*scale;v[i+2]=depth
   }
   c.lineJoin='round';c.lineCap='round'
   const layers=Array.from({length:8},()=>new Path2D()),rays=[]
-  for(const {axis,chain} of strands){
-   let depth=0
-   for(const i of chain)depth+=v[i+2]
+  for(const {axis,chain,phase:seed,speed} of strands){
+   let depth=0,glow=0
+   for(const i of chain){depth+=v[i+2];glow+=heat[i/3]}
+   glow/=chain.length
    const layer=Math.max(0,Math.min(3,Math.floor(depth/chain.length/30+2)))
    const line=new Path2D(),start=chain[0]
    line.moveTo(v[start],v[start+1])
@@ -314,7 +352,9 @@ function brainScene(surface){
     line.quadraticCurveTo(v[i],v[i+1],(v[i]+v[k])*.5,(v[i+1]+v[k+1])*.5)
    }
    layers[layer+(axis===0?4:0)].addPath(line)
-   if(layer>=2&&chain.length>10&&start%7<(busy?4:2))rays.push([line,start])
+   const front=Math.max(0,Math.min(1,(depth/chain.length+9)/50))
+   const spark=Math.max(0,Math.sin(seed+flow*speed))**6
+   if(front>.01&&(glow>.025||chain.length>9&&spark>.04))rays.push({line,front,glow,spark,seed,speed})
   }
   layers.forEach((path,i)=>{
    c.strokeStyle=i>=4?'#787bff':i===3?'#57ceff':'#308aff'
@@ -322,16 +362,22 @@ function brainScene(surface){
    c.globalAlpha=[.055,.105,.23,.49][i%4]*(i>=4?.54:1)
    c.stroke(path)
   })
-  for(const [path,id] of rays){
-   c.lineDashOffset=-t*(busy?96:43)-id
-   c.strokeStyle=busy?'#71fff0':'#81eaff'
-   for(let k=0;k<3;k++){
-    const length=[46,26,10][k]
-    c.setLineDash([length,310-length])
-    c.lineWidth=[4,1.8,1][k];c.globalAlpha=[.09,.34,.86][k];c.stroke(path)
+  for(const {line,front,glow,spark,seed,speed} of rays){
+   c.strokeStyle=speed>0?'#62eaff':'#908aff'
+   if(glow>.025){
+    c.globalAlpha=front*glow*.105;c.lineWidth=R*.026;c.stroke(line)
+    c.globalAlpha=front*glow*.72;c.lineWidth=R*.005;c.stroke(line)
    }
+   if(spark<.04)continue
+   c.lineDashOffset=-flow*speed*R*.32-seed*R
+   c.strokeStyle=speed>0?'#9dfff6':'#b8caff'
+   for(let k=0;k<3;k++){
+    const length=[.19,.1,.041][k]*R
+    c.setLineDash([length,R*.91-length])
+    c.lineWidth=[.018,.008,.004][k]*R;c.globalAlpha=front*spark*[.11,.42,.94][k];c.stroke(line)
+   }
+   c.setLineDash([]);c.lineDashOffset=0
   }
-  c.setLineDash([]);c.lineDashOffset=0
   surface.parentNode.querySelectorAll('button').forEach((node,i)=>{
    const on=node.classList.contains('working'),color=node.style.getPropertyValue('--c')
    const X=(parseFloat(node.style.left)-50)*w*.007,Y=(parseFloat(node.style.top)-48)*h*.01
