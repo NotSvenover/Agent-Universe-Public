@@ -227,6 +227,7 @@ const server=http.createServer(async(req,res)=>{
  if(!project||typeof task!=='string'||!task.trim()||task.length>60)throw Error('Geef een projectnaam van maximaal 60 tekens.')
  titles[id]=task.trim();fs.writeFileSync(titlesFile+'.tmp',JSON.stringify(titles));fs.renameSync(titlesFile+'.tmp',titlesFile);return send(id)
  }
+ if(op==='syncClipverse')return send(await require('./laptop.cjs').sync({base,jobs,allJobs,projects,running,save}))
  if(op==='connectorList')return send(await require('./connectors.cjs').list())
  if(op==='connectorLaunch'){
  const root=allJobs().find(x=>x.id===id&&!x.rootId)

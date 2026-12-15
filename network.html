@@ -17,7 +17,13 @@
 #work button{margin:4px}#patchStatus{color:#86e1fa;overflow-wrap:anywhere}
 @media(max-width:700px){body header button{padding:5px!important;font-size:10px!important}#dash,#work{padding:12px}#rowsNet>div{font-size:10px}#skyNodes{inset:105px 20px 86px}}
 </style>
-<dialog id="dash"><button class="exitNet" aria-label="Sluiten">×</button><h2>AI-netwerk</h2><details id="pluginsBox" style="margin:12px 0"><summary>Koppelingen en computerbediening</summary>
+<dialog id="dash"><button class="exitNet" aria-label="Sluiten">×</button><h2>AI-netwerk</h2><details style="margin:12px 0"><summary>Pc en laptop · GitHub</summary>
+<p>Haal de code van Clipverse op uit je privérepo. Sluit Clipverse eerst. Je hebt Git voor Windows en toegang tot NotSvenover/Clipverse nodig.</p>
+<button id="syncClip">Clipverse ophalen of bijwerken</button>
+<p id="syncResult" role="status"></p>
+<p><a target="_blank" rel="noreferrer" href="https://github.com/NotSvenover/Clipverse#readme">Eerste installatie</a> · <a target="_blank" rel="noreferrer" href="https://github.com/NotSvenover/Clipverse/graphs/traffic">Traffic Clipverse</a> · <a target="_blank" rel="noreferrer" href="https://github.com/NotSvenover/Agent-Universe/graphs/traffic">Traffic Universe</a></p>
+<button id="saveThread">Projectgesprek downloaden (.txt)</button>
+<p><small>Het tekstbestand kan persoonlijke gegevens bevatten. Bewaar het privé. Video’s, accounts en de wachtrij blijven lokaal.</small></p></details><details id="pluginsBox" style="margin:12px 0"><summary>Koppelingen en computerbediening</summary>
 <p>Start een aparte Codex-sessie in je gekozen project. Deze gebruikt je Codex-tegoed en valt buiten de automatische stop van Universe. Sluit de sessie na gebruik. Geef aan welke site of app je wilt bedienen. Gebruik universe_browser voor een afzonderlijk Edge-profiel.</p>
 <button id="sessionGo">Open interactieve sessie</button> <button id="plugRefresh">Status vernieuwen</button>
 <p id="plugNote" role="status"></p><div id="plugList"></div></details><div id="netInfo"></div><div id="mixMonth"></div><small id="meterNote"></small><h3>Activiteit</h3><div id="streamNet"></div><h3>Verbruik deze maand</h3><div id="rowsNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Alleen voor deze serversessie. Kies Gemini daarna bij planning en samenvatting. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
@@ -73,6 +79,23 @@ const openWorkshop=(()=>{
  }
  $('#pluginsBox').ontoggle=()=>{if($('#pluginsBox').open)connector()}
  $('#plugRefresh').onclick=()=>connector()
+ $('#syncClip').onclick=async e=>{
+ const button=e.currentTarget,note=$('#syncResult')
+ button.disabled=true;note.textContent='GitHub controleren…'
+ try{
+ const r=await api('syncClipverse',{})
+ await load()
+ note.textContent='Clipverse staat in Projecten · main · '+r.hash+'. Volg bij de eerste installatie de README in de projectmap.'
+ }catch(err){note.textContent=err.message}finally{button.disabled=false}
+ }
+ $('#saveThread').onclick=()=>{
+ const selected=rootOf(job())
+ if(!selected){$('#syncResult').textContent='Open eerst een project.';return}
+ const body=[...threadJobs(selected)].reverse().map(j=>[j.task,...j.team.filter(a=>a.result).map(a=>a.name+' · '+a.result)].join('\n\n')).join('\n\n────────\n\n')
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}))
+ link.download='Universe-'+selected+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),4000)
+ }
  $('#sessionGo').onclick=()=>connector('session')
  function clear(){ticket='';$('#showWork').textContent='Code';$('#patchResult').hidden=true}
  work.oninput=clear

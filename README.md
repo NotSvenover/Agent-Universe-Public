@@ -50,3 +50,9 @@ https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repos
 ## GitHub
 
 [Branchgeschiedenis](https://github.com/NotSvenover/Agent-Universe/branches) · [Wijzigingen](https://github.com/NotSvenover/Agent-Universe/commits/main/) · [Traffic](https://github.com/NotSvenover/Agent-Universe/graphs/traffic)
+
+### Clipverse ophalen vanuit Universe
+
+Open AI-netwerk → Pc en laptop → Clipverse ophalen of bijwerken. Universe gebruikt Git voor Windows om de privérepo op main te klonen en registreert de map als project. Rond de GitHub-aanmelding af als Git daarom vraagt. Open na de eerste download de projectmap via Agents en volg de README van Clipverse voor de installatie van de videobibliotheken.
+
+Sluit de studio voor een update. Bij een afwijkende branch, lokale wijzigingen, eigen commits of lopend projectwerk stopt de update. Gebruik GitHub Desktop om wijzigingen te controleren en te pushen. De knop haalt alleen code op. Voor het gesprek kun je een leesbare tekstkopie downloaden. Die kopie is privé en wordt niet automatisch geïmporteerd.
