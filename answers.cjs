@@ -1,6 +1,11 @@
 const local=require('./local-ai.cjs')
 function options(mode,gemini,images,hold,task){
  const cloud=[...(gemini?['Gemini']:[]),...(!images?['GitHub Copilot']:[])]
+ if(gemini&&!images){
+  const extra=['Gemini 3.5 Flash-Lite']
+  if(extra.includes(mode))cloud.unshift(mode)
+  for(const name of extra)if(!cloud.includes(name))cloud.push(name)
+ }
  if(images){if(local.ready(mode))throw Error('Kies Hybride voor beeldanalyse.');return mode==='Codex'&&!hold?[]:cloud}
  const available=local.options(task)
  if(local.ready(mode))return [mode,...available.filter(m=>m!==mode)]

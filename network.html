@@ -66,7 +66,9 @@ body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
 <p><small>Het tekstbestand kan persoonlijke gegevens bevatten. Bewaar het privé. Video’s, accounts en de wachtrij blijven lokaal.</small></p></details><details id="pluginsBox" style="margin:12px 0"><summary>Koppelingen en computerbediening</summary>
 <p>Start zonder extra CLI-goedkeuringsvragen een aparte Codex-sessie in je gekozen project. Deze gebruikt je Codex-tegoed en valt buiten de automatische stop van Universe. Sluit de sessie na gebruik. Geef aan welke site of app je wilt bedienen. Gebruik universe_browser voor een afzonderlijk Edge-profiel.</p>
 <button id="sessionGo">Open interactieve sessie</button> <button id="plugRefresh">Status vernieuwen</button>
-<p id="plugNote" role="status"></p><div id="plugList"></div></details><div id="netInfo"></div><div id="mixMonth"></div><small id="meterNote"></small><h3>Activiteit</h3><div id="streamNet"></div><h3>Verbruik deze maand</h3><div id="rowsNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Hybride gebruikt Gemini voor vragen en bijlagen. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
+<p id="plugNote" role="status"></p><div id="plugList"></div></details><section style="margin:14px 0;padding:14px;background:#0e1e33;border-radius:12px"><strong>Account en apparaat</strong>
+<p id="desktopUsage">Lokale metingen ophalen…</p><p id="pilotUsage"></p>
+<a style="color:#7eeaff" href="https://aistudio.google.com/rate-limit?timeRange=last-28-days" target="_blank" rel="noreferrer">Gemini · bekijk je projectlimieten in AI Studio ↗</a></section><div id="netInfo"></div><div id="mixMonth"></div><small id="meterNote"></small><h3>Activiteit</h3><div id="streamNet"></div><h3>Verbruik deze maand</h3><div id="rowsNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Hybride gebruikt Gemini voor vragen en bijlagen. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
 <dialog id="work"><button class="exitNet" aria-label="Sluiten">×</button><h2>Lokaal programmeren</h2>
 <p id="workTitle"></p><small>Alleen het gekozen fragment gaat naar lokale modellen. Een tweede model leest het voorstel na. Controleer de code zelf voor je opslaat.</small>
 <label>Bestand<select id="pickSource"></select></label><input id="newSource" hidden placeholder="Nieuw bestand, bijvoorbeeld app.js"><label>Vanaf regel · maximaal 8.400 tekens<input type="number" id="startLine" value="1" min="1"></label>
@@ -213,7 +215,18 @@ const openWorkshop=(()=>{
  const key=ticket;clear()
  try{status((await api('apply',{key})).message)}catch(e){status(e.message)}
  }
- function show(name=''){chosen=name;if(!dash.open)dash.showModal();drawNet()}
+ let measuredAt=0
+ async function measure(){
+  if(Date.now()-measuredAt<180000)return
+  measuredAt=Date.now()
+  try{
+   const {desktop:d,copilot:p}=await (await fetch(url+'/limits')).json()
+   $('#desktopUsage').textContent=d?.count?'Codex · '+fmt(d.total)+' tokens in '+d.count+' lokale sessies gestart deze maand, inclusief '+fmt(d.cached)+' uit cache. Geen factuur of resterend tegoed.':'Geen lokale Codex-meting beschikbaar.'
+   const q=p?.chat
+   $('#pilotUsage').textContent=q?'Copilot · '+q.remainingPercentage.toLocaleString('nl-NL')+'% chat over · '+q.usedRequests+' / '+q.entitlementRequests+' eenheden gebruikt · '+p.models.join(', ')+(q.resetDate?' · reset '+new Date(q.resetDate).toLocaleDateString('nl-NL'):''):'Copilot-limiet onbekend'
+  }catch{measuredAt=0;$('#desktopUsage').textContent='Accountmeting niet beschikbaar'}
+ }
+ function show(name=''){measure();chosen=name;if(!dash.open)dash.showModal();drawNet()}
  $('#showNet').onclick=()=>show()
  function drawNet(){
  if(!data?.monthly)return
@@ -265,15 +278,17 @@ const openWorkshop=(()=>{
  }
  sky.querySelector('output').innerHTML=live.slice(0,3).map(e=>'<div style="color:'+(e.error?'#ff808c':e.end?'#ffce87':'#87edff')+'">'+esc((e.end?e.model+' → Universe':(senders(e).join(' + ')||'Universe')+' → '+e.model)+' · '+(e.role||'Gesprek')+(e.error?' · fout':''))+'</div>').join('')
  if(!dash.open)return
+ if(Date.now()-measuredAt>180000)measure()
+ for(const r of rows)if(r.name==='Codex (eerder)'){r.tokens=0;r.measured=0;r.status='Historisch · onvolledig'}
  const total=rows.reduce((s,r)=>s+(r.tokens||0),0),calls=rows.reduce((s,r)=>s+r.calls,0)
  const sorted=rows.map((r,i)=>({...r,color:r.name==='Codex (eerder)'?'#9caec4':color(nodes.indexOf(r))})).sort((a,b)=>(b.tokens||0)-(a.tokens||0)||b.calls-a.calls)
- $('#netInfo').textContent=fmt(total)+' gemeten tokens · '+fmt(calls)+' aanroepen · '+active.length+' actief'
+ $('#netInfo').textContent=fmt(total)+' gemeten tokens in Universe · '+fmt(calls)+' aanroepen · '+active.length+' actief'
  $('#mixMonth').innerHTML=sorted.filter(r=>r.tokens).map(r=>'<i title="'+esc(r.name)+'" style="background:'+r.color+';width:'+r.tokens/total*100+'%"></i>').join('')
  $('#meterNote').textContent='Gemeten vanaf '+new Date(data.since).toLocaleDateString('nl-NL')+' in Universe. '+(total?'Meeste tokens · '+sorted[0].name:'Nog geen tokenmetingen.')+' De balk toont de verdeling, geen gezamenlijk tegoed.'
  const relevant=events.filter(e=>!chosen||e.model===chosen||senders(e).includes(chosen))
  $('#streamNet').innerHTML=(chosen?'<b>'+esc(chosen)+'</b><br>':'')+(relevant.slice(0,12).map(e=>'<div>'+new Date(e.start).toLocaleTimeString('nl-NL')+' · '+esc((senders(e).length?senders(e).join(' + ')+' → ':'')+e.model)+' · '+(e.error?'Fout':e.end?'Klaar':'Bezig')+' · '+esc(e.role||'Gesprek')+' '+esc(e.task||'')+'</div>').join('')||'Geen activiteit sinds de serverstart.')
  const quota=(currentQuota?.windows||[]).map(w=>(w.minutes===300?'5 u':w.minutes===10080?'Week':w.minutes+' min')+' '+w.left+'% over').join(' · ')
- $('#rowsNet').innerHTML='<div><b>Model</b><b>Calls / fout</b><b>Tokens</b><b>Limiet</b></div>'+sorted.map(r=>'<div><b style="color:'+r.color+'">'+esc(r.name)+'</b><span>'+r.calls+' / '+(r.errors||0)+'</span><span>'+(r.measured?fmt(r.tokens)+(r.measured<r.calls?'*':''):'—')+'</span><small>'+esc((r.name.startsWith('gpt-')||r.name==='Codex (eerder)')&&quota?quota:r.status)+'</small></div>').join('')+'<small>* Gedeeltelijk gemeten. — Geen tokenmeting.</small>'
+ $('#rowsNet').innerHTML='<div><b>Model</b><b>Calls / fout</b><b>Tokens</b><b>Limiet</b></div>'+sorted.map(r=>'<div><b style="color:'+r.color+'">'+esc(r.name)+'</b><span>'+r.calls+' / '+(r.errors||0)+'</span><span>'+(r.measured?fmt(r.tokens)+(r.measured<r.calls?'*':''):'—')+'</span><small>'+esc((r.name.startsWith('gpt-')||r.name==='Codex (eerder)')&&quota&&r.name!=='Codex (eerder)'?quota:r.status)+'</small></div>').join('')+'<small>* Gedeeltelijk gemeten. — Geen tokenmeting.</small>'
  }
  async function refreshNet(){
  try{if(!document.hidden){data=await(await fetch(url+'/totals')).json();drawNet()

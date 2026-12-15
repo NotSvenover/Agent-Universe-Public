@@ -27,11 +27,12 @@ if(previousJobs!==cleanJobs){fs.writeFileSync(file+'.redacted',cleanJobs);fs.ren
 function save(){fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
 for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
 async function generate(model,input,signal,project,review=false,images=[],retry=true){
- if(model==='Gemini'){
+ if(model==='Gemini'||model==='Gemini 3.5 Flash-Lite'){
+ const variant=model==='Gemini'?'gemini-3.1-flash-lite':'gemini-3.5-flash-lite'
  const key=geminiKey
  if(!key)throw Error('Stel GEMINI_API_KEY in en herstart Universe.')
  const parts=[{text:input},...images.map(f=>({inlineData:{mimeType:'image/jpeg',data:fs.readFileSync(f).toString('base64')}}))]
- const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}]}),signal})
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+variant+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}]}),signal})
  if(!r.ok)throw Error('Gemini HTTP '+r.status)
  const data=await r.json();counters.tokens(model,data.usageMetadata?.totalTokenCount)
  const answer=data.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')
@@ -53,7 +54,7 @@ async function generate(model,input,signal,project,review=false,images=[],retry=
  const cli=modern?desktop.exe:null
  if(modern&&!cli)throw Error('Codex is niet gevonden. Controleer de installatie en hervat de opdracht.')
  const statsFile=pilot?p.join(dir,'usage-'+uuid()+'.json'):null
- const c=spawn(pilot?providers.copilot:claude?p.join(require('os').homedir(),'.local/bin/claude.exe'):modern?cli:process.execPath,pilot?[...providers.args,'--usage-output-file',statsFile]:claude?['-p','--tools','','--strict-mcp-config','--no-session-persistence']:[...(modern?[]:[p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')]),...flags,'exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','-s',...permissions,'-m',model,...images.flatMap(path=>['-i',path]),'-'],{cwd:pilot||claude?cwd:project||cwd,env,windowsHide:true})
+ const c=spawn(pilot?providers.copilot:claude?p.join(require('os').homedir(),'.local/bin/claude.exe'):modern?cli:process.execPath,pilot?[...providers.args,'--usage-output-file',statsFile]:claude?['-p','--tools','','--strict-mcp-config','--no-session-persistence']:[...(modern?[]:[p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')]),...flags,'exec','--json','--ignore-user-config','--ephemeral','--skip-git-repo-check','-s',...permissions,'-m',model,...images.flatMap(path=>['-i',path]),'-'],{cwd:pilot||claude?cwd:project||cwd,env,windowsHide:true})
  c.stdout.setEncoding('utf8').on('data',s=>out+=s);c.stderr.setEncoding('utf8').on('data',s=>err=(err+s).slice(-2000))
  c.on('error',err=>{
   if(modern&&retry&&err.code==='ENOENT'&&!signal?.aborted&&desktop.locate(true))
@@ -69,8 +70,9 @@ async function generate(model,input,signal,project,review=false,images=[],retry=
     counters.tokens(model,tokens)
    }catch{}finally{try{fs.unlinkSync(statsFile)}catch{}}
   }else if(!claude){
-   const match=err.match(/tokens used\s+([0-9,]+)/i)
-   if(match)counters.tokens(model,Number(match[1].replaceAll(',','')))
+   const result=require('./measure.cjs').codexResult(out)
+   counters.tokens(model,result.tokens)
+   out=result.answer||'';err=result.error||err
   }
   if(code===0&&out.trim())ok(out.trim());else no(Error(pilot?'Copilot gaf geen antwoord. Controleer Aanmelden Copilot.cmd en je limiet.':claude&&/auth|login/i.test(err+out)?'Meld je opnieuw aan met claude auth login.':(out||err||'Geen antwoord').slice(-450)))})
  })
@@ -216,6 +218,7 @@ const server=http.createServer(async(req,res)=>{
  last=Date.now()
  if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>fs.readFileSync(p.join(__dirname,'network.html'),'utf8')+'</html>'))}
 
+ if(req.url===token+'/limits')return send(await require('./measure.cjs').limits())
  if(req.url===token+'/totals')return send({...counters.report(),catalog:models,gemini:!!geminiKey})
  if(req.url===token+'/usage')return send(meter.get().windows.length?meter.get():await meter.check(3000))
  if(req.url===token+'/state')return send({...projects.state(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})

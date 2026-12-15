@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@github/copilot": "^1.0.125",
+    "@microsoft/copilot-sdk": "2.0.14",
     "@playwright/mcp": "0.0.87",
     "fflate": "0.8.4",
     "node-llama-cpp": "^3.22.4",

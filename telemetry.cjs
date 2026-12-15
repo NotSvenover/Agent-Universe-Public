@@ -25,7 +25,7 @@ module.exports=function(dir,files,ready,connected=()=>false){
  }
  function report(){
   const m=period()
-  const status=name=>files[name]?(ready(name)?'Lokaal · onbeperkt':'Niet geladen'):family(name)==='Codex'?'Gedeeld Codex-quotum':name==='Gemini'&&!connected()?'API-sleutel ontbreekt':'Limiet onbekend'
+  const status=name=>files[name]?(ready(name)?'Lokaal · onbeperkt':'Niet geladen'):family(name)==='Codex'?'Gedeeld Codex-quotum':name.startsWith('Gemini')&&!connected()?'API-sleutel ontbreekt':'Limiet onbekend'
   const list=(d,names)=>[...new Set([...names,...Object.keys(d.rows)])].map(name=>({name,...(d.rows[name]||{calls:0,errors:0}),status:status(name)}))
   const names=['GitHub Copilot','Gemini',...Object.keys(files)]
   const rows=list(db,['Codex',...names])

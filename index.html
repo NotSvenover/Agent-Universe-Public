@@ -183,7 +183,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 #agentsSwitch[aria-pressed=true],#panelSwitch[aria-expanded=true]{color:#87efff;border-color:#76deff88}
 @media(max-width:700px){body header{gap:5px;padding:0 6px}body header :is(strong,svg,#live){display:none}body header button{font-size:11px;padding:7px}body footer #stage{font-size:9px;letter-spacing:0}body main>section footer{gap:6px!important}body main>section footer button{width:auto!important;min-width:32px;padding:5px;font-size:11px}body.agentsOn footer #stage{display:none}}
 </style><main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button style="width:auto;padding:0 10px;font-size:12px" id="agentsSwitch" aria-pressed="false">Agents</button><button id="viewSwitch" title="Wissel tussen brein, galaxy, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
-<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option>Gemini</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
+<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option value="Gemini">Gemini 3.1 Flash-Lite</option><option>Gemini 3.5 Flash-Lite</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
 <div id="windows"></div>
 <div id="allUsage" style="border-top:1px solid #ffffff20;margin-top:12px;padding-top:12px" hidden>
@@ -296,7 +296,7 @@ function brainScene(surface){
   }
   return i
  }
- function wander(node,dt,on){
+ function wander(node,dt,on,projectAnchor){
   let p=walkers.get(node)
   if(!p){
    const a=anchor(),b=anchor(a)
@@ -317,6 +317,8 @@ function brainScene(surface){
   const u=p.u,l=.5*(1-u)**2,r=.5*u*u
   if(dt||!p.trail.length)p.trail.push({a:p.a,b:p.b,d:p.d,l,r,time:t})
   while(p.trail.length>1&&t-p.trail[0].time>.48)p.trail.shift()
+  if(p.lastAnchor!==p.d){p.lastAnchor=p.d;p.extra=[...new Set(p.trail.flatMap(q=>[q.a,q.b,q.d]))].filter(i=>!visible.has(i))}
+  for(const i of p.extra)projectAnchor(i)
   return p.trail.map(q=>{
    const at=k=>v[q.a+k]*q.l+v[q.b+k]*(1-q.l-q.r)+v[q.d+k]*q.r
    return [at(0),at(1),at(2),1-(t-q.time)/.48]
@@ -334,11 +336,23 @@ function brainScene(surface){
  surface.onpointermove=e=>{if(origin!==null)drag=offset+(e.clientX-origin)*.012}
  surface.onlostpointercapture=()=>origin=null
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ // Project only vertices actually used by the splines and wandering agents.
+ const visible=new Set(strands.flatMap(s=>s.chain))
+ const points=Int32Array.from(visible)
+ let slow=0,detail=2,frames=0
  function render(now){
   if(!surface.isConnected)return
   frameId=requestAnimationFrame(render)
   const busy=surface.dataset.busy==='yes'
-  if(document.hidden||!surface.clientWidth||now-last<(origin!==null?24:reduced.matches?500:busy?28:32))return
+  if(document.hidden||!surface.clientWidth||now-last<(reduced.matches&&origin===null?500:15))return
+  if(!reduced.matches&&last&&now-last<150){
+   slow+=now-last>28?1:0
+   if(++frames===90){
+    if(slow>35&&detail>0)detail--
+    else if(slow<3&&detail<2)detail++
+    frames=slow=0
+   }
+  }
   const dt=reduced.matches?0:Math.min(now-last,100)*.001
   t+=dt;energy+=((busy?1:0)-energy)*(1-Math.exp(-dt*2))
   flow+=dt*(1+energy*.8)
@@ -349,7 +363,7 @@ function brainScene(surface){
   }
   while(waves.length&&(t-waves[0].born)*waves[0].speed>250)waves.shift()
   last=now
-  const w=surface.clientWidth,h=surface.clientHeight,dpi=Math.min(devicePixelRatio,1.8)
+  const w=surface.clientWidth,h=surface.clientHeight,dpi=Math.min(devicePixelRatio,1.5,Math.sqrt((1250000+detail*480000)/(w*h)))
   if(surface.width!==Math.round(w*dpi)||surface.height!==Math.round(h*dpi)){surface.width=Math.round(w*dpi);surface.height=Math.round(h*dpi)}
   c.setTransform(dpi,0,0,dpi,0,0);c.clearRect(0,0,w,h);c.translate(w/2,h*.48)
   const R=Math.min(w*.306,h*.343),a=turn(t)+drag+.15*Math.sin(.63*t+phase),b=tilt(t)+.055*Math.sin(.84*t),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b)
@@ -362,7 +376,7 @@ function brainScene(surface){
   light(-.38*R,.2*R,R*.94,'#392082',.24)
   const breath=.024*Math.sin(1.68*flow+phase)+.014*Math.sin(.83*t)
   c.globalCompositeOperation='lighter'
-  for(let i=0;i<pts.length;i+=3){
+  function project(i){
    const X=pts[i],Y=pts[i+1],Z=pts[i+2]
    let pulse=0
    for(const wave of waves){
@@ -377,23 +391,30 @@ function brainScene(surface){
    const scale=R/(90-depth*.095)
    v[i]=dx*scale;v[i+1]=(dy*sb-z*cb)*scale;v[i+2]=depth
   }
+  for(const i of points)project(i)
   c.lineJoin='round';c.lineCap='round'
   const layers=Array.from({length:8},()=>new Path2D()),rays=[]
+  const halos=Array.from({length:6},()=>new Path2D())
   for(const {axis,chain,phase:seed,speed} of strands){
+   if(axis===0&&detail<2&&seed>detail*2.7+.8)continue
    let depth=0,glow=0
    for(const i of chain){depth+=v[i+2];glow+=heat[i/3]}
    glow/=chain.length
    const layer=Math.max(0,Math.min(3,Math.floor(depth/chain.length/30+2)))
-   const line=new Path2D(),start=chain[0]
+   if(layer===0&&detail<2)continue
+   const front=Math.max(0,Math.min(1,(depth/chain.length+9)/50))
+   const spark=Math.max(0,Math.sin(seed+flow*speed))**6
+   const lit=front*glow>.055,ray=front*spark>.095&&chain.length>9
+   const base=layers[layer+(axis===0?4:0)]
+   const line=lit||ray?new Path2D():base,start=chain[0]
    line.moveTo(v[start],v[start+1])
    for(let j=1;j<chain.length-1;j++){
     const i=chain[j],k=chain[j+1]
     line.quadraticCurveTo(v[i],v[i+1],(v[i]+v[k])*.5,(v[i+1]+v[k+1])*.5)
    }
-   layers[layer+(axis===0?4:0)].addPath(line)
-   const front=Math.max(0,Math.min(1,(depth/chain.length+9)/50))
-   const spark=Math.max(0,Math.sin(seed+flow*speed))**6
-   if(front>.01&&(glow>.025||chain.length>9&&spark>.04))rays.push({line,front,glow,spark,seed,speed})
+   if(line!==base)base.addPath(line)
+   if(lit)halos[(speed>0?0:3)+Math.min(2,Math.floor(front*glow*3))].addPath(line)
+   if(ray)rays.push({line,front,spark,seed,speed})
   }
   layers.forEach((path,i)=>{
    c.strokeStyle=i>=4?'#787bff':i===3?'#57ceff':'#308aff'
@@ -401,13 +422,13 @@ function brainScene(surface){
    c.globalAlpha=[.055,.105,.23,.49][i%4]*(i>=4?.54:1)
    c.stroke(path)
   })
-  for(const {line,front,glow,spark,seed,speed} of rays){
-   c.strokeStyle=speed>0?'#62eaff':'#908aff'
-   if(glow>.025){
-    c.globalAlpha=front*glow*.105;c.lineWidth=R*.026;c.stroke(line)
-    c.globalAlpha=front*glow*.72;c.lineWidth=R*.005;c.stroke(line)
-   }
-   if(spark<.04)continue
+  halos.forEach((path,i)=>{
+   c.strokeStyle=i<3?'#62eaff':'#908aff'
+   const level=[.16,.47,.81][i%3]
+   if(detail){c.globalAlpha=level*.105;c.lineWidth=R*.026;c.stroke(path)}
+   c.globalAlpha=level*.72;c.lineWidth=R*.005;c.stroke(path)
+  })
+  for(const {line,front,spark,seed,speed} of rays){
    c.lineDashOffset=-flow*speed*R*.32-seed*R
    c.strokeStyle=speed>0?'#9dfff6':'#b8caff'
    for(let k=0;k<3;k++){
@@ -422,7 +443,7 @@ function brainScene(surface){
   agents.forEach((node,i)=>{
    const on=node.classList.contains('working'),color=node.style.getPropertyValue('--c')
    const X=(parseFloat(node.style.left)-50)*w*.007,Y=(parseFloat(node.style.top)-48)*h*.01
-   const trail=wander(node,dt,on)
+   const trail=wander(node,dt,on,project)
    const [px,py,depth]=trail.at(-1),near=Math.max(.56,Math.min(1.1,.86+depth/205))
    const x=px*Math.cos(bank)-py*Math.sin(bank),y=px*Math.sin(bank)+py*Math.cos(bank)
    c.globalCompositeOperation='source-over'
@@ -482,7 +503,7 @@ function galaxyScene(surface){
   if(!surface.isConnected)return
   frameId=requestAnimationFrame(render)
   const busy=surface.dataset.busy==='yes'
-  if(document.hidden||now-last<(reduce.matches?500:busy?40:65)||!surface.clientWidth)return
+  if(document.hidden||now-last<(reduce.matches?500:30)||!surface.clientWidth)return
   if(!reduce.matches)time+=Math.min(100,now-last)/1000
   last=now
   const w=surface.clientWidth,h=surface.clientHeight,scale=Math.min(devicePixelRatio,1.65),R=Math.min(w*.82,h*.93)

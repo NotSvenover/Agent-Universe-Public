@@ -54,7 +54,9 @@ async function work(j,a,input,signal,folder,review,ask,save){
   a.stage===0?input:
   'Geef een zelfstandig technisch advies in het Nederlands. Je hebt geen tools of toegang tot de werkmap. Baseer je uitsluitend op de ontvangen gegevens. Claim geen tests. '+a.role+'\nOpdracht: '+j.task.slice(0,3500)+'\nOntvangen resultaten:\n'+j.team.filter(t=>t.stage<a.stage&&t.result).map(t=>t.name+' '+t.result.slice(0,2100)).join('\n').slice(-6500)
  const failed=[]
- for(const m of a.providers){
+ const routes=[...a.providers]
+ if(routes.includes(gem)&&!routes.includes('Gemini 3.5 Flash-Lite'))routes.push('Gemini 3.5 Flash-Lite')
+ for(const m of routes){
   signal.throwIfAborted()
   a.model=m;save()
   try{
