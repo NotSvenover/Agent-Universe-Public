@@ -284,6 +284,44 @@ function brainScene(surface){
    return from+(to-from)*u*u*(3-2*u)
   }
  }
+ // Wander between independent, randomly sampled cortex anchors in model space.
+ const walkers=new WeakMap()
+ function anchor(previous){
+  let i
+  for(let k=0;k<16;k++){
+   i=3*Math.floor(Math.random()*n)
+   if(previous===undefined)break
+   const d=Math.hypot(pts[i]-pts[previous],pts[i+1]-pts[previous+1],pts[i+2]-pts[previous+2])
+   if(d>38&&d<138)break
+  }
+  return i
+ }
+ function wander(node,dt,on){
+  let p=walkers.get(node)
+  if(!p){
+   const a=anchor(),b=anchor(a)
+   p={a,b,d:anchor(b),u:Math.random(),speed:rand(19,44),target:rand(16,54),trail:[]}
+   walkers.set(node,p)
+  }
+  p.speed+=(p.target-p.speed)*(1-Math.exp(-dt*1.6))
+  // Match speed across adjacent quadratic segments, including tight turns.
+  let distance=0
+  for(let k=0;k<3;k++){
+   const velocity=(1-p.u)*(pts[p.b+k]-pts[p.a+k])+p.u*(pts[p.d+k]-pts[p.b+k])
+   distance+=velocity*velocity
+  }
+  p.u+=dt*p.speed*(on?1.35:1)/Math.max(28,Math.sqrt(distance))
+  if(p.u>=1){
+   p.u--;p.a=p.b;p.b=p.d;p.d=anchor(p.b);p.target=rand(16,54)
+  }
+  const u=p.u,l=.5*(1-u)**2,r=.5*u*u
+  if(dt||!p.trail.length)p.trail.push({a:p.a,b:p.b,d:p.d,l,r,time:t})
+  while(p.trail.length>1&&t-p.trail[0].time>.48)p.trail.shift()
+  return p.trail.map(q=>{
+   const at=k=>v[q.a+k]*q.l+v[q.b+k]*(1-q.l-q.r)+v[q.d+k]*q.r
+   return [at(0),at(1),at(2),1-(t-q.time)/.48]
+  })
+ }
  const turn=drift(1.16,()=>rand(.48,2.1)),tilt=drift(.38,()=>rand(.08,.72)),roll=drift(0,()=>rand(-.18,.18))
  const waves=[],heat=new Float32Array(n),phase=rand(0,6.28)
  let nextWave=0,energy=0,flow=0
@@ -318,7 +356,8 @@ function brainScene(surface){
   function light(x,y,r,color,alpha){
    const f=c.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,color);f.addColorStop(1,color+'00');c.globalAlpha=alpha;c.fillStyle=f;c.fillRect(x-r,y-r,2*r,2*r)
   }
-  c.save();c.rotate(roll(t)+.035*Math.sin(t*.78))
+  const bank=roll(t)+.035*Math.sin(t*.78)
+  c.save();c.rotate(bank)
   light(0,0,R*1.45,'#074493',.44)
   light(-.38*R,.2*R,R*.94,'#392082',.24)
   const breath=.024*Math.sin(1.68*flow+phase)+.014*Math.sin(.83*t)
@@ -383,24 +422,27 @@ function brainScene(surface){
   agents.forEach((node,i)=>{
    const on=node.classList.contains('working'),color=node.style.getPropertyValue('--c')
    const X=(parseFloat(node.style.left)-50)*w*.007,Y=(parseFloat(node.style.top)-48)*h*.01
-   const angle=Math.atan2(Y,X)+.12*Math.sin(t*.56+i*2.4+phase)
-   const radius=R*(.87+.07*Math.sin(t*.82+i*3.7))
-   const x=radius*Math.cos(angle),y=radius*.81*Math.sin(angle)
-   function orb(px,py,r){
-    light(px,py,r*6,color,.62);light(px,py,r*2.8,color,.95)
-    c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.fill()
+   const trail=wander(node,dt,on)
+   const [px,py,depth]=trail.at(-1),near=Math.max(.56,Math.min(1.1,.86+depth/205))
+   const x=px*Math.cos(bank)-py*Math.sin(bank),y=px*Math.sin(bank)+py*Math.cos(bank)
+   c.globalCompositeOperation='source-over'
+   light(x,y,15,'#02091c',.94)
+   c.save();c.rotate(bank);c.lineCap='round';c.strokeStyle=color
+   for(let j=1;j<trail.length;j++){
+    const [tx,ty,,fade]=trail[j]
+    c.globalAlpha=fade*near*.95;c.lineWidth=fade*(on?3.2:2.25)
+    c.beginPath();c.moveTo(trail[j-1][0],trail[j-1][1]);c.lineTo(tx,ty);c.stroke()
    }
+   c.restore()
    if(document.body.classList.contains('agentsOn')){
     c.strokeStyle=color;c.globalAlpha=on?.8:.38;c.lineWidth=on?1.25:.75
     c.beginPath();c.moveTo(X,Y);c.bezierCurveTo(X*.7,Y,x,y*.7,x,y);c.stroke()
    }
-   orb(x,y,2.4)
-   if(on){
-    const u=(t*.58+i*.31)%1,m=1-u
-    const px=x*m*m+2*m*u*x*.38,py=y*m*m+2*m*u*y*.82
-    light(x,y,R*.25,color,.22)
-    orb(px,py,2.4*Math.sin(Math.PI*u))
-   }
+   const size=2.4*(.65+.35*near)
+   c.globalCompositeOperation='lighter'
+   light(x,y,size*(on?10:6),color,.62*near)
+   light(x,y,size*2.8,color,.95*near)
+   c.globalAlpha=near;c.fillStyle='#fff';c.beginPath();c.arc(x,y,size,0,Math.PI*2);c.fill()
   })
   c.globalCompositeOperation='source-over';c.globalAlpha=1
  }
