@@ -13,6 +13,25 @@ module.exports=function(dir,files,ready,connected=()=>false){
  const save=()=>{fs.writeFileSync(path+'.tmp',JSON.stringify(db));fs.renameSync(path+'.tmp',path)}
  const period=()=>((db.months??={})[month()]??={start:Date.now(),rows:{}})
  const row=(data,m)=>data.rows[m]??={calls:0,errors:0}
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles'})
+ function windowFor(model,now){
+  const date=day.format(now),store=db.geminiMeter??={}
+  if(store[model]?.date!==date)store[model]={date,count:0,requests:[]}
+  const bucket=store[model]
+  bucket.requests=bucket.requests.filter(x=>x.time>now-60000)
+  return bucket
+ }
+ function beginGemini(model){
+  const time=Date.now(),bucket=windowFor(model,time),req={time,input:0}
+  bucket.count++;bucket.requests.push(req);save()
+  return n=>{if(Number.isSafeInteger(n)&&n>=0){req.input=n;save()}}
+ }
+ function geminiUsage(){
+  return ['Gemini','Gemini 3.5 Flash-Lite'].map(model=>{
+   const b=windowFor(model,Date.now())
+   return {model,rpm:b.requests.length,tpm:b.requests.reduce((v,r)=>v+r.input,0),rpd:b.count}
+  })
+ }
  function tokens(model,n){
   if(!Number.isSafeInteger(n)||n<=0)return
   for(const r of [row(db,family(model)),row(period(),model)]){r.tokens=(r.tokens||0)+n;r.measured=(r.measured||0)+1}save()
@@ -29,8 +48,8 @@ module.exports=function(dir,files,ready,connected=()=>false){
   const list=(d,names)=>[...new Set([...names,...Object.keys(d.rows)])].map(name=>({name,...(d.rows[name]||{calls:0,errors:0}),status:status(name)}))
   const names=['GitHub Copilot','Gemini',...Object.keys(files)]
   const rows=list(db,['Codex',...names])
-  return {start:db.start,rows,tokens:rows.reduce((n,r)=>n+(r.tokens||0),0),measured:rows.reduce((n,r)=>n+(r.measured||0),0),total:rows.reduce((n,r)=>n+r.calls,0),month:month(),since:m.start,monthly:list(m,names),active:[...active],recent}
+  return {geminiUsage:geminiUsage(),start:db.start,rows,tokens:rows.reduce((n,r)=>n+(r.tokens||0),0),measured:rows.reduce((n,r)=>n+(r.measured||0),0),total:rows.reduce((n,r)=>n+r.calls,0),month:month(),since:m.start,monthly:list(m,names),active:[...active],recent}
  }
  function applied(model,name){recent.unshift({model,role:'Opgeslagen',task:name,start:Date.now(),end:Date.now()});recent.splice(50)}
- return {tokens,record,report,applied}
+ return {beginGemini,tokens,record,report,applied}
 }

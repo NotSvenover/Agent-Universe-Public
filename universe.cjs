@@ -32,9 +32,10 @@ async function generate(model,input,signal,project,review=false,images=[],retry=
  const key=geminiKey
  if(!key)throw Error('Stel GEMINI_API_KEY in en herstart Universe.')
  const parts=[{text:input},...images.map(f=>({inlineData:{mimeType:'image/jpeg',data:fs.readFileSync(f).toString('base64')}}))]
+ const recordInput=counters.beginGemini(model)
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+variant+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}]}),signal})
  if(!r.ok)throw Error('Gemini HTTP '+r.status)
- const data=await r.json();counters.tokens(model,data.usageMetadata?.totalTokenCount)
+ const data=await r.json();recordInput(data.usageMetadata?.promptTokenCount);counters.tokens(model,data.usageMetadata?.totalTokenCount)
  const answer=data.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')
  if(!answer)throw Error('Geen antwoord van Gemini')
  return answer
@@ -218,7 +219,11 @@ const server=http.createServer(async(req,res)=>{
  last=Date.now()
  if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>fs.readFileSync(p.join(__dirname,'network.html'),'utf8')+'</html>'))}
 
- if(req.url===token+'/limits')return send(await require('./measure.cjs').limits())
+ if(req.url===token+'/limits'){
+ let project=''
+ try{const id=fs.readFileSync(p.join(dir,'studio-project.txt'),'utf8').trim();if(/^[a-z][a-z0-9-]{4,29}$/.test(id))project=id}catch{}
+ return send({...await require('./measure.cjs').limits(),project})
+ }
  if(req.url===token+'/totals')return send({...counters.report(),catalog:models,gemini:!!geminiKey})
  if(req.url===token+'/usage')return send(meter.get().windows.length?meter.get():await meter.check(3000))
  if(req.url===token+'/state')return send({...projects.state(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
