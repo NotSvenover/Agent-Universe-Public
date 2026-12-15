@@ -72,17 +72,19 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
   j.coordinated=true
   j.team=[{name:'Commander',model:'gpt-6-luna',role:'Verdeel de opdracht',stage:0,state:'Wacht'}]
  }
- function plan(j,result){
+ function plan(j,result,hybrid=false){
   let d={}
   try{d=JSON.parse(result.slice(result.indexOf('{'),result.lastIndexOf('}')+1))||{}}catch{}
   const simple='gpt-6-luna',normal=desktop.exe?'gpt-6.2-sol':'gpt-6.1-sol'
   function add(name,role,model,stage,readOnly){j.team.push({name,role,stage,model,state:'Wacht',readOnly})}
-  if(d.research===true)add('Analist','Onderzoek vereisten en technische risico’s. Lever korte aanbevelingen. Wijzig niets.',simple,1,true)
+  if(hybrid||d.research===true)add('Analist','Onderzoek vereisten en technische risico’s. Lever korte aanbevelingen. Wijzig niets.',simple,1,true)
   if(d.design===true)add('Designer','Inspecteer de interface en adviseer over concrete ontwerpkeuzes. Wijzig niets.', 'gpt-6.1-terra',1,true)
+  if(hybrid&&!d.design)add('Testontwerp','Ontwerp concrete regressietests en verwachte uitkomsten, zonder ze uit te voeren.',simple,1,true)
   const premium=d.complex===true&&d.critical===true&&desktop.exe&&String(d.reason||'').length>10
   add('Developer','Implementeer de gevraagde verbetering volledig in de bestaande projectmap. Test het resultaat. Behoud data en onderbreek geen actieve sessies.',premium?'gpt-6.3-astra':normal,2,false)
   if(premium)j.team.at(-1).why=d.reason
   add('Tester','Controleer de wijzigingen met tests in een geïsoleerde testomgeving, herstel eventuele fouten en test opnieuw. Geen productiedata wijzigen.',normal,3,false)
+  if(hybrid)add('Reviewer','Controleer de gerapporteerde implementatie op ontbrekende vereisten en risico’s.',simple,3,true)
   add('Manager','Geef de gebruiker een beknopt Nederlands eindantwoord met resultaten, tests en beperkingen. Meld eerlijk wat nog ontbreekt. Wijzig niets.',simple,4,true)
  }
  function prompt(j,a,context,compact=false){

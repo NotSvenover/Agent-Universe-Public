@@ -38,6 +38,16 @@ body.telemetry footer button{border:none;background:none;color:#bce4fa}
 body.telemetry #stage{font:10px Consolas;letter-spacing:1px;color:#90b3c9}
 body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
 @media(max-width:700px){body.telemetry main section footer{padding:3px 6px}body.telemetry #stage{max-width:31vw;white-space:normal;letter-spacing:0;font-size:9px}#nowTask{font-size:11px}}
+
+#skyNodes button:before{width:5px;height:5px}
+#skyNodes button.linked{opacity:1!important;z-index:2}
+#skyNodes .linked:before{box-shadow:0 0 0 5px #92deff22,0 0 12px 4px var(--t),0 0 30px var(--t)}
+#skyNodes .linked:after{content:attr(data-model);position:absolute;top:27px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#e3f7ff;background:#061126dc;padding:4px 7px;border-radius:6px;font:11px system-ui}
+#skyNodes button[data-edge=l]:after{transform:translateX(-20%)}
+#skyNodes button[data-edge=r]:after{transform:translateX(-80%)}
+#skyNodes output{position:absolute;bottom:0;left:4%;font:12px/1.7 system-ui;background:#050d1ce6;padding:7px 12px;border-left:2px solid #78eaff;border-radius:4px;max-width:85%}
+#skyNodes output:empty{display:none}
+@media(max-width:650px){#skyNodes output{font-size:10px;bottom:-12px}#skyNodes output div+div{display:none}#skyNodes .linked:after{font-size:9px}}
 </style>
 <dialog id="dash"><button class="exitNet" aria-label="Sluiten">×</button><h2>AI-netwerk</h2><details style="margin:12px 0"><summary>Pc en laptop · GitHub</summary>
 <p>Haal de code van Clipverse op uit je privérepo. Sluit Clipverse eerst. Je hebt Git voor Windows en toegang tot NotSvenover/Clipverse nodig.</p>
@@ -209,7 +219,7 @@ const openWorkshop=(()=>{
  if(!data?.monthly)return
  const {monthly,catalog,active,recent}=data
  const current=active.find(e=>e.job===job()?.id)||active[0]
- $('#nowTask').textContent=current?[current.model,current.role,current.task?.slice(0,68)].filter(Boolean).join('   ·   '):''
+ $('#nowTask').textContent=current?[active.length>1?active.length+' actief':'',current.model,current.role,current.task?.slice(0,68)].filter(Boolean).join('   ·   '):''
  if(!$('#gemStatus').textContent)$('#gemStatus').textContent=data.gemini?'Gekoppeld':'Niet gekoppeld'
  const rows=[...monthly]
  for(const name of catalog)if(!rows.some(r=>r.name===name))rows.push({name,calls:0,status:name.startsWith('gpt-')?'Gedeeld Codex-quotum':'Limiet onbekend'})
@@ -224,7 +234,7 @@ const openWorkshop=(()=>{
  nodes.forEach(({name},i)=>{
  const b=document.createElement('button'),[x,y]=coords.get(name)
  b.style.cssText='left:'+x+'%;top:'+y+'%;--t:'+color(i)
- b.onclick=()=>show(name);sky.append(b)
+ b.dataset.model=name;b.dataset.edge=x<20?'l':x>80?'r':'';b.onclick=()=>show(name);sky.append(b)
  })
  }
  const events=[...active,...recent]
@@ -232,29 +242,43 @@ const openWorkshop=(()=>{
  const r=nodes[i],ev=active.find(e=>e.model===r.name)
  b.classList.toggle('lit',!!ev);b.setAttribute('aria-label',r.name+' · '+(ev?.role|| (ev?'Actief':r.status)))
  })
- const pairs=events.filter(e=>e.from&&e.from!==e.model&&coords.has(e.from)&&coords.has(e.model)&&(!e.end||Date.now()-e.end<3500)).map(e=>[e.from,e.model])
+
+ const senders=e=>e.sources?.length?e.sources:e.from?[e.from]:[]
+ coords.set('Universe',[50,50])
+ const live=events.filter(e=>coords.has(e.model)&&(!e.end||Date.now()-e.end<8500))
+ const links=live.flatMap(e=>{
+ const src=senders(e).filter(n=>coords.has(n)&&n!==e.model)
+ const paths=(src.length?src:['Universe']).map(n=>[n,e.model,'#65eaff'])
+ if(e.end)paths.unshift([e.model,'Universe',e.error?'#ff808c':'#ffce87'])
+ return paths
+ })
+ const pairs=[...new Map(links.map(p=>[p.join('|'),p])).values()]
  if(wire!==JSON.stringify(pairs)){
  wire=JSON.stringify(pairs)
- sky.firstChild.innerHTML=pairs.map(([a,b])=>{
- const path='M'+coords.get(a).join(' ')+' Q50 50 '+coords.get(b).join(' ')
- return '<path d="'+path+'" stroke="#63efff" opacity=".55" fill="none" stroke-width=".18"/>'+(matchMedia('(prefers-reduced-motion: reduce)').matches?'':'<circle r=".38" fill="white"><animateMotion dur="1.7s" repeatCount="indefinite" path="'+path+'"/></circle>')
+ if(!sky.querySelector('output'))sky.append(document.createElement('output'))
+ sky.querySelectorAll('button').forEach(b=>b.classList.toggle('linked',pairs.some(([a,c])=>[a,c].includes(b.dataset.model))))
+ sky.firstChild.innerHTML=pairs.map(([a,b,c])=>{
+ const [x,y]=coords.get(a),[u,v]=coords.get(b)
+ const path='M'+x+' '+y+' Q'+((x+u)/2+(v-y)*.17)+' '+((y+v)/2-(u-x)*.17)+' '+u+' '+v
+ return '<path d="'+path+'" stroke="'+c+'" opacity=".65" fill="none" stroke-width=".18"/>'+(matchMedia('(prefers-reduced-motion: reduce)').matches?'':'<circle r=".48" fill="'+c+'"><animateMotion dur="1.8s" repeatCount="indefinite" path="'+path+'"/></circle>')
  }).join('')
  }
+ sky.querySelector('output').innerHTML=live.slice(0,3).map(e=>'<div style="color:'+(e.error?'#ff808c':e.end?'#ffce87':'#87edff')+'">'+esc((e.end?e.model+' → Universe':(senders(e).join(' + ')||'Universe')+' → '+e.model)+' · '+(e.role||'Gesprek')+(e.error?' · fout':''))+'</div>').join('')
  if(!dash.open)return
  const total=rows.reduce((s,r)=>s+(r.tokens||0),0),calls=rows.reduce((s,r)=>s+r.calls,0)
  const sorted=rows.map((r,i)=>({...r,color:r.name==='Codex (eerder)'?'#9caec4':color(nodes.indexOf(r))})).sort((a,b)=>(b.tokens||0)-(a.tokens||0)||b.calls-a.calls)
  $('#netInfo').textContent=fmt(total)+' gemeten tokens · '+fmt(calls)+' aanroepen · '+active.length+' actief'
  $('#mixMonth').innerHTML=sorted.filter(r=>r.tokens).map(r=>'<i title="'+esc(r.name)+'" style="background:'+r.color+';width:'+r.tokens/total*100+'%"></i>').join('')
  $('#meterNote').textContent='Gemeten vanaf '+new Date(data.since).toLocaleDateString('nl-NL')+' in Universe. '+(total?'Meeste tokens · '+sorted[0].name:'Nog geen tokenmetingen.')+' De balk toont de verdeling, geen gezamenlijk tegoed.'
- const relevant=events.filter(e=>!chosen||e.model===chosen||e.from===chosen)
- $('#streamNet').innerHTML=(chosen?'<b>'+esc(chosen)+'</b><br>':'')+(relevant.slice(0,12).map(e=>'<div>'+new Date(e.start).toLocaleTimeString('nl-NL')+' · '+esc((e.from?e.from+' → ':'')+e.model)+' · '+(e.error?'Fout':e.end?'Klaar':'Bezig')+' · '+esc(e.role||'Gesprek')+' '+esc(e.task||'')+'</div>').join('')||'Geen activiteit sinds de serverstart.')
+ const relevant=events.filter(e=>!chosen||e.model===chosen||senders(e).includes(chosen))
+ $('#streamNet').innerHTML=(chosen?'<b>'+esc(chosen)+'</b><br>':'')+(relevant.slice(0,12).map(e=>'<div>'+new Date(e.start).toLocaleTimeString('nl-NL')+' · '+esc((senders(e).length?senders(e).join(' + ')+' → ':'')+e.model)+' · '+(e.error?'Fout':e.end?'Klaar':'Bezig')+' · '+esc(e.role||'Gesprek')+' '+esc(e.task||'')+'</div>').join('')||'Geen activiteit sinds de serverstart.')
  const quota=(currentQuota?.windows||[]).map(w=>(w.minutes===300?'5 u':w.minutes===10080?'Week':w.minutes+' min')+' '+w.left+'% over').join(' · ')
  $('#rowsNet').innerHTML='<div><b>Model</b><b>Calls / fout</b><b>Tokens</b><b>Limiet</b></div>'+sorted.map(r=>'<div><b style="color:'+r.color+'">'+esc(r.name)+'</b><span>'+r.calls+' / '+(r.errors||0)+'</span><span>'+(r.measured?fmt(r.tokens)+(r.measured<r.calls?'*':''):'—')+'</span><small>'+esc((r.name.startsWith('gpt-')||r.name==='Codex (eerder)')&&quota?quota:r.status)+'</small></div>').join('')+'<small>* Gedeeltelijk gemeten. — Geen tokenmeting.</small>'
  }
  async function refreshNet(){
  try{if(!document.hidden){data=await(await fetch(url+'/totals')).json();drawNet()
  if(work.open&&data.active?.some(e=>e.job===root&&e.from&&e.role==='Codecontrole'))status('Codecontrole door '+data.active.find(e=>e.job===root&&e.role==='Codecontrole').model+'…')
- }}catch{if(dash.open)$('#netInfo').textContent='Geen verbinding'}finally{setTimeout(refreshNet,1600)}
+ }}catch{if(dash.open)$('#netInfo').textContent='Geen verbinding'}finally{setTimeout(refreshNet,data?.active?.length?900:1600)}
  }
  refreshNet();return open
 })()
