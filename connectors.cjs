@@ -1,0 +1,56 @@
+const fs=require('fs'),p=require('path'),cp=require('child_process')
+const urls={
+  "vidiq": "https://mcp.vidiq.com/mcp",
+  "tokscript": "https://api.tokscript.com/mcp",
+  "descript": "https://api.descript.com/v2/mcp",
+  "elevenlabs": "https://api.elevenlabs.io/v1/mcp",
+  "canva": "https://api.canva.com/connect/v1/mcp",
+  "buffer": "https://mcp.buffer.com/mcp",
+  "kit": "https://app.kit.com/mcp",
+  "chatfuel": "https://mcp.chatfuel.com/panel"
+}
+const cli=p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')
+const browser=p.join(__dirname,'providers/node_modules/@playwright/mcp/cli.js')
+const names=[...Object.keys(urls),'universe_browser','cua_repl']
+async function list(){
+ const data=await new Promise((ok,no)=>cp.execFile(process.execPath,[cli,'mcp','list','--json'],{windowsHide:true,timeout:25000},(err,out)=>err?no(Error('Controleer de lokale Codex CLI.')):ok(out)))
+ const rows=JSON.parse(data)
+ return names.map(name=>{
+  const r=rows.find(x=>x.name===name)
+  const mismatch=urls[name]&&r&&r.transport?.url!==urls[name]
+  const status=mismatch?'Ander adres':!r?'Ontbreekt':!r.enabled?'Uit':!urls[name]?'Ingesteld':r.auth_status==='not_logged_in'?'Aanmelden':['o_auth','oauth','bearer_token'].includes(r.auth_status)?'Aangemeld':'Controleer toegang'
+  return {name,status}
+ })
+}
+async function launch(key,root){
+ if(!fs.existsSync(cli))throw Error('Codex CLI ontbreekt.')
+ let args,cwd=__dirname
+ if(key==='session'){
+  if(!root?.project)throw Error('Kies een project met bestanden.')
+  require('./chat.cjs').validate(root,process.env.UNIVERSE_DATA||__dirname)
+  cwd=root.project
+  args=['-a','on-request','-s','workspace-write']
+ }else{
+  if(!Object.hasOwn(urls,key)||(await list()).find(x=>x.name===key)?.status!=='Aanmelden')throw Error('Controleer de verbindingsstatus.')
+  args=['mcp','login',key]
+ }
+ await new Promise((ok,no)=>{
+  const cmd=`$ErrorActionPreference='Stop';Start-Process -WindowStyle Normal -FilePath $env:U_NODE -ArgumentList $env:U_ARGS -WorkingDirectory $env:U_ROOT`
+  const env={...process.env,U_NODE:process.execPath,U_ARGS:['"'+cli+'"',...args].join(' '),U_ROOT:cwd}
+  cp.execFile(p.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-Command',cmd],{env,windowsHide:true},err=>err?no(Error('Starten mislukt.')):ok())
+ })
+ return 'Gestart'
+}
+module.exports={list,launch}
+if(require.main===module){
+ const config=p.join(require('os').homedir(),'.codex/config.toml')
+ if(!fs.existsSync(browser))throw Error('Run npm ci in providers first.')
+ const old=fs.readFileSync(config,'utf8')
+ let add=''
+ for(const name of names.slice(0,-1)){
+  if(old.includes('[mcp_servers.'+name+']'))continue
+  add+='\n[mcp_servers.'+name+']\n'+(urls[name]?'url = '+JSON.stringify(urls[name]):'command = "node"\nargs = '+JSON.stringify([browser,'--browser','msedge','--isolated']))+'\n'
+ }
+ if(add){fs.copyFileSync(config,config+'.backup-'+Date.now());fs.appendFileSync(config,add)}
+ list().then(console.table)
+}

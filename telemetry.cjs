@@ -1,0 +1,36 @@
+const fs=require('fs'),p=require('path')
+const family=m=>m.startsWith('gpt-')?'Codex':m
+function month(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+module.exports=function(dir,files,ready,connected=()=>false){
+ const path=p.join(dir,'agent-usage.json')
+ const db=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):{start:Date.now(),rows:{}}
+ if(!db.months&&new Date(db.start).toDateString()!=='Invalid Date'&&new Date(db.start).getMonth()===new Date().getMonth()&&new Date(db.start).getFullYear()===new Date().getFullYear()){
+  const rows=structuredClone(db.rows)
+  if(rows.Codex){rows['Codex (eerder)']=rows.Codex;delete rows.Codex}
+  db.months={[month()]:{start:db.start,rows}}
+ }
+ const active=new Set(),recent=[]
+ const save=()=>{fs.writeFileSync(path+'.tmp',JSON.stringify(db));fs.renameSync(path+'.tmp',path)}
+ const period=()=>((db.months??={})[month()]??={start:Date.now(),rows:{}})
+ const row=(data,m)=>data.rows[m]??={calls:0,errors:0}
+ function tokens(model,n){
+  if(!Number.isSafeInteger(n)||n<=0)return
+  for(const r of [row(db,family(model)),row(period(),model)]){r.tokens=(r.tokens||0)+n;r.measured=(r.measured||0)+1}save()
+ }
+ async function record(model,fn,info={}){
+  const ev={model,start:Date.now(),...info},rows=[row(db,family(model)),row(period(),model)]
+  rows.forEach(r=>r.calls++);active.add(ev);save()
+  try{return await fn()}catch(err){rows.forEach(r=>r.errors++);ev.error=true;throw err}
+  finally{active.delete(ev);recent.unshift({...ev,end:Date.now()});recent.splice(50);save()}
+ }
+ function report(){
+  const m=period()
+  const status=name=>files[name]?(ready(name)?'Lokaal · onbeperkt':'Niet geladen'):family(name)==='Codex'?'Gedeeld Codex-quotum':name==='Gemini'&&!connected()?'API-sleutel ontbreekt':'Limiet onbekend'
+  const list=(d,names)=>[...new Set([...names,...Object.keys(d.rows)])].map(name=>({name,...(d.rows[name]||{calls:0,errors:0}),status:status(name)}))
+  const names=['GitHub Copilot','Gemini',...Object.keys(files)]
+  const rows=list(db,['Codex',...names])
+  return {start:db.start,rows,tokens:rows.reduce((n,r)=>n+(r.tokens||0),0),measured:rows.reduce((n,r)=>n+(r.measured||0),0),total:rows.reduce((n,r)=>n+r.calls,0),month:month(),since:m.start,monthly:list(m,names),active:[...active],recent}
+ }
+ function applied(model,name){recent.unshift({model,role:'Opgeslagen',task:name,start:Date.now(),end:Date.now()});recent.splice(50)}
+ return {tokens,record,report,applied}
+}

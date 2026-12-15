@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@github/copilot": "^1.0.125",
+    "@playwright/mcp": "0.0.87",
     "node-llama-cpp": "^3.22.4"
   }
 }

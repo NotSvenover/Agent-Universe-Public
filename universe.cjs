@@ -2,7 +2,9 @@ const fs=require('fs'),p=require('path'),http=require('http'),{spawn}=require('c
 const dir=process.env.UNIVERSE_DATA||p.join(process.env.LOCALAPPDATA,'AgentUniverse'),cwd=p.join(dir,'studio'),file=p.join(dir,process.env.UNIVERSE_DATA?'missions.json':'missions-v2.json')
 fs.mkdirSync(cwd,{recursive:true})
 const desktop=require('./desktop.cjs')
-const localAI=require('./local-ai.cjs'),counters=localAI.counters(dir)
+let geminiKey=process.env.GEMINI_API_KEY||''
+delete process.env.GEMINI_API_KEY
+const localAI=require('./local-ai.cjs'),counters=localAI.counters(dir,()=>!!geminiKey)
 const providers=require('./routing.cjs'),routing=providers.configure(dir)
 const models=['gpt-6.1-terra','gpt-6.1-sol','gpt-6-astra','gpt-6-sol','gpt-6-luna','gpt-5.6-luna',...desktop.extra,...providers.names],local='http://127.0.0.1:11434/api/'
 const roles=[['Commander','Maak een kort taakplan met concrete deelopdrachten voor het gekozen team.'],['Analist','Onderzoek aannames en vereisten. Markeer onzekerheden.'],['Developer','Lever een concrete technische oplossing en waar relevant werkende code.'],['Designer','Werk vormgeving, gebruikerservaring en creatieve keuzes uit.'],['Tester','Controleer de bijdragen kritisch en geef correcties. Maak onderscheid tussen uitgevoerde en voorgestelde tests.'],['Manager','Lever het volledige eindresultaat voor de gebruiker, verwerk correcties en behoud essentiële code.']]
@@ -20,6 +22,17 @@ let jobs=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[],running=new Ma
 function save(){fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
 for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
 async function generate(model,input,signal,project,review=false,images=[],retry=true){
+ if(model==='Gemini'){
+ const key=geminiKey
+ if(!key)throw Error('Stel GEMINI_API_KEY in en herstart Universe.')
+ if(images.length)throw Error('Gemini ondersteunt hier alleen tekst.')
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:input}]}]}),signal})
+ if(!r.ok)throw Error('Gemini HTTP '+r.status)
+ const data=await r.json();counters.tokens(model,data.usageMetadata?.totalTokenCount)
+ const answer=data.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')
+ if(!answer)throw Error('Geen antwoord van Gemini')
+ return answer
+ }
  if(localAI.files[model])return localAI.generate(model,input,signal)
  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CODEX_')))
  const flags=project?['--search','-a','never']:[]
@@ -84,7 +97,7 @@ function checked(j){
    }
   }
   if(signal.aborted)throw Error('Onderbroken')
-  try{return await counters.record(model,()=>localAI.files[model]?localAI.generate(model,input,signal,plan,counters.tokens):generate(model,input,signal,project,review,(j.media||[]).flatMap(media.frames)))}
+  try{return await counters.record(model,()=>localAI.files[model]?localAI.generate(model,input,signal,plan,counters.tokens):generate(model,input,signal,project,review,(j.media||[]).flatMap(media.frames)),{role:j.team.find(a=>a.state==='Bezig'&&a.model===model)?.name||'Project',task:j.task.slice(0,125),job:j.id,from:j.team.findLast(a=>a.result&&input.includes(a.result.slice(0,80)))?.model})}
   catch(e){
    if(codexModel(model)&&/usage limit|rate.limit.exceeded|quota.exceeded|spend.limit/i.test(e.message)){
     if(j.rootId&&!j.edit&&!j.coordinated&&!j.media?.length&&j.team.length===1&&j.task.length<=4200&&!signal.aborted&&localAI.options(j.task).length){
@@ -174,14 +187,16 @@ if(!process.env.UNIVERSE_DATA){
  }
  }catch{}
 }
+const workshop=require('./workshop.cjs')({allJobs,base,chat,counters,localAI,dir,running,save})
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
  function send(d){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(d))}
  try{
  if(req.headers.host!==url.host||!req.url.startsWith(token))throw Error('Geen toegang')
  last=Date.now()
- if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html')))}
- if(req.url===token+'/totals')return send(counters.report())
+ if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>fs.readFileSync(p.join(__dirname,'network.html'),'utf8')+'</html>'))}
+
+ if(req.url===token+'/totals')return send({...counters.report(),catalog:models,gemini:!!geminiKey})
  if(req.url===token+'/usage')return send(meter.get().windows.length?meter.get():await meter.check(3000))
  if(req.url===token+'/state')return send({...projects.state(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
  if(req.url===token+'/models'){
@@ -196,6 +211,14 @@ const server=http.createServer(async(req,res)=>{
  let body='';req.setEncoding('utf8');for await(const s of req){body+=s;if(body.length>400000)throw Error('Te lang')}
  let {op,id,team,task,model,build,auto,limit,memory,attachments=[],items,key}=JSON.parse(body),j=jobs.find(x=>x.id===id)||(op==='open'?history().find(x=>x.id===id):null)
  if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op))return send(projects.action({op,id,task,items,key,build}))
+ if(['sources','propose','apply'].includes(op))return send(await workshop({op,id,task,model,key,items}))
+ if(op==='gemini'){
+ if(key===''){geminiKey='';return send(false)}
+ if(typeof key!=='string'||!/^[-_A-Za-z0-9.]{20,250}$/.test(key))throw Error('Controleer je Gemini API-sleutel.')
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite',{headers:{'x-goog-api-key':key},signal:AbortSignal.timeout(12000)})
+ if(!r.ok)throw Error('Google kon deze sleutel niet bevestigen. HTTP '+r.status)
+ geminiKey=key;return send(true)
+ }
  if(op==='routing'){routing.set(model,id);return send(routing.modeFor({id}))}
  if(op==='refreshUsage')return send(await meter.check(2000))
  if(op==='reserve')return send(await meter.set(limit))
@@ -203,6 +226,13 @@ const server=http.createServer(async(req,res)=>{
  const project=allJobs().find(t=>t.id===id&&!t.rootId)
  if(!project||typeof task!=='string'||!task.trim()||task.length>60)throw Error('Geef een projectnaam van maximaal 60 tekens.')
  titles[id]=task.trim();fs.writeFileSync(titlesFile+'.tmp',JSON.stringify(titles));fs.renameSync(titlesFile+'.tmp',titlesFile);return send(id)
+ }
+ if(op==='connectorList')return send(await require('./connectors.cjs').list())
+ if(op==='connectorLaunch'){
+ const root=allJobs().find(x=>x.id===id&&!x.rootId)
+ if(key==='session'&&(await meter.check(2000)).hold)throw Error('Codex is gepauzeerd. Gebruik Code voor een lokaal voorstel.')
+ if(key==='session'&&allJobs().some(x=>chat.rootId(x)===id&&(x.state==='Bezig'||running.has(x.id))))throw Error('Wacht tot de projecttaak is afgerond.')
+ return send(await require('./connectors.cjs').launch(key,root))
  }
  if(op==='localTalk'){
  const ctrl=new AbortController()
