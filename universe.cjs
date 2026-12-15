@@ -2,7 +2,9 @@ const fs=require('fs'),p=require('path'),http=require('http'),{spawn}=require('c
 const dir=process.env.UNIVERSE_DATA||p.join(process.env.LOCALAPPDATA,'AgentUniverse'),cwd=p.join(dir,'studio'),file=p.join(dir,process.env.UNIVERSE_DATA?'missions.json':'missions-v2.json')
 fs.mkdirSync(cwd,{recursive:true})
 const desktop=require('./desktop.cjs')
+const vault=require('./vault.cjs')(dir)
 let geminiKey=process.env.GEMINI_API_KEY||''
+if(!geminiKey)try{geminiKey=vault.read('gemini')}catch{console.warn('Gemini opnieuw koppelen')}
 delete process.env.GEMINI_API_KEY
 const localAI=require('./local-ai.cjs'),counters=localAI.counters(dir,()=>!!geminiKey)
 const providers=require('./routing.cjs'),routing=providers.configure(dir)
@@ -18,7 +20,10 @@ const titlesFile=p.join(dir,'project-names.json')
 const titles=fs.existsSync(titlesFile)?JSON.parse(fs.readFileSync(titlesFile)):{}
 const allJobs=()=>projects.visible()
 const parallel=require('./parallel.cjs')
-let jobs=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[],running=new Map()
+const previousJobs=fs.existsSync(file)?fs.readFileSync(file,'utf8'):'[]'
+const cleanJobs=geminiKey?previousJobs.split(geminiKey).join('[sleutel verwijderd]'):previousJobs
+let jobs=JSON.parse(cleanJobs),running=new Map()
+if(previousJobs!==cleanJobs){fs.writeFileSync(file+'.redacted',cleanJobs);fs.renameSync(file+'.redacted',file)}
 function save(){fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
 for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
 async function generate(model,input,signal,project,review=false,images=[],retry=true){
@@ -188,6 +193,7 @@ if(!process.env.UNIVERSE_DATA){
  }catch{}
 }
 const workshop=require('./workshop.cjs')({allJobs,base,chat,counters,localAI,dir,running,save})
+const devices=require('./device-sync.cjs').create({base,dir,allJobs,jobs,running,projects,save,vault})
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
  function send(d){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(d))}
@@ -210,14 +216,16 @@ const server=http.createServer(async(req,res)=>{
  if(req.method!=='POST'||req.headers.origin!==url.origin||req.url!==token+'/action')throw Error('Geen toegang')
  let body='';req.setEncoding('utf8');for await(const s of req){body+=s;if(body.length>400000)throw Error('Te lang')}
  let {op,id,team,task,model,build,auto,limit,memory,attachments=[],items,key}=JSON.parse(body),j=jobs.find(x=>x.id===id)||(op==='open'?history().find(x=>x.id===id):null)
+ if(typeof task==='string'&&op!=='gemini'&&require('./vault.cjs').scrub(task)!==task)throw Error('Gebruik de koppeling in AI-netwerk voor sleutels. Verwijder de sleutel uit je bericht.')
+ if(op==='enqueue'&&Array.isArray(items)&&items.some(t=>typeof t==='string'&&require('./vault.cjs').scrub(t)!==t))throw Error('Verwijder de sleutel uit de wachtrijopdracht.')
  if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op))return send(projects.action({op,id,task,items,key,build}))
  if(['sources','propose','apply'].includes(op))return send(await workshop({op,id,task,model,key,items}))
  if(op==='gemini'){
- if(key===''){geminiKey='';return send(false)}
+ if(key===''){vault.write('gemini','');geminiKey='';return send(false)}
  if(typeof key!=='string'||!/^[-_A-Za-z0-9.]{20,250}$/.test(key))throw Error('Controleer je Gemini API-sleutel.')
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite',{headers:{'x-goog-api-key':key},signal:AbortSignal.timeout(12000)})
  if(!r.ok)throw Error('Google kon deze sleutel niet bevestigen. HTTP '+r.status)
- geminiKey=key;return send(true)
+ vault.write('gemini',key);geminiKey=key;return send(true)
  }
  if(op==='routing'){routing.set(model,id);return send(routing.modeFor({id}))}
  if(op==='refreshUsage')return send(await meter.check(2000))
@@ -227,6 +235,8 @@ const server=http.createServer(async(req,res)=>{
  if(!project||typeof task!=='string'||!task.trim()||task.length>60)throw Error('Geef een projectnaam van maximaal 60 tekens.')
  titles[id]=task.trim();fs.writeFileSync(titlesFile+'.tmp',JSON.stringify(titles));fs.renameSync(titlesFile+'.tmp',titlesFile);return send(id)
  }
+ if(['deviceStatus','deviceCode','devicePair','devicePause','deviceNow'].includes(op))return send(await devices.action(op,key))
+ if(op==='syncClipverse'&&devices.state().busy)throw Error('Synchronisatie bezig.')
  if(op==='syncClipverse')return send(await require('./laptop.cjs').sync({base,jobs,allJobs,projects,running,save}))
  if(op==='connectorList')return send(await require('./connectors.cjs').list())
  if(op==='connectorLaunch'){
@@ -247,7 +257,7 @@ const server=http.createServer(async(req,res)=>{
  const localModel=plain&&localAI.options(task)[0]
  const light=plain&&task.length<500&&!/bestand|projectmap|testresult|onderzoek|internet|actueel|zoek op|check|repo|analyseer/i.test(task)
  const mode=routing.modeFor(next)
- if(localModel&&(q.hold||localAI.ready(mode)||mode==='Hybride'&&light)){
+ if(plain&&mode==='Gemini'&&geminiKey){next.team[0].model='Gemini'}else if(localModel&&(q.hold||localAI.ready(mode)||mode==='Hybride'&&light)){
  next.team[0].model=localAI.ready(mode)?mode:localModel
  next.localReason=q.hold?'Codex tijdelijk niet beschikbaar':'Lokale chat'
  }else if(q.hold)throw Error(q.reason)
@@ -302,6 +312,7 @@ const server=http.createServer(async(req,res)=>{
  save();send(j.id)
  }catch(e){res.statusCode=400;send(e.message)}
 }).listen(0,'127.0.0.1',()=>{
+ if(!process.env.UNIVERSE_DATA)devices.start()
  quotaTimer();url=new URL('http://127.0.0.1:'+server.address().port+token);console.log(url.href)
  if(!process.env.UNIVERSE_DATA){
  fs.writeFileSync(instance,JSON.stringify({pid:process.pid,url:url.href}))

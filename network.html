@@ -22,11 +22,19 @@
 <button id="syncClip">Clipverse ophalen of bijwerken</button>
 <p id="syncResult" role="status"></p>
 <p><a target="_blank" rel="noreferrer" href="https://github.com/NotSvenover/Clipverse#readme">Eerste installatie</a> · <a target="_blank" rel="noreferrer" href="https://github.com/NotSvenover/Clipverse/graphs/traffic">Traffic Clipverse</a> · <a target="_blank" rel="noreferrer" href="https://github.com/NotSvenover/Agent-Universe/graphs/traffic">Traffic Universe</a></p>
-<button id="saveThread">Projectgesprek downloaden (.txt)</button>
+<hr><h3>Automatisch synchroniseren</h3>
+<p>Elke 90 seconden terwijl Universe draait. Afgeronde Clipverse-gesprekken en bronbestanden gaan versleuteld naar je privérepo. Geen video’s of inloginstellingen.</p>
+<p id="cloudState" role="status">Status ophalen…</p>
+<div id="cloudOff"><button id="cloudNew">Eerste apparaat instellen</button>
+<p>Op de tweede pc haal je eerst Clipverse op. Vul daarna de code van je eerste apparaat in.</p>
+<input id="pairCode" type="password" autocomplete="off" placeholder="Koppelcode" maxlength="43"><button id="cloudPair">Apparaat koppelen</button></div>
+<div hidden id="cloudOn"><button id="cloudRun">Nu synchroniseren</button> <button id="cloudShow">Koppelcode tonen</button> <button id="cloudPause">Loskoppelen</button>
+<input hidden id="displayCode" readonly aria-label="Persoonlijke koppelcode" style="width:100%;margin-top:8px"></div>
+<hr><button id="saveThread">Projectgesprek downloaden (.txt)</button>
 <p><small>Het tekstbestand kan persoonlijke gegevens bevatten. Bewaar het privé. Video’s, accounts en de wachtrij blijven lokaal.</small></p></details><details id="pluginsBox" style="margin:12px 0"><summary>Koppelingen en computerbediening</summary>
 <p>Start een aparte Codex-sessie in je gekozen project. Deze gebruikt je Codex-tegoed en valt buiten de automatische stop van Universe. Sluit de sessie na gebruik. Geef aan welke site of app je wilt bedienen. Gebruik universe_browser voor een afzonderlijk Edge-profiel.</p>
 <button id="sessionGo">Open interactieve sessie</button> <button id="plugRefresh">Status vernieuwen</button>
-<p id="plugNote" role="status"></p><div id="plugList"></div></details><div id="netInfo"></div><div id="mixMonth"></div><small id="meterNote"></small><h3>Activiteit</h3><div id="streamNet"></div><h3>Verbruik deze maand</h3><div id="rowsNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Alleen voor deze serversessie. Kies Gemini daarna bij planning en samenvatting. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
+<p id="plugNote" role="status"></p><div id="plugList"></div></details><div id="netInfo"></div><div id="mixMonth"></div><small id="meterNote"></small><h3>Activiteit</h3><div id="streamNet"></div><h3>Verbruik deze maand</h3><div id="rowsNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Kies Gemini voor tekstvragen, planning en samenvatting. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
 <dialog id="work"><button class="exitNet" aria-label="Sluiten">×</button><h2>Lokaal programmeren</h2>
 <p id="workTitle"></p><small>Alleen het gekozen fragment gaat naar lokale modellen. Een tweede model leest het voorstel na. Controleer de code zelf voor je opslaat.</small>
 <label>Bestand<select id="pickSource"></select></label><input id="newSource" hidden placeholder="Nieuw bestand, bijvoorbeeld app.js"><label>Vanaf regel · maximaal 8.400 tekens<input type="number" id="startLine" value="1" min="1"></label>
@@ -79,6 +87,34 @@ const openWorkshop=(()=>{
  }
  $('#pluginsBox').ontoggle=()=>{if($('#pluginsBox').open)connector()}
  $('#plugRefresh').onclick=()=>connector()
+ const cloudBox=$('#syncClip').closest('details')
+ function hideSecret(){$('#displayCode').value='';$('#displayCode').hidden=true;$('#pairCode').value='';$('#cloudShow').textContent='Koppelcode tonen'}
+ dash.addEventListener('close',hideSecret)
+ let checking=false
+ async function cloud(op='deviceStatus',key){
+ if(checking)return
+ checking=true
+ const label=$('#cloudState')
+ try{
+ if(op!=='deviceStatus')label.textContent='Even geduld…'
+ const d=await api(op,{key})
+ $('#cloudOn').hidden=!d.enabled;$('#cloudOff').hidden=d.enabled
+ label.textContent=(d.enabled?'Actief · ':'')+(d.busy?'Bezig…':d.message)+(d.at?' · '+new Date(d.at).toLocaleTimeString('nl-NL')+' · '+d.files+' bestanden · '+d.chats+' gesprekken':'')+(d.conflicts?.length?' · Conflicten (lokale versie behouden) '+d.conflicts.join(', '):'')
+ }catch(e){label.textContent=e.message}finally{checking=false}
+ }
+ cloudBox.ontoggle=()=>{hideSecret();if(cloudBox.open)cloud()}
+ setInterval(()=>{if(dash.open&&cloudBox.open)cloud()},7000)
+ $('#cloudNew').onclick=()=>cloud('devicePair','new')
+ $('#cloudPair').onclick=()=>{const v=$('#pairCode').value.trim();hideSecret();if(v.length===43)cloud('devicePair',v);else $('#cloudState').textContent='Gebruik de code van 43 tekens.'}
+ $('#cloudRun').onclick=()=>cloud('deviceNow')
+ $('#cloudShow').onclick=async()=>{
+ if(!$('#displayCode').hidden)return hideSecret()
+ const code=await api('deviceCode',{})
+ if(!dash.open||!cloudBox.open)return
+ $('#displayCode').value=code;$('#displayCode').hidden=false;$('#displayCode').select();$('#cloudShow').textContent='Verbergen'
+ setTimeout(hideSecret,45000)
+ }
+ $('#cloudPause').onclick=()=>{if(confirm('Bewaar eerst je koppelcode. Loskoppelen wist de code op dit apparaat. De cloudkopie blijft bestaan.')){hideSecret();cloud('devicePause')}}
  $('#syncClip').onclick=async e=>{
  const button=e.currentTarget,note=$('#syncResult')
  button.disabled=true;note.textContent='GitHub controleren…'
@@ -149,6 +185,7 @@ const openWorkshop=(()=>{
  function drawNet(){
  if(!data?.monthly)return
  const {monthly,catalog,active,recent}=data
+ if(!$('#gemStatus').textContent)$('#gemStatus').textContent=data.gemini?'Gekoppeld':'Niet gekoppeld'
  const rows=[...monthly]
  for(const name of catalog)if(!rows.some(r=>r.name===name))rows.push({name,calls:0,status:name.startsWith('gpt-')?'Gedeeld Codex-quotum':'Limiet onbekend'})
  const coords=new Map(),nodes=rows.filter(r=>r.name!=='Codex (eerder)')
