@@ -12,10 +12,20 @@ const urls={
 const cli=p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')
 const browser=p.join(__dirname,'providers/node_modules/@playwright/mcp/cli.js')
 const names=[...Object.keys(urls),'universe_browser','cua_repl']
+async function canvaStatus(){
+ const exe=require('./desktop.cjs').exe
+ if(!exe)return 'Codex Desktop ontbreekt'
+ try{
+  const result=await new Promise((ok,no)=>cp.execFile(exe,['plugin','list','--json'],{windowsHide:true,timeout:14000,maxBuffer:4194304},(err,out)=>err?no(err):ok(out)))
+  const plugin=JSON.parse(result).installed.find(x=>x.pluginId==='canva@openai-curated-remote')
+  return plugin?.enabled?'Via Codex · /canva':'Activeer Canva in Codex'
+ }catch{return 'Controleer Canva in Codex'}
+}
 async function list(){
  const data=await new Promise((ok,no)=>cp.execFile(process.execPath,[cli,'mcp','list','--json'],{windowsHide:true,timeout:25000},(err,out)=>err?no(Error('Controleer de lokale Codex CLI.')):ok(out)))
- const rows=JSON.parse(data)
+ const rows=JSON.parse(data),canva=await canvaStatus()
  return names.map(name=>{
+  if(name==="canva")return {name,status:canva}
   const r=rows.find(x=>x.name===name)
   const mismatch=urls[name]&&r&&r.transport?.url!==urls[name]
   const status=mismatch?'Ander adres':!r?'Ontbreekt':!r.enabled?'Uit':!urls[name]?'Ingesteld':r.auth_status==='not_logged_in'?'Aanmelden':['o_auth','oauth','bearer_token'].includes(r.auth_status)?'Aangemeld':'Controleer toegang'
@@ -48,7 +58,7 @@ if(require.main===module){
  const old=fs.readFileSync(config,'utf8')
  let add=''
  for(const name of names.slice(0,-1)){
-  if(old.includes('[mcp_servers.'+name+']'))continue
+  if(name==='canva'||old.includes('[mcp_servers.'+name+']'))continue
   add+='\n[mcp_servers.'+name+']\n'+(urls[name]?'url = '+JSON.stringify(urls[name]):'command = "node"\nargs = '+JSON.stringify([browser,'--browser','msedge','--isolated']))+'\n'
  }
  if(add){fs.copyFileSync(config,config+'.backup-'+Date.now());fs.appendFileSync(config,add)}
