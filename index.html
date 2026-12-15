@@ -318,7 +318,7 @@ function brainScene(surface){
   function light(x,y,r,color,alpha){
    const f=c.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,color);f.addColorStop(1,color+'00');c.globalAlpha=alpha;c.fillStyle=f;c.fillRect(x-r,y-r,2*r,2*r)
   }
-  c.rotate(roll(t)+.035*Math.sin(t*.78))
+  c.save();c.rotate(roll(t)+.035*Math.sin(t*.78))
   light(0,0,R*1.45,'#074493',.44)
   light(-.38*R,.2*R,R*.94,'#392082',.24)
   const breath=.024*Math.sin(1.68*flow+phase)+.014*Math.sin(.83*t)
@@ -378,19 +378,28 @@ function brainScene(surface){
    }
    c.setLineDash([]);c.lineDashOffset=0
   }
-  surface.parentNode.querySelectorAll('button').forEach((node,i)=>{
+  c.restore();c.globalCompositeOperation='lighter'
+  const agents=surface.parentNode.querySelectorAll('button')
+  agents.forEach((node,i)=>{
    const on=node.classList.contains('working'),color=node.style.getPropertyValue('--c')
    const X=(parseFloat(node.style.left)-50)*w*.007,Y=(parseFloat(node.style.top)-48)*h*.01
-   let k=0,dist=Infinity
-   for(let j=0;j<v.length;j+=57){let d=(v[j]-X*.69)**2+(v[j+1]-Y*.53)**2-v[j+2]*12;if(d<dist){dist=d;k=j}}
-   const x=v[k],y=v[k+1]
-   c.strokeStyle=color;if(document.body.classList.contains('agentsOn')){c.globalAlpha=on?.87:.42;c.lineWidth=on?1.3:.7;c.beginPath();c.moveTo(X,Y);c.lineTo((X+x)/2,Y);c.lineTo(x,y);c.stroke()}
-   if(on){
-    light(x,y,R*.36,color,.24)
-    c.strokeStyle=color;c.lineWidth=1.1;c.globalAlpha=.72
-    c.setLineDash([36,135]);c.lineDashOffset=-t*85
+   const angle=Math.atan2(Y,X)+.12*Math.sin(t*.56+i*2.4+phase)
+   const radius=R*(.87+.07*Math.sin(t*.82+i*3.7))
+   const x=radius*Math.cos(angle),y=radius*.81*Math.sin(angle)
+   function orb(px,py,r){
+    light(px,py,r*6,color,.62);light(px,py,r*2.8,color,.95)
+    c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.fill()
+   }
+   if(document.body.classList.contains('agentsOn')){
+    c.strokeStyle=color;c.globalAlpha=on?.8:.38;c.lineWidth=on?1.25:.75
     c.beginPath();c.moveTo(X,Y);c.bezierCurveTo(X*.7,Y,x,y*.7,x,y);c.stroke()
-    c.setLineDash([]);c.lineDashOffset=0
+   }
+   orb(x,y,2.4)
+   if(on){
+    const u=(t*.58+i*.31)%1,m=1-u
+    const px=x*m*m+2*m*u*x*.38,py=y*m*m+2*m*u*y*.82
+    light(x,y,R*.25,color,.22)
+    orb(px,py,2.4*Math.sin(Math.PI*u))
    }
   })
   c.globalCompositeOperation='source-over';c.globalAlpha=1
