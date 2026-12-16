@@ -1,5 +1,13 @@
 # Agent Universe
 
+## Bijwerken op Windows
+
+1. Laat taken afronden en sluit de toepassing, inclusief het bijbehorende servervenster.
+2. Dubbelklik op **Bijwerken.cmd** in de programmamap. Ontbreekt het bestand bij een oude installatie? [Sla Bijwerken.cmd op](https://raw.githubusercontent.com/NotSvenover/Agent-Universe-Public/main/Bijwerken.cmd) naast `Start Universe.cmd` via **Link opslaan als**. Controleer dat de naam niet eindigt op .txt.
+3. Bevestig met **j** en Enter. Start na afloop de toepassing zoals gewoonlijk.
+
+De updater vereist Node.js 24+ en internet. Hij gebruikt de openbare main-versie. Bij een Git-clone moet main schoon zijn en vooruit kunnen zonder samenvoegconflicten. Bij een ZIP-installatie worden afwijkende programmabestanden vervangen na een reservekopie in `%LOCALAPPDATA%\ClipverseUpdates`. Extra bestanden blijven staan. Controleer alleen de versie met `.\Bijwerken.cmd --check`.
+
 Windows met Node.js 24 of hoger. Open de map en start 'Start Universe.cmd'. Voor optionele lokale modellen en Copilot voer je in providers eerst npm ci uit. Installeer de gewenste modellen apart en meld je op elk apparaat aan bij de gebruikte diensten. Gebruik alleen een apparaat waarop dit is toegestaan.
 
 Lokale modellen, verbruiksgegevens en accounts blijven op de oorspronkelijke computer. Voor de Clipverse-chat en code is er optionele apparaatsynchronisatie. Clone Clipverse apart om die studio te gebruiken. Gebruik op een gedeeld apparaat geen permanente aanmelding.
