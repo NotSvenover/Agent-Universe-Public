@@ -164,13 +164,13 @@ html body.projects:has(.threadMode) main>section :is(#map,footer,canvas,#dust){v
 html body main>section footer{display:flex!important;justify-content:center;gap:10px}
 body:not(.drawer) main #projects,body:not(.panelOpen) main #sidePanel{display:none!important}
 body main #projects:not([hidden]),body main #sidePanel{position:absolute!important;z-index:40;inset:10px auto 10px 10px;width:min(265px,94vw);height:auto;overflow:auto;background:#080f1ef5;border:1px solid #87cfff30;border-radius:16px;padding:14px;box-shadow:0 15px 55px #0007}
-body main #sidePanel{inset:auto 12px 12px auto;width:min(355px,calc(100vw - 24px));height:min(530px,calc(100dvh - 82px));font-size:13px;padding:12px}
-body.wide main #sidePanel{width:min(720px,calc(100vw - 24px));height:calc(100dvh - 82px)}
+body main #sidePanel{inset:auto 12px 12px auto;width:min(680px,calc(100vw - 24px));height:calc(100dvh - 82px);font-size:13px;padding:12px}
+body.wide main #sidePanel{width:min(960px,calc(100vw - 24px));height:calc(100dvh - 82px)}
 #sidePanel :is(button,input,textarea,select){font-size:12px;padding:7px}
 #sidePanel #thread:not([hidden]){min-height:0}
 #sidePanel.threadMode #dialog{min-height:95px;flex:1;max-height:none;height:auto;gap:7px}
 #sidePanel.threadMode #thread{display:flex;flex-direction:column;height:100%}
-#sidePanel #dialog>*{font-size:13px;line-height:1.45;padding:8px 10px}
+#sidePanel #dialog>*{font-size:15px;line-height:1.55;padding:10px 14px}
 
 body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction:column}
 #sidePanel.threadMode:not(.showQuota) #thread{height:auto;flex:1;min-height:350px}
