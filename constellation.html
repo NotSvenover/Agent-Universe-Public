@@ -364,6 +364,10 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    for(const link of links){
     const b=link.target?agents.find(g=>g.id===link.target):indexByKey.get(link.to)
+    if(b&&link.roles)for(const name of link.roles){
+     const a=agents.find(g=>g.id===name)
+     if(a&&a!==b&&!main)arc(a,b,a.color,.68,true)
+    }
     for(const k of link.from){
      const a=indexByKey.get(k)
      if(link.target){
