@@ -312,19 +312,21 @@ function create(dir,learning){
    return [...keep,hit]
   }
   library.check()
-  if(library.search){
-   const project=list.find(t=>t.id===j.rootId)
-   const hit=library.search(query,[project?.title,project?.task].join(' '),state.flags,compact?330:480)
-   if(hit){
-    return withSource(hit)
-   }
+  const project=list.find(t=>t.id===j.rootId)
+  const reference=library.search?.(query,[project?.title,project?.task].join(' '),state.flags,compact?330:480)
+  const sources=records.filter(r=>r.type==='Bron')
+  const byKey=new Map(sources.map(r=>[r.key,r]))
+  const exact=learning?.match(query).map(key=>byKey.get(key)).find(Boolean)
+  // Prefer the ranked match from a learning session over an older, broader
+  // imported reference. A second source can only fill an otherwise free slot.
+  if(exact){
+   const keep=withSource(exact)
+   if(reference&&keep.length<limit&&reference.text!==exact.text)keep.push(reference)
+   return keep
   }
-  if(!learning)return best
-  const hits=learning.match(query),sources=records.filter(r=>r.type==='Bron')
-  const exact=sources.find(r=>hits.includes(r.key))
-  if(exact)return withSource(exact)
-  if(best.length>=limit)return best
-  const match=exact||relevant(sources,query,1)[0]
+  if(reference)return withSource(reference)
+  if(best.length>=limit||!sources.length)return best
+  const match=relevant(sources,query,1)[0]
   return match?[...best,match]:best
  }
  function recall(list,j,recent,compact){
