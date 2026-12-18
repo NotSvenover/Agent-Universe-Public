@@ -307,7 +307,21 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   Commander:['#85f7b4','Planning'],Manager:['#ff9b94','Oplevering'],Tester:['#ffd989','Controles'],
   Analist:['#e6fa86','Onderzoek'],Assistent:['#be9eff','Gesprekken'],Reviewer:['#82e3fb','Beoordeling']
  }
- const palette=name=>Object.hasOwn(colours,name)?colours[name]:['#a8c9ec','Specialist']
+ const shades=new Map(),usedShades=new Set(Object.values(colours).map(v=>v[0]))
+ function palette(name){
+  if(Object.hasOwn(colours,name))return colours[name]
+  if(!shades.has(name)){
+   let h=0
+   for(const c of name)h=(Math.imul(h,31)+c.codePointAt(0))>>>0
+   let color
+   do{
+    h=(h+137)%360
+    color='#'+[0,240,120].map(a=>Math.round(155+90*Math.cos((h+a)*Math.PI/180)).toString(16).padStart(2,'0')).join('')
+   }while(usedShades.has(color)&&usedShades.size<360)
+   usedShades.add(color);shades.set(name,[color,'Specialist'])
+  }
+  return shades.get(name)
+ }
  const fmt=n=>n.toLocaleString('nl-NL')
  const date=t=>new Date(t).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'2-digit'})
  const when=t=>new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})

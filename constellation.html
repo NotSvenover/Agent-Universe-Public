@@ -98,23 +98,57 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   Reviewer:'M-6 -5L-1 -5 0 -3 1 -5 6 -5 6 5 1 5 0 6 -1 5 -6 5Z M0 -3L0 5',
   Assistent:'M-7 0L-2 -2 0 -7 2 -2 7 0 2 2 0 7 -2 2Z'
  }
- const anchors=[[-.48,-.41,.4],[.68,.3,.49],[-.76,.03,.39],[.21,-.57,.45],[.25,.29,.55],[-.35,.35,.47],[.77,-.32,.42],[-.02,-.04,.7],[.49,.62,.18],[.02,.72,.28],[-.94,-.26,.32],[-.69,-.61,.12]]
+ // Pick well-spaced sites on the actual cortex. Each new site splits an existing region.
+ const sites=[],nearest=new Float32Array(total).fill(Infinity),paths=new Map()
  const fieldsBySlot=new Map()
+ function site(slot){
+  while(sites.length<=slot){
+   let best=0,far=-1
+   const prev=sites.at(-1)
+   for(let i=0;i<total;i++){
+    const k=3*i
+    if(prev)nearest[i]=min(nearest[i],(core[k]-prev[0])**2+(core[k+1]-prev[1])**2+.48*(core[k+2]-prev[2])**2)
+    if(nearest[i]>far){far=nearest[i];best=i}
+   }
+   sites.push(Array.from(core.slice(best*3,best*3+3)))
+  }
+  return sites[slot]
+ }
+ function wander(g){
+  if(current!=='brain'||!opt.motion||growth)return [0,0,0]
+  let path=paths.get(g.id)
+  if(!path||path.site!==g.anchor){
+   path={site:g.anchor,at:time,duration:0,offset:[0,0,0],target:[0,0,0]}
+   paths.set(g.id,path)
+  }
+  if(hover===g){path.at+=time-(path.last??time);path.last=time;return path.offset}
+  path.last=time
+  if(time-path.at>=path.duration){
+   const next=g.pool[Math.floor(Math.random()*g.pool.length)]*3
+   path.start=path.offset.slice()
+   path.target=g.anchor.map((v,k)=>(core[next+k]-v)*.84)
+   path.at=time;path.duration=1.6+Math.random()*2.9
+  }
+  const f=clamp((time-path.at)/path.duration,0,1),blend=f*f*(3-2*f)
+  for(let k=0;k<3;k++)path.offset[k]=path.start[k]+(path.target[k]-path.start[k])*blend
+  return path.offset
+ }
  let paletteKey='',modal=false,hoverSpeed=1
  function populate(data,groups,connections){
   const grouped=new Map()
   agents=groups.map((g,i)=>{
-   const idx=i%anchors.length,angle=(i-anchors.length)*2.39996323
-   const a=i<anchors.length?anchors[i]:[.86*cos(angle),.61*sin(angle)-.1,(i%3)*.35-.46]
+   const idx=i%12
+   const a=site(i)
    const ag={...g,rgb:rgb(g.color),i,icon:new Path2D(glyph[g.id]||glyph.Assistent),anchor:a,
     center:0,best:Infinity,pool:[],pref:[-1,1,-1,1,1,-1,1,-1,1,-1,-1,1][idx]}
    grouped.set(g.id,ag)
    return ag
   })
   // Palette is independent of task count so rotations and incoming jobs stay stable.
-  const palette=agents.length>2?agents:anchors.map((a,i)=>({anchor:a,rgb:rgb(['#bcdbff','#c6a9ff','#ccaef4','#78f7d8','#92cdff','#ffa1b2','#dbf27e','#f3bef2','#fef1ac','#73e2ee','#CFC8FF','#ffbb75'][i])}))
+  const palette=agents.length?agents:[{anchor:site(0),rgb:[133,159,192],pool:[]}]
   const key=palette.map(g=>g.rgb.join(',')).join('|')
   if(paletteKey!==key){
+   fieldsBySlot.clear()
    paletteKey=key
    seed=33
    for(let i=0;i<total;i++){
@@ -125,7 +159,10 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
      if(d<best){second=best;other=first;best=d;first=g}
      else if(d<second){other=g;second=d}
     }
-    const mix=.5*max(0,1-3.5*(second-best))
+    first.pool.push(i)
+    if(best===0)first.center=i
+    other??=first
+    const mix=.28*max(0,1-5*(second-best))
     const whiten=.05+.56*random()**3
     for(let b=0;b<2;b++){
      const l=(i+b*total)*4
@@ -139,21 +176,12 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(const g of agents){
    const cached=fieldsBySlot.get(g.i)
    if(cached){g.center=cached.center;g.pool=cached.pool;continue}
-   const [x,y,z]=g.anchor
-   for(let i=0;i<total;i++){
-    const d=(core[i*3]-x)**2+(core[i*3+1]-y)**2+.38*(core[i*3+2]-z)**2
-    if(d<g.best){g.center=i;g.best=d}
-   }
-   const radius=g.best+.21
-   for(let i=0;i<total;i++){
-    const d=(core[i*3]-x)**2+(core[i*3+1]-y)**2+.38*(core[i*3+2]-z)**2
-    if(d<radius)g.pool.push(i)
-   }
+   if(!g.pool.length)g.pool.push(g.center)
    fieldsBySlot.set(g.i,{center:g.center,pool:g.pool})
   }
   records=data.map((row,i)=>{
    const h=hash(row.key),group=grouped.get(row.agent)
-   const pos=h%5===0?h%total:group.pool[(h>>>3)%group.pool.length]
+   const pos=group.pool[(h>>>3)%group.pool.length]
    return {row,group,h,i,pos,dx:((h%277)/277-.5)*.058,dy:((h%311)/311-.5)*.056,dz:(h%303/303-.5)*.18}
   })
   indexByKey=new Map(records.map(r=>[r.row.key,r]))
@@ -338,7 +366,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   hud=[];pins=[]
   for(const g of agents){
    const pos=current==='brain'?g.center:(hash(g.id)%total)
-   const [x,y,z]=project(pos)
+   const [x,y,z]=project(pos,...wander(g))
    Object.assign(g,{x,y,z,shown:0,hits:0,busy:active.has(g.id)})
    if(!growth||g.shown)regions.push({left:x-13,top:y-13,right:x+13,bottom:y+13})
   }
