@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const council=require('./council.cjs'),fleet=require('./fleet.cjs')
 const models=['gpt-6.2-sol','gpt-6.1-sol','gpt-6-luna','Gemini','GitHub Copilot','Qwen 3 4B','Gemma 3 4B']
-function make(t,ask,settings={}){
+function make(t,ask,settings={},remember=()=>''){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'council-')),root='a'.repeat(36),prefs=fleet.createPreferences(dir)
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
  const project=path.join(dir,'Projecten',root)
@@ -10,7 +10,7 @@ function make(t,ask,settings={}){
  const j={id:'b'.repeat(36),rootId:root,task:'Geef de kleur van de mascotte.',project,created:Date.now(),...settings}
  const jobs=[j,{id:root,task:'Kleurentest',project,state:'Klaar',team:[]}]
  const meter={get:()=>({hold:false}),check:async()=>({hold:false})}
- const c=council.create({dir,allJobs:()=>jobs,chat:require('./chat.cjs'),fleet:{prefs,status:async()=>({models})},files:{pathFor:()=>project},running:new Map(),save(){},checked:()=>ask,meter,images:()=>[],remember:()=>''})
+ const c=council.create({dir,allJobs:()=>jobs,chat:require('./chat.cjs'),fleet:{prefs,status:async()=>({models})},files:{pathFor:()=>project},running:new Map(),save(){},checked:()=>ask,meter,images:()=>[],remember})
  council.configure(j,prefs.read(root));return {j,c,prefs,dir,project}
 }
 test('Iedereen werkt op één vraag, alleen het eindantwoord krijgt de gezamenlijke input',async t=>{
@@ -128,4 +128,20 @@ test('Ieder beschikbaar model krijgt een eigen taak, één uitvoerder, inclusief
   assert.equal(team.filter(x=>!x.readOnly).length,j.edit?1:0)
   assert.ok(team.every(a=>!a.name.startsWith('Specialist ')))
  }
+})
+test('Eén lokale geheugenopvraging voedt alle adviseurs én de lokale schrijver',async t=>{
+ let reads=0,delivered=0
+ const fact='De afgesproken kleur is meloengeel.'
+ const {j,c,prefs}=make(t,async(m,prompt,s,d,r,plan)=>{
+  assert.ok(prompt.includes(fact));delivered++
+  if(plan==='patch')return JSON.stringify({find:'',replace:'const color = "meloengeel"'})
+  return 'De afgesproken kleur is geschikt.'
+ },{edit:true,task:'Maak kleur.js met de afgesproken kleur.'},()=>{reads++;return fact})
+ prefs.set(j.rootId,{mode:'offline'})
+ j.council.mode='offline'
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(reads,1)
+ assert.equal(delivered,2)
+ assert.equal(j.team.at(-1).name,'Developer')
 })
