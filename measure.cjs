@@ -53,4 +53,5 @@ function limits(){
  }
  return pending
 }
-module.exports={limits,codexResult,copilot}
+function invalidate(){pending=probe=null;checked=0}
+module.exports={limits,codexResult,copilot,invalidate}

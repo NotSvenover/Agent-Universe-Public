@@ -9,10 +9,18 @@ function find(refresh=false){
  if(!fs.existsSync(exe))return null
  return exe
 }
-let exe=find()
+let exe=find(),checked=Date.now()
 function locate(refresh=false){
- if(refresh||!exe||!fs.existsSync(exe))exe=find(refresh)
+ if(refresh||(!exe||!fs.existsSync(exe))&&Date.now()-checked>30000){exe=find(refresh);checked=Date.now()}
  return exe
 }
 const extra=exe?['gpt-6.2-sol','gpt-6.2-astra','gpt-6.3-astra']:[]
-module.exports={get exe(){return locate()},locate,extra}
+function runtime(preferDesktop=false,base=__dirname){
+ const cli=locate()
+ if(preferDesktop&&cli)return {file:cli,args:[]}
+ const candidates=[process.env.APPDATA&&p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js'),p.join(base,'providers/codex/node_modules/@openai/codex/bin/codex.js')]
+ const js=candidates.find(v=>v&&fs.existsSync(v))
+ if(js)return {file:process.execPath,args:[js]}
+ return cli?{file:cli,args:[]}:null
+}
+module.exports={get exe(){return locate()},locate,extra,runtime}
