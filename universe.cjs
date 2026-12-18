@@ -357,7 +357,7 @@ const server=http.createServer(async(req,res)=>{
   if(changed.project)chat.validate(changed,base)
   prepareTeam(changed);meter.permit(j,codexOnce);Object.assign(j,changed);run(j);return send(j.id)
  }
- if(op==='learning')return send(learning.action({key,limit,auto,design:items?.design}))
+ if(op==='learning')return send(learning.action({key,limit,auto,design:items?.design,topics:items?.topics}))
  if(op==='fleet')return send(await fleet.status(true))
  if(op==='strategy'){
   stateRevision++
