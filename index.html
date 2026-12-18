@@ -761,25 +761,30 @@ function duration(ms){
  return (n>=3600?Math.floor(n/3600)+':':'')+z(Math.floor(n/60)%60)+':'+z(n%60)
 }
 function timing(j,now){
- const agents=j.team,done=agents.filter(a=>a.state==='Klaar').length
- const live=j.state==='Bezig',finished=['Klaar','Gestopt','Fout'].includes(j.state)
- const end=Math.max(j.created,...agents.map(a=>a.end||a.start||0))
- const elapsed=(finished?end:now)-j.created
- const ranges=agents.map(a=>{
- let history=jobs.filter(b=>b.id!==j.id&&!!b.project===!!j.project&&b.task.length>j.task.length/3&&b.task.length<j.task.length*3).flatMap(b=>b.team.filter(t=>t.name===a.name&&t.state==='Klaar'&&t.end>t.start).map(t=>(t.end-t.start)/60000)).sort((x,y)=>x-y)
- let pair=j.parallel?[[.25,2],[5,20],[3,12],[2,8],[1,6]][a.stage]:j.project?[[.25,2],[3,12],[8,30],[3,12],[1,5]][a.stage]||[2,10]:[.25,2]
- if(history.length>=3){let mid=history[Math.floor(history.length/2)];pair=[mid*.6,mid*1.7]}
- let spent=a.state==='Bezig'?(now-a.start)/60000:0
- return pair.map((m,i)=>Math.max(m-spent,m*(i?.35:.1)))
- })
- let left=[0,0]
- for(const stage of new Set(agents.map(a=>a.stage))){
- let r=ranges.filter((_,i)=>agents[i].stage===stage&&['Wacht','Bezig'].includes(agents[i].state))
- left=left.map((n,k)=>n+Math.max(0,...r.map(x=>x[k]),r.reduce((s,x)=>s+x[k],0)/(j.limit||Math.max(1,r.length))))
- }
- const range=r=>r[1]<1?'< 1 min':Math.max(1,Math.floor(r[0]))+'–'+Math.ceil(r[1])+' min'
- return {elapsed,done,ranges,range,live,rest:live?range(left):j.state==='Klaar'?'0 min':'—',total:live?range(left.map(n=>n+elapsed/60000)):j.state==='Klaar'?duration(elapsed):'—'}
+ return UniverseETA.estimate(j,jobs,now)
 }
+function progressClock(j){
+ if(j.state==='Klaar'&&j.clock?.active)return '<small class="workedFor">Afgerond in '+duration(j.clock.active)+'</small>'
+ if(j.state!=='Bezig')return ''
+ const estimate=timing(j,Date.now())
+ const fields=[['elapsed','Verstreken',duration(estimate.elapsed)],['rest','Nog ±',estimate.rest],['total','Totaal ±',estimate.total]]
+ return '<div class="workTime" data-eta-job="'+esc(j.id)+'">'+fields.map(([id,label,time])=>'<div><small>'+label+'</small><b data-time="'+id+'">'+esc(time)+'</b></div>').join('')+'<span data-time="note">'+esc(estimate.note)+'</span></div>'
+}
+function updateTimes(){
+ if(document.hidden)return
+ const now=Date.now(),cache=new Map()
+ for(const box of document.querySelectorAll('[data-eta-job]')){
+  const id=box.dataset.etaJob,j=jobs.find(x=>x.id===id)
+  if(j?.state!=='Bezig')continue
+  if(!cache.has(id))cache.set(id,timing(j,now))
+  const t=cache.get(id)
+  for(const field of box.querySelectorAll('[data-time]')){
+   const name=field.dataset.time,value=name==='elapsed'?duration(t.elapsed):t[name]
+   if(field.textContent!==value)field.textContent=value
+  }
+ }
+}
+setInterval(updateTimes,500)
 function tickMission(){
  const j=job(),box=$('#missionTime')
  if(!j||!box)return
@@ -795,7 +800,7 @@ function tickMission(){
 }
 function missionPanel(j){
  let m=timing(j,Date.now())
- return '<div class="clockbox" id="missionTime"><small>Missie · '+esc(j.state)+' &nbsp; / &nbsp; '+m.done+' van '+j.team.length+' agents klaar</small><div class="track">'+j.team.map(a=>'<i class="'+a.state+'"></i>').join('')+'</div><div class="times"><div><small>Verstreken</small><b id="elapsed"></b></div><div><small>Nog ±</small><b id="remain"></b></div><div><small>Totaal ±</small><b id="overall"></b></div></div><div class="timeline">'+j.team.map((a,i)=>'<button data-idx="'+i+'" class="'+(index===i?'current':'')+'"><b>'+esc(a.name)+'</b><span id="status'+i+'" class="'+a.state+'"></span>'+(a.why?'<small>'+esc(a.model)+'</small>':'')+(a.state==='Bezig'?'<small id="doing'+i+'"></small>':'')+'</button>').join('')+'</div><details><summary>Hoe betrouwbaar is de schatting?</summary><p>De tijden per fase zijn ruwe aannames. Vanaf drie vergelijkbare eerdere runs telt de mediane looptijd per rol mee. Parallel werk telt één keer. De raming schuift op als een stap uitloopt. Verstreken tijd omvat pauzes. Taaklabels beschrijven de toegewezen rol, geen afzonderlijke opdrachten. De balk telt afgeronde agents.</p></details></div>'
+ return '<div class="clockbox" id="missionTime"><small>Missie · '+esc(j.state)+' &nbsp; / &nbsp; '+m.done+' van '+j.team.length+' agents klaar</small><div class="track">'+j.team.map(a=>'<i class="'+a.state+'"></i>').join('')+'</div><div class="times"><div><small>Verstreken</small><b id="elapsed"></b></div><div><small>Nog ±</small><b id="remain"></b></div><div><small>Totaal ±</small><b id="overall"></b></div></div><div class="timeline">'+j.team.map((a,i)=>'<button data-idx="'+i+'" class="'+(index===i?'current':'')+'"><b>'+esc(a.name)+'</b><span id="status'+i+'" class="'+a.state+'"></span>'+(a.why?'<small>'+esc(a.model)+'</small>':'')+(a.state==='Bezig'?'<small id="doing'+i+'"></small>':'')+'</button>').join('')+'</div><details><summary>Hoe betrouwbaar is de schatting?</summary><p>Universe schat de tijd per model, taak, bijlage en beschikbare werkplek. Vanaf drie vergelijkbare metingen tellen echte looptijden mee. Parallel werk overlapt. Het samenvoegen, controleren en schrijven komt daarna. Pauzes en interviews tellen bij nieuwe opdrachten niet mee.</p></details></div>'
 }
 
 function limits(n){return [1,2,3,4,5].map(k=>'<option '+(k===n?'selected':'')+' value="'+k+'">'+k+' tegelijk</option>').join('')}
@@ -1116,7 +1121,7 @@ function chatRender(){
  const mine='<div class="turn mine" data-turn="'+t.id+'"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div>'
  if(t.state==='Wacht op jou')return mine+(window.projectDesk?.intake(t)||'')
  if(t.council&&t.state==='Bezig')answer=t.council.phase+'…'
- return mine+'<div class="turn" data-turn="'+t.id+'"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+(t.team[0]?.model||'Universe'))+'</small>'+(window.projectDesk?.trace(t)||'')+'<p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
+ return mine+'<div class="turn" data-turn="'+t.id+'"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+(t.team[0]?.model||'Universe'))+'</small>'+(window.projectDesk?.trace(t)||'')+progressClock(t)+'<p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
  }).join('')
  window.projectDesk?.attach(j)
  if(!list.length)d.innerHTML='<h2>Waar wil je aan werken?</h2><p>Stel een vraag of beschrijf wat je wilt laten bouwen.</p>'

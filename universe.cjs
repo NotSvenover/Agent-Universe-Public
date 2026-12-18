@@ -24,14 +24,21 @@ const titlesFile=p.join(dir,'project-names.json')
 const titles=fs.existsSync(titlesFile)?JSON.parse(fs.readFileSync(titlesFile)):{}
 const allJobs=()=>projects.visible()
 const parallel=require('./parallel.cjs')
+const eta=require('./eta.cjs')
 const generation=uuid()
 let stateRevision=0
 const previousJobs=fs.existsSync(file)?fs.readFileSync(file,'utf8'):'[]'
 const cleanJobs=geminiKey?previousJobs.split(geminiKey).join('[sleutel verwijderd]'):previousJobs
 let jobs=JSON.parse(cleanJobs),running=new Map()
 if(previousJobs!==cleanJobs){fs.writeFileSync(file+'.redacted',cleanJobs);fs.renameSync(file+'.redacted',file)}
-function save(){stateRevision++;fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
-for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
+function save(){
+ const now=Date.now()
+ for(const j of jobs){
+  if(j.state==='Bezig'&&running.has(j.id)){eta.begin(j,now);j.clock.latest=now}
+  else if(j.clock?.since)eta.finish(j,now)
+ }
+ stateRevision++;fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
+for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){if(j.clock?.since)eta.finish(j,j.clock.latest||j.clock.since);j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
 async function executeModel(model,input,signal,project,review=false,images=[],retry=true){
  if(freeModels.idFor(model))return router.generate(model,input,signal)
  if(google.variants.has(model))return google.generate({model,input,images,key:geminiKey,counters,signal})
@@ -272,7 +279,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.url==='/favicon.ico'&&req.method==='GET'){res.statusCode=204;return res.end()}
  if(req.headers.host!==url.host||!req.url.startsWith(token))throw Error('Geen toegang')
  last=Date.now()
- if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>['network.html','constellation.html','memory.html','workspace.html','network-studio.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
+ if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('<script>',()=>'<script>'+fs.readFileSync(p.join(__dirname,'eta.cjs'),'utf8')+'\n</script><script>').replace('</html>',()=>['network.html','constellation.html','memory.html','workspace.html','network-studio.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
 
  if(req.method==='GET'&&req.url===token+'/atlas')return send(atlas.view(allJobs()))
  if(req.method==='GET'&&req.url.startsWith(token+'/atlas/image/')){

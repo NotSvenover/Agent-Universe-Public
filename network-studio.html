@@ -531,7 +531,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   const done=last?.team.filter(a=>a.state==='Klaar').length||0
   paint('netHistory',last?'<div class="netBlock netJob"><div class="netRow"><b>'+html(label(rootOf(last)))+' · '+html(last.state==='Bezig'?last.council.phase:last.state)+'</b>'+
    '<span class="netMono">'+done+' / '+last.team.length+' klaar</span></div><div class="netBar">'+last.team.map(a=>'<i style="flex:1;--nc:'+({Klaar:'#8ce8ce',Bezig:'#80bafb',Overgeslagen:'#9f714a',Fout:'#ed957e'})[a.state]+'"></i>').join('')+'</div>'+
-   '<small>'+html(last.team.filter(a=>a.state==='Bezig').map(a=>a.name+' · '+modelName(a.model)).join('  ·  ')||(last.state==='Klaar'?'Eindresultaat van '+modelName(last.team.at(-1)?.model):last.pauseReason||last.state))+'</small></div>':'')
+   progressClock(last)+'<small>'+html(last.team.filter(a=>a.state==='Bezig').map(a=>a.name+' · '+modelName(a.model)).join('  ·  ')||(last.state==='Klaar'?'Eindresultaat van '+modelName(last.team.at(-1)?.model):last.pauseReason||last.state))+'</small></div>':'')
   paint('netEvents',filtered.map(e=>{
    const g=groupName(e.model),sources=e.sources?.length?e.sources:(e.from?[e.from]:[])
    const j=jobs.find(j=>j.id===e.job)
