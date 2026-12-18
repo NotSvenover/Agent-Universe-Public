@@ -249,7 +249,7 @@ window.projectDesk=(()=>{
   if(!j.council)return ''
   const done=j.team.filter(a=>a.state==='Klaar').length,skipped=j.team.filter(a=>a.state==='Overgeslagen').length
   const header=j.state==='Klaar'?done+(done===1?' bijdrage':' bijdragen')+' · '+j.team.at(-1).model:j.council.phase+' · '+done+'/'+j.team.length
-  return '<details class="councilTrace"><summary>'+esc(header)+(skipped?' · '+skipped+' overgeslagen':'')+'</summary><div class="traceMeter">'+j.team.map(a=>'<i class="'+(a.state==='Klaar'?'completed':a.state==='Bezig'?'active':a.state==='Overgeslagen'?'skipped':'')+'"></i>').join('')+'</div>'+
+  return '<details class="councilTrace"><summary>'+esc(header)+(j.council.daySkipped?' · Zonder Codex (dagbudget)':'')+(skipped?' · '+skipped+' overgeslagen':'')+'</summary><div class="traceMeter">'+j.team.map(a=>'<i class="'+(a.state==='Klaar'?'completed':a.state==='Bezig'?'active':a.state==='Overgeslagen'?'skipped':'')+'"></i>').join('')+'</div>'+
     j.team.map(a=>'<div class="traceItem"><strong>'+esc(a.name+' · '+a.model)+'</strong>'+esc(a.reason||a.state)+(a.stage===1&&a.result?'<p>'+esc(a.result)+'</p>':'')+(a.attempts?.length?'<p>'+a.attempts.map(v=>esc(v.model+' · '+v.reason)).join('<br>')+'</p>':'')+'</div>').join('')+'</details>'
  }
  function intake(j){
@@ -289,7 +289,9 @@ window.projectDesk=(()=>{
    try{
     const edit=values.intent?values.intent==='Meteen bestanden aanpassen':j.edit
     if(edit&&!j.approved&&!await permission(rootOf(j),true))return
-    await post({op:'respond',id:j.id,items:values,approved:edit})
+    const extra=await dailyChoice(rootOf(j))
+    if(!extra)return
+    await post({op:'respond',id:j.id,items:values,approved:edit,...extra})
     sessionStorage.removeItem(holder);await load()
    }catch(e){display.textContent=e.message}finally{button.disabled=false}
   }
