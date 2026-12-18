@@ -137,6 +137,9 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 #atlasShell .amList .amExcerpt{font:13px/1.48 "Segoe UI",sans-serif;color:#d9dadf;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #atlasShell .amProse{font:15px/1.55 "Segoe UI",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0;padding:0 0 14px;border-bottom:1px solid var(--amLine)}
 #atlasShell .amCheck{display:flex;color:#e2e4e9;align-items:center;gap:10px;justify-content:flex-start;padding:11px 0;font:13px var(--am);cursor:pointer}
+#atlasShell .amWeight{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;margin:12px 0;color:#e3e7ed;font:13px var(--am)}
+#atlasShell .amWeight output{font-variant-numeric:tabular-nums;color:var(--amHi)}
+#atlasShell .amWeight input{grid-column:1/-1;width:100%;height:22px;appearance:auto;padding:0;accent-color:var(--amHi);cursor:pointer;border:none;background:transparent}
 #atlasShell .amCheck input{accent-color:var(--amHi);margin:0;width:15px;height:15px}
 #atlasShell .amPhoto{position:static;display:block;width:100%;max-height:37cqh;object-fit:contain;margin:8px 0}
 #atlasShell .amReview{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--amLine);margin:10px 0 16px}
@@ -344,6 +347,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  let temporaryPhoto='',flashTimer,liveNames=[],error='',query='',editing=false
  const settings={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,links:true}
  try{Object.assign(settings,JSON.parse(localStorage.getItem(confKey)||'{}'))}catch{}
+ const clampSize=n=>Number.isFinite(n)?Math.min(1.15,Math.max(.45,n)):1
+ settings.pointSize=clampSize(settings.pointSize)
  const scene=createAtlasScene({
   field:Q('#amField'),overlay:Q('#amInk'),pick:item=>{
    if(growing)stopGrowth()
@@ -608,11 +613,12 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  function renderSettings(){
   title.textContent='Instellingen'
   box.innerHTML=`<h3>Weergave</h3>${check('motion','Beweging',settings.motion)}${check('labels','Namen en labels',settings.labels)}${check('links','Verbindingen',settings.links)}
+   <label class="amWeight" for="amSize">Puntdikte <output for="amSize" id="amWeight">${Math.round(settings.pointSize*100)}%</output><input id="amSize" type="range" min="45" max="115" step="1" value="${Math.round(settings.pointSize*100)}"></label>
    <div class="amSub"><h3>Projectgeheugen</h3>
    ${jobs.length?projectSelect()+check('enabled','Oude context meegeven',true):'<p>Maak eerst een project.</p>'}
    <p>Universe kiest lokaal maximaal drie kernpunten per eindantwoord. Je vragen komen niet in het brein. Voor een vervolgvraag mogen de gekozen modellen de laatste drie afgeronde berichten met hun antwoorden uit hetzelfde project kort teruglezen. Relevante oudere kernpunten gaan alleen mee als dit geheugen aanstaat.</p>
    <p>Een vastgezette notitie krijgt voorrang. Afbeeldingen in het geheugen blijven lokaal. Alleen hun beschrijving kan meegaan.</p></div>
-   <div class="amSub"><h3>Zo werkt het brein</h3><p>Een helder punt opent een kernpunt of een eigen notitie. Maximaal twee concrete bevindingen van andere agents kunnen erbij komen. Gewone vragen blijven buiten het geheugen. De fijne stoflaag tekent de vorm. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
+   <div class="amSub"><h3>Zo werkt het brein</h3><p>Een helder punt opent een kernpunt of een eigen notitie. Maximaal twee concrete bevindingen van andere agents kunnen erbij komen. Gewone vragen blijven buiten het geheugen. Alleen echte herinneringen vormen het model. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
    <p>Sleep om te draaien. Zoom met je muiswiel of met twee vingers. Na het inzoomen kun je het beeld verschuiven. Met Home ga je terug.</p>
    ${button('missions','Eerdere weergaven')}</div>`
   if(Q('#amFor')){
@@ -975,6 +981,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   }
  }
  for(const el of [rail,shell])el.addEventListener('click',e=>act(e).catch(err=>notify(err.message)))
+ box.addEventListener('input',e=>{
+  if(e.target.id!=='amSize')return
+  settings.pointSize=clampSize(e.target.valueAsNumber/100)
+  Q('#amWeight').value=e.target.value+'%'
+  scene.configure(settings)
+  try{localStorage.setItem(confKey,JSON.stringify(settings))}catch{}
+ })
  box.addEventListener('change',async e=>{
   const pref=e.target.dataset.pref
   if(pref==='enabled'){

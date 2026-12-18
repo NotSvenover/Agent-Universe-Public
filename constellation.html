@@ -552,7 +552,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    const focus=selection===row.key||item===hover||growth&&item.i===limit-1
    const a=focus?1:clamp(.59+z*1.06+.03*sin(time*1.35+h%543),.105,1)
    if(!hit)continue
-   const radius=clamp((limit>650?2.45:3.2)+1.4*z+(h%37)/55+.57*Math.log2(1+row.used)+(row.pinned ? .85:0),.5,4.2)*min(2.2,sqrt(zoom))
+   const radius=(opt.pointSize||1)*clamp((limit>650?2.45:3.2)+1.4*z+(h%37)/55+.57*Math.log2(1+row.used)+(row.pinned ? .85:0),.5,4.2)*min(2.2,sqrt(zoom))
    const r=(focus?max(3.2,radius*1.4):radius)*clamp(scale/320,.85,1)
    const color=group.color
    if(hit&&(focus||radius>1.17||item.i%3===0))glow(x,y,r*(focus?9:5.7),color,a*(focus?1:.6))
