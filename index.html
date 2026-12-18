@@ -182,6 +182,17 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 
 #agentsSwitch[aria-pressed=true],#panelSwitch[aria-expanded=true]{color:#87efff;border-color:#76deff88}
 @media(max-width:700px){body header{gap:5px;padding:0 6px}body header :is(strong,svg,#live){display:none}body header button{font-size:11px;padding:7px}body footer #stage{font-size:9px;letter-spacing:0}body main>section footer{gap:6px!important}body main>section footer button{width:auto!important;min-width:32px;padding:5px;font-size:11px}body.agentsOn footer #stage{display:none}}
+@media(min-width:901px){
+ html body.panelOpen main{--dock:clamp(395px,36vw,660px);display:grid!important;grid-template-columns:minmax(0,1fr) var(--dock)!important;gap:0;overflow:hidden}
+ html body.panelOpen.wide main{--dock:min(54vw,890px)}
+ html body.panelOpen main>section{grid-column:1;grid-row:1;position:relative!important;min-width:0;overflow:hidden}
+ html body.panelOpen main #sidePanel{position:relative!important;inset:auto!important;grid-column:2;grid-row:1;width:auto!important;height:auto!important;min-width:0;min-height:0;margin:8px 10px 10px 0;border-radius:16px;box-shadow:none}
+}
+@media(max-width:900px){
+ html body.panelOpen main{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:32% 68%!important;overflow:hidden}
+ html body.panelOpen main>section{position:relative!important;min-height:0;overflow:hidden}
+ html body.panelOpen main #sidePanel{position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0;border-radius:14px 14px 0 0}
+}
 </style><main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button style="width:auto;padding:0 10px;font-size:12px" id="agentsSwitch" aria-pressed="false">Agents</button><button id="viewSwitch" title="Wissel tussen brein, galaxy, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
 <aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option value="Gemini">Gemini 3.1 Flash-Lite</option><option>Gemini 3.5 Flash-Lite</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
@@ -213,7 +224,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 <form id="renameBox" hidden><input aria-label="Projectnaam" maxlength="60" required id="projectName"><button>Opslaan</button> <button type="button" id="cancelName">Annuleren</button></form>
 <div id="pendingQueue"></div><div id="dialog" role="log" aria-label="Projectgesprek"></div>
 <form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v,.txt,.md,.csv,.tsv,.json,.jsonl,.yaml,.yml,.xml,.log,.js,.cjs,.mjs,.ts,.jsx,.tsx,.py,.java,.cs,.cpp,.lua,.html,.css,.sql,.sh,.ps1,.pdf,.docx,.xlsx,.pptx,.srt,.vtt,.toml,.go,.rs,.php,.ini,.c,.h,.rb" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
-<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Hybride stuurt tekst naar Gemini of Copilot, beelden naar Gemini of Codex. Geen wachtwoorden meesturen.</p></details></form>
+<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option><option value="self">Universe verbeteren</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Hybride stuurt tekst naar Gemini of Copilot, beelden naar Gemini of Codex. Geen wachtwoorden meesturen.</p></details></form>
 </div>
 <div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
 <!-- FreeSurfer fsaverage5 pial surfaces, Nilearn, rounded millimetres. See README. -->
@@ -759,10 +770,10 @@ function automatic(){return ready&&$('#access').value==='build'&&$('#mode').valu
 let metering=false,currentQuota=null
 function quotaUI(){
  if(!metering)return
- if(chatReady&&job())$('#sendChat').disabled=busy.includes(id)||['Bezig','Gepauzeerd'].includes(job().state)||sendingRoots.has(focused)
+ if(chatReady&&job())$('#sendChat').disabled=(!selfRequest($('#message').value)&&(busy.includes(id)||['Bezig','Gepauzeerd'].includes(job().state)))||sendingRoots.has(focused)
  const q=currentQuota
  const codex=automatic()||team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model))
- $('#start').disabled=codex&&(!q||q.hold)
+ $('#start').disabled=codex&&(!q||q.hold)&&!selfRequest($('#task').value.trim())
  if($('#resume'))$('#resume').disabled=busy.includes(id)||((!q||q.hold)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
 }
 async function inspectQuota(op){
@@ -901,6 +912,10 @@ function viewTab(){
  if(show&&messagesKey==='')$('#dialog').scrollTop=$('#dialog').scrollHeight
 }
 
+function selfRequest(text){
+ const mode=$('#chatIntent').value
+ return mode==='self'||(mode!=='ask'&&(/^\/universe(?:\s+|$)/i.test(text)||(/\b(jezelf|universe zelf|agent universe|de universe|universe)\b/i.test(text)&&(wantsChanges(text)||/^(maak|verbeter|pas|fix|verander|update|optimaliseer)\b/i.test(text)&&!(/\b(niet|geen|nooit)\b/i.test(text)))&&!/(clipverse|via universe|aan universe)/i.test(text))))
+}
 function wantsChanges(text){
  if($('#chatIntent').value==='ask')return false
  if($('#chatIntent').value==='edit')return true
@@ -908,10 +923,11 @@ function wantsChanges(text){
  if(!job()?.project||/^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|doe dit niet|do not change|don't change)\b/.test(t))return false
  return /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(t)||/^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren)[?.! ]*$/.test(t)
 }
-$('#chatIntent').onchange=hint
+$('#chatIntent').onchange=()=>{hint();quotaUI()}
+$('#task').addEventListener('input',quotaUI)
 function hint(){
  $('#message').placeholder='Stuur een bericht aan Universe…'
- $('#help').textContent=wantsChanges($('#message').value)?'Universe kan bestanden in dit project wijzigen.':'Enter verstuurt · Shift + Enter voor nieuwe regel'
+ $('#help').textContent=selfRequest($('#message').value)?'Universe zelf · lokaal voorstel met back-up':wantsChanges($('#message').value)?'Universe kan bestanden in dit project wijzigen.':'Enter verstuurt · Shift + Enter voor nieuwe regel'
 }
 let voice=null
 let talkRec,talkRequest,spoken=false
@@ -1046,24 +1062,29 @@ function chatRender(){
  }
  const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd'].includes(j.state)
  $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.hold?'Codex gepauzeerd · tekstvragen via lokale AI. Gebruik ☏ Gesprek tijdens lopende taken.':currentQuota?.reason||''))
- mediaRow();$('#sendChat').disabled=blocked||sendingRoots.has(r)
+ mediaRow();$('#sendChat').disabled=(blocked&&!selfRequest($('#message').value))||sendingRoots.has(r)
 }
 $('#searchProjects').oninput=sidebar
 function panel(open){
  document.body.classList.toggle('panelOpen',open)
  $('#panelSwitch').setAttribute('aria-expanded',open)
- $('#panelSwitch').lastChild.textContent=open?' Sluit':' Chat'
+ $('#panelSwitch').lastChild.textContent=open?' Inklappen':' Chat'
+ requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')))
  if(open)drawer(false)
 }
 function drawer(open){
  document.body.classList.toggle('drawer',open)
  $('#drawer').setAttribute('aria-expanded',open)
- if(open)panel(false)
+ if(open&&innerWidth<=900)panel(false)
 }
 $('#panelSwitch').insertAdjacentHTML('afterbegin',glyph('toChat'))
-$('#panelSwitch').onclick=()=>panel(!document.body.classList.contains('panelOpen'))
+$('#panelSwitch').onclick=()=>{
+ const open=!document.body.classList.contains('panelOpen')
+ panel(open);localStorage.setItem('universe.chatDock',open?'open':'closed')
+}
+panel(localStorage.getItem('universe.chatDock')!=='closed')
 $('#agentsSwitch').onclick=e=>e.currentTarget.setAttribute('aria-pressed',document.body.classList.toggle('agentsOn'))
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){drawer(false);panel(false)}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){drawer(false);if(innerWidth<=900)panel(false)}})
 $('#drawer').onclick=()=>drawer(!document.body.classList.contains('drawer'));$('#fresh').onclick=()=>choose('')
 $('#toChat').onclick=()=>{idle=null;$('#idleInfo').textContent='';tab='chat';$('aside').classList.remove('showQuota');viewTab();$('#dialog').scrollTop=$('#dialog').scrollHeight;$('#message').focus()}
 $('#toAgent').onclick=()=>{tab='agent';viewTab()}
@@ -1071,12 +1092,16 @@ $('#rename').onclick=()=>{$('#renameBox').hidden=false;$('#projectName').value=p
 $('#cancelName').onclick=()=>$('#renameBox').hidden=true
 $('#renameBox').onsubmit=async e=>{e.preventDefault();await action({op:'rename',id:focused,task:$('#projectName').value});$('#renameBox').hidden=true}
 
-$('#message').oninput=()=>sessionStorage.setItem(draftKey(focused),$('#message').value)
+$('#message').oninput=()=>{sessionStorage.setItem(draftKey(focused),$('#message').value);hint();quotaUI()}
 $('#message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#sendChat').disabled)$('#composer').requestSubmit();else if(!$('#queueMsg').hidden)$('#queueMsg').click()}}
 $('#composer').onsubmit=async e=>{
  e.preventDefault()
  const r=focused,old=id,task=$('#message').value.trim()||(staged(focused).length?'Analyseer de bijlage en vat de belangrijkste informatie samen.':''),build=wantsChanges(task)
  if(!task||!r||sendingRoots.has(r)||$('#sendChat').disabled)return
+ if(selfRequest(task)){
+  if(staged(r).length){seen.set(r,'Verwijder de bijlage voor een lokale wijziging.');return}
+  return openWorkshop(task.replace(/^\/universe(?:\s+|$)/i,''),true)
+ }
  if(build&&currentQuota?.hold&&!staged(r).length)return openWorkshop(task)
  cancelVoice();sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
  try{
@@ -1141,7 +1166,7 @@ for(let k of ['name','role','model'])$('#'+k).oninput=e=>{team[index][k]=k==='mo
 $('#add').onclick=()=>{index=team.length-1;team.splice(index,0,{name:'Specialist',role:'Werk een eigen invalshoek uit.',model:models[0]});render()}
 $('#remove').onclick=()=>{team.splice(index,1);index=0;render()}
 $('#limit').innerHTML=limits(2);$('#mode').onchange=render;$('#access').onchange=()=>{$('#rights').hidden=$('#access').value!=='build';render()}
-$('#start').onclick=()=>action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build:$('#access').value==='build',team,task:$('#task').value})
+$('#start').onclick=()=>selfRequest($('#task').value.trim())?openWorkshop($('#task').value.trim().replace(/^\/universe(?:\s+|$)/i,''),true):action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build:$('#access').value==='build',team,task:$('#task').value})
 let routeSettings={}
 function showRouting(){
  const mode=routeSettings.routes?.[rootOf(job())]||routeSettings.routing

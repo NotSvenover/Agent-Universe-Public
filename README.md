@@ -15,7 +15,7 @@ De visuele breinweergave gebruikt afgeronde coördinaten van de FreeSurfer fsave
 
 ## Projectchat en bestanden
 
-Met Alleen vragen laat je Universe een opdracht uitleggen zonder code te wijzigen. Met Bewerken vraag je een projectwijziging aan. Bij weinig Codex-tegoed gebruik je Code voor een lokaal voorstel.
+Met Alleen vragen laat je Universe een opdracht uitleggen zonder code te wijzigen. Met Bewerken vraag je een projectwijziging aan. Bij weinig Codex-tegoed opent Bewerken een lokaal voorstel. Kies Universe verbeteren in de chat of schrijf `/universe maak de chattekst groter`. Een lokaal model maakt een voorstel voor één bronbestand. Controleer het verschil en klik op Toepassen met back-up. Vernieuw voor HTML of herstart voor servercode.
 
 Gebruik + of sleep tekst, broncode, PDF, DOCX, XLSX of PPTX in de chat. Documenten vereisen npm ci --prefix providers. De lezer verwerkt maximaal 16 MB en 100.000 tekens per document. Hij leest tekst, voert geen macro’s uit en gebruikt geen OCR. Stuur geen geheimen mee. De uitgelezen tekst blijft lokaal bij je bijlage. Het antwoord kan via de gekoppelde synchronisatie worden gedeeld tussen je eigen apparaten.
 
