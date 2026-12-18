@@ -74,7 +74,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 #atlasShell .amBtn svg{width:15px;height:15px}
 #atlasShell .amTiny{font-size:11px;line-height:1.5;color:var(--amDim)}
 #atlasShell .amAccent{color:var(--amHi)}
-#atlasShell .amLegend{position:absolute;top:79px;left:var(--edge);width:clamp(153px,17cqw,213px);max-height:calc(100% - 170px);overflow:auto;scrollbar-width:none;z-index:4;padding-bottom:8px;background:linear-gradient(90deg,#000d,#0000)}
+#atlasShell .amLegend{position:absolute;top:79px;left:var(--edge);width:clamp(153px,17cqw,213px);max-height:calc(100% - 170px);overflow:auto;scrollbar-width:thin;scrollbar-color:#586276 transparent;z-index:4;padding-bottom:8px;background:linear-gradient(90deg,#000d,#0000)}
 #atlasShell button.amScope{width:100%;justify-content:space-between;font-size:11px;color:#ccced4;padding:0 2px 10px 0;margin-bottom:7px;border-bottom:1px solid var(--amLine)}
 #amScope span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #atlasShell .amAgent{display:grid;grid-template-columns:9px minmax(0,1fr) max-content;gap:10px;width:100%;justify-content:start;padding:clamp(4px,.95cqh,11px) 2px;text-align:left;background:transparent;color:#f4f4fa}
@@ -407,13 +407,22 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(growing)stopGrowth()
   rows=data.rows.filter(r=>!r.hidden&&(!scope||r.root===scope))
   keys=new Map(data.rows.map(r=>[r.key,r]))
-  const counts=new Map()
+  const counts=new Map(),history=new Map()
+  for(const j of jobs){
+   if(scope&&scope!==rootOf(j))continue
+   for(const a of j.team){
+    if(a.state!=='Klaar'||!a.name||a.model==='Universe')continue
+    if(!history.has(a.name))history.set(a.name,[])
+    history.get(a.name).push({project:rootOf(j),model:a.model,at:a.end||j.created})
+   }
+  }
   for(const row of rows)counts.set(row.agent,(counts.get(row.agent)||0)+1)
   const activeJobs=jobs.filter(j=>j.state==='Bezig'&&(!scope||scope===rootOf(j)))
   liveNames=activeJobs.flatMap(j=>j.team.filter(a=>a.state==='Bezig').map(a=>a.name))
   for(const j of activeJobs)for(const a of j.team)if(a.model!=='Universe'&&!counts.has(a.name))counts.set(a.name,0)
+  for(const name of history.keys())if(!counts.has(name))counts.set(name,0)
   const order=Object.keys(colours)
-  groups=[...counts].map(([id,count])=>({id,count,color:palette(id)[0],subtitle:palette(id)[1]}))
+  groups=[...counts].map(([id,count])=>({id,count,work:history.get(id)||[],color:palette(id)[0],subtitle:palette(id)[1]}))
    .sort((a,b)=>(order.indexOf(a.id)+1||100)-(order.indexOf(b.id)+1||100)||b.count-a.count)
   const targets=new Map()
   for(const r of rows)if(r.type==='Resultaat'&&!targets.has(r.turn))targets.set(r.turn,r.key)
@@ -429,8 +438,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    }
   }
   for(const [id,count] of counts)if(!groups.some(g=>g.id===id))groups.push({id,count,color:palette(id)[0],subtitle:palette(id)[1]})
+  for(const g of groups){
+   g.work??=[]
+   g.work.sort((a,b)=>b.at-a.at)
+   g.label=g.work.length?fmt(g.work.length)+(g.work.length===1?' stap':' stappen')+' · '+fmt(g.count)+' in geheugen':g.subtitle
+  }
   scene.update(rows,groups,edges);scene.activity(liveNames)
-  legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.subtitle}</small></span><em>${fmt(g.count)}</em></button>`).join('')
+  legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.label}</small></span><em>${g.work.length?'':fmt(g.count)}</em></button>`).join('')
   Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
   Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · klik op een agent':'Groter bij vaker gebruik.'
@@ -549,7 +563,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const items=groups.filter(g=>!levels||rows.some(r=>r.agent===g.id&&r.type==='Resultaat'))
   return `<div class="amList">${items.map(g=>{
    const d=levelData(g.id)
-   return `<button data-group="${groups.indexOf(g)}" data-detail="${levels?'level':'agent'}" style="--c:${g.color}"><b><span>${esc(g.id)}</span><i>${levels?'Level '+d.level:fmt(g.count)}</i></b><div class="amTiny">${levels?d.good.length+' goedgekeurd · '+(d.next-d.good.length)+' tot level '+(d.level+1):g.subtitle}</div>${levels?`<span class="amLevel"><i style="width:${d.good.length/d.next*100}%"></i></span>`:''}</button>`
+   return `<button data-group="${groups.indexOf(g)}" data-detail="${levels?'level':'agent'}" style="--c:${g.color}"><b><span>${esc(g.id)}</span><i>${levels?'Level '+d.level:fmt(g.work.length||g.count)}</i></b><div class="amTiny">${levels?d.good.length+' goedgekeurd · '+(d.next-d.good.length)+' tot level '+(d.level+1):g.label}</div>${levels?`<span class="amLevel"><i style="width:${d.good.length/d.next*100}%"></i></span>`:''}</button>`
   }).join('')||'<p>Nog geen afgerond werk in deze weergave.</p>'}</div>`
  }
  const check=(name,label,on)=>`<label class="amCheck"><input type="checkbox" data-pref="${name}" ${on?'checked':''}>${label}</label>`
@@ -684,10 +698,11 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(view==='agents'||view==='levels'){
    const levels=view==='levels'
    title.textContent=levels?'Levels':'Agents'
-   box.innerHTML=(levels?'<p>Een goedgekeurd resultaat telt één keer. Bij 1, 4, 9 en 16 goedkeuringen stijgt een agent naar het volgende level. Je kunt je beoordeling altijd intrekken.</p>':'<p>Kies een agent om zijn bijdragen in het brein te bekijken.</p>')+groupList(levels)
+   box.innerHTML=(levels?'<p>Een goedgekeurd resultaat telt één keer. Bij 1, 4, 9 en 16 goedkeuringen stijgt een agent naar het volgende level. Je kunt je beoordeling altijd intrekken.</p>':'<p>Bekijk per agent de afgeronde stappen en de kernpunten in het geheugen.</p>')+groupList(levels)
   }
   if(view==='agent'||view==='level'){
    title.textContent=param
+   const work=groups.find(g=>g.id===param)?.work||[]
    const c=palette(param),d=levelData(param),items=rows.filter(r=>r.agent===param).reverse()
    const stats=[['Resultaten',d.sources.length],['Goedgekeurd',d.good.length],['Moet beter',d.fix.length],['Punten hergebruikt',items.filter(r=>r.used).length]]
    const levels=view==='level'
@@ -696,8 +711,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
      <div class="amRow">${button(levels?'results':'proof',levels?'Alle bijdragen':'Bekijk bewijs')}${button('levels','Alle levels')}</div>`:''}
     ${liveNames.includes(param)?`<h3>Nu bezig</h3>${jobs.filter(j=>!scope||scope===rootOf(j)).flatMap(j=>j.team.filter(a=>a.name===param&&a.state==='Bezig').map(a=>`<p>${esc(projectName(rootOf(j)))} · ${esc(a.model)}<br>${esc(a.message||a.role)}</p>`)).join('')}`:''}
     ${levels?`<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next-d.good.length} tot level ${d.level+1}</div>${list(d.good,pageSize,'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length?`<h3>Moet beter</h3>${list(d.fix)}`:''}`:
-     `<h3>${fmt(items.length)} herinneringen</h3>${list(items)}`}
-    ${(levels?Math.max(d.good.length,d.fix.length):items.length)>pageSize?button('more','Meer laden'):''}`
+     `${work.length?`<h3>Afgeronde stappen · ${fmt(work.length)}</h3>${work.slice(0,pageSize).map(w=>`<p>${esc(projectName(w.project))} · ${esc(w.model||'Lokaal')}<br><small>${esc(when(w.at))}</small></p>`).join('')}`:''}${items.length?`<h3>${fmt(items.length)} herinneringen</h3>${list(items)}`:'<p>Geen eigen kernpunten. Tussenadviezen blijven buiten het geheugen.</p>'}`}
+    ${(levels?Math.max(d.good.length,d.fix.length):Math.max(items.length,work.length))>pageSize?button('more','Meer laden'):''}`
   }
   if(view==='scope'){
    title.textContent='Projecten in beeld'
