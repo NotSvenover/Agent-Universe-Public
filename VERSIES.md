@@ -1,0 +1,46 @@
+# Versies van Agent Universe
+
+Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige lijst met tags](https://github.com/NotSvenover/Agent-Universe-Public/tags) biedt per versie een ZIP-download. Pak oudere versies apart uit en gebruik een kopie van je gegevens. Oudere software kan een ander opslagformaat gebruiken.
+
+De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
+
+## v0.35.0
+
+De kennis in het brein is verdeeld over beide helften. De test controleert de verdeling bij 50, 242 en 500 herinneringen.
+
+## Archief
+
+- [v0.34.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.34.0) · 2026-12-18 · Grow the brain from a small dense core
+- [v0.33.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.33.0) · 2026-12-18 · Render only actual memories in the brain
+- [v0.32.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.32.0) · 2026-12-18 · Grow the point brain and visualize agent collaboration
+- [v0.31.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.31.0) · 2026-12-18 · Show live brain activity and prioritize named agents
+- [v0.30.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.30.0) · 2026-12-18 · Release website and app design discovery with paired previews
+- [v0.29.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.29.0) · 2026-12-18 · Release timed learning with curated sources and reversible retrieval improvements
+- [v0.28.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.28.0) · 2026-12-18 · Grow brain by knowledge count and animate distinct agent territories
+- [v0.27.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.27.0) · 2026-12-18 · Publish beginner installation and troubleshooting guide
+- [v0.26.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.26.0) · 2026-12-18 · Show agent histories and reuse important findings with a faster small team
+- [v0.25.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.25.0) · 2026-12-18 · Improve brain silhouette at all render quality levels
+- [v0.24.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.24.0) · 2026-12-18 · Release team collaboration, daily Codex controls, shared project memory and live estimates
+- [v0.23.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.23.0) · 2026-12-18 · Build an interactive 3D memory atlas with project-scoped recall and traceable agent levels
+- [v0.22.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.22.0) · 2026-12-18 · Dock chat beside the brain and enable reviewed local Universe edits without Codex
+- [v0.21.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.21.0) · 2026-12-16 · Add Windows updater for existing ZIP and Git installations
+- [v0.20.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.20.0) · 2026-12-16 · Expand collapsible project chat and improve reading size
+- [v0.19.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.19.0) · 2026-12-15 · Show one measured token total and separate provider capacity with rolling Gemini counters
+- [v0.18.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.18.0) · 2026-12-15 · Measure Codex turns and local session cache, query Copilot quota, add Gemini fallback and smooth cortex rendering
+- [v0.17.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.17.0) · 2026-12-15 · Route /canva through enabled Codex plugin instead of unsupported dynamic registration
+- [v0.16.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.16.0) · 2026-12-15 · Move agents along independent randomized curves inside the cortex
+- [v0.15.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.15.0) · 2026-12-15 · Restore larger glowing role markers with independent movement
+- [v0.14.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.14.0) · 2026-12-15 · Animate cortex with randomized wave origins, smooth drift and local deformation
+- [v0.13.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.13.0) · 2026-12-15 · Trace smooth animated cortical fibers and directional signal trails
+- [v0.12.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.12.0) · 2026-12-15 · Distribute hybrid agent modules and visualize measured handoffs
+- [v0.11.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.11.0) · 2026-12-15 · Route hybrid chat through Gemini and Copilot, read documents and refine live task display
+- [v0.10.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.10.0) · 2026-12-15 · Sync encrypted Clipverse conversations and source files between Windows devices; persist Gemini credentials locally
+- [v0.9.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.9.0) · 2026-12-15 · Sync Clipverse from private GitHub on a second PC and export project conversations
+- [v0.8.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.8.0) · 2026-12-15 · Add offline programming with review, live model usage and interactive connectors
+- [v0.7.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.7.0) · 2026-12-14 · Add interactive cortical view, on-device conversation and quota fallback
+- [v0.6.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.6.0) · 2026-12-14 · Replace globe with inclined spiral galaxy and animated agent links
+- [v0.5.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.5.0) · 2026-12-14 · Add live globe visualization with per-agent orbital networks and low-power rendering
+- [v0.4.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.4.0) · 2026-12-14 · Add interactive orbital workstations, animated crew and live role indicators
+- [v0.3.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.3.0) · 2026-12-14 · Draw orbital spacecraft and replace native confirmations with accessible dialogs
+- [v0.2.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.2.0) · 2026-12-14 · Simplify project chat, add Dutch dictation and visualize measured token distribution
+- [v0.1.0](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.1.0) · 2026-12-14 · Initial source snapshot without local accounts or user data
