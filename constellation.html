@@ -325,14 +325,14 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  function tag(g,regions,dim){
   const compact=width<630||height<385,tx=g.x,ty=g.y
   if(!opt.labels)return
-  if(zoom>2.05&&role!==g.id&&!dim&&!g.busy)return
+  if(!Number.isFinite(tx+ty))return
   const color=g.color,name=g.id,sub=g.busy?'Actief':g.subtitle
   const size=compact?10:width>1360?13:12
   ctx.font='600 '+size+'px '+font
   const w=Math.ceil(max(ctx.measureText(name).width,compact?0:sub.length*(size-2)*.57+9))+4
   const h=compact?16:33
   for(const [side,v] of [[g.pref,-1],[g.pref,1],[-g.pref,-1],[-g.pref,1],[g.pref,-1.7],[-g.pref,1.7],[g.pref,1.7],[-g.pref,-1.7]]){
-   const distance=compact?18:clamp(width*.036,26,47)
+   const distance=compact?16:21
    const ex=Math.round(tx+side*distance),ey=Math.round(ty+v*distance)
    const left=side>0?ex:ex-w,top=ey-16
    if(left<leftEdge||left+w>rightEdge||top<headRoom||top+h>height-(height>340?64:32)||collide(left,top,w,h,regions))continue
@@ -353,11 +353,17 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    return
   }
   // Keep the full name reachable when neighbouring sectors overlap.
-  for(let y=headRoom+24;y<height-88;y+=24)for(const x of [leftEdge+6,rightEdge-w-6]){
+  const near=[]
+  for(const d of [18,43,68,93])for(const offset of [0,-23,23,-46,46,-69,69]){
+   for(const side of [1,-1])near.push([side>0?tx+d:tx-d-w,ty+offset-10,d*d+offset*offset])
+  }
+  for(const [x,y] of near.sort((a,b)=>a[2]-b[2])){
+   if(y<headRoom||y>height-82)continue
    if(x<leftEdge||x+w>rightEdge||collide(x,y,w,20,regions))continue
    const rect={left:x,top:y,right:x+w,bottom:y+20,item:g}
    regions.push(rect);hud.push(rect)
-   path(tx,ty,x+w/2,y+10,x+w/2,y+10,color,.45,.8)
+   const end=x>tx?x:x+w
+   path(tx,ty,end,y+10,end,y+10,color,.65,.8)
    ctx.globalAlpha=.92;ctx.fillStyle='#080d17';ctx.fillRect(x,y,w,20)
    ctx.fillStyle=color;ctx.textAlign='left';ctx.fillText(name,x+2,y+14)
    return
@@ -383,7 +389,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  function renderItems(){
   ctx.setTransform(ratio,0,0,ratio,0,0)
   ctx.clearRect(0,0,width,height);ctx.textBaseline='alphabetic';ctx.textAlign='left'
-  const regions=[],candidates=[],show=clamp((zoom-1.23)*1.5,0,1)
+  const regions=[],candidates=[],show=clamp((zoom-.95)*3,0,1)
   hud=[];pins=[]
   for(const g of agents){
    const pos=current==='brain'?g.center:(hash(g.id)%total)
@@ -471,7 +477,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    ctx.font='11px '+font
    candidates.sort((a,b)=>(b===main)-(a===main)||b.row.used-a.row.used||b.z-a.z)
    for(const item of candidates){
-    if(used>=maxLabels)break
+    if(used>=(zoom<=1.05?min(3,maxLabels):maxLabels))break
     const text=item.row.text.replace(/[#*_>'\r\n]/g,' ').replace(/\s+/g,' ').trim()
     const l=text.slice(0,Math.floor(w/6.4)).trim()+(text.length>w/6.4?'…':'')
     const y=Math.floor(item.y)-21,sz=ctx.measureText(l).width+11
@@ -481,7 +487,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
     const rect={left:x,top:y,right:x+sz,bottom:y+20,item};regions.push(rect);hud.push(rect)
     const joinX=reverse?x+sz:x
     path(item.x,item.y,joinX,y+10,joinX+(reverse?-6:6),y+10,item.group.color,.68)
-    ctx.globalAlpha=matching||main ? .96:.82*show
+    ctx.globalAlpha=matching||main ? .96:.76+.12*show
     ctx.fillStyle='#030506';ctx.fillRect(x,y,sz,20);ctx.fillStyle=item.group.color;ctx.fillRect(x,y,2,20)
     ctx.fillStyle='#f7f7f8';ctx.fillText(l,x+6,y+14);used++
    }
