@@ -1,5 +1,5 @@
 const fs=require('fs'),p=require('path'),{randomUUID:uuid}=require('crypto')
-module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,desktop}){
+module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,desktop,prepareTeam,prefs}){
  const path=p.join(dir,'projects.json')
  const store=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):{removed:[],waiting:[],paused:[]}
  const commit=()=>{fs.writeFileSync(path+'.tmp',JSON.stringify(store));fs.renameSync(path+'.tmp',path)}
@@ -16,7 +16,7 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
  const latest=r=>all().find(j=>chat.rootId(j)===r)
  const visible=()=>all().filter(j=>!store.removed.includes(chat.rootId(j)))
  const state=()=>({trash:store.removed.map(project).filter(Boolean).map(j=>({id:j.id,title:chat.name(j)})),waiting:store.waiting,queuePaused:store.paused})
- function action({op,id,task,items,key,build}){
+ function action({op,id,task,items,key,build,approved,selection,scope}){
   if(op==='create'){
    if(!task?.trim()||task.length>60)throw Error('Kies een naam van maximaal 60 tekens.')
    const id=uuid(),project=p.join(base,'Projecten',id)
@@ -35,9 +35,12 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
    if(!root.project||!Array.isArray(items)||!items.length||items.length>10||items.some(s=>typeof s!=='string'||!s.trim()||s.length>60000))throw Error('Controleer de opdrachten.')
    chat.validate(root,base)
    if(store.waiting.filter(x=>x.root===id).length+items.length>20)throw Error('Maximaal 20 opdrachten in de wachtrij.')
+   const access=prefs?.read(id).access
+   if(build!==false&&(access==='read'||access==='ask'&&approved!==true))throw Error('Bevestig de bestandstoegang voor deze taak.')
+   if(selection&&(!Array.isArray(selection)||selection.length>6||selection.some(n=>typeof n!=='string')))throw Error('Ongeldige bestanden.')
    const seen=new Set(store.waiting.filter(x=>x.root===id&&x.edit===(build!==false)).map(x=>x.task.trim()))
    for(const t of items){if(seen.has(t.trim()))throw Error('Deze opdracht staat al in de wachtrij.');seen.add(t.trim())}
-   const existing=store.waiting.some(x=>x.root===id);for(const text of items)store.waiting.push({key:uuid(),root:id,task:text,edit:build!==false})
+   const existing=store.waiting.some(x=>x.root===id);for(const text of items)store.waiting.push({key:uuid(),root:id,task:text,edit:build!==false,approved:approved===true,files:selection,folder:scope})
    if(!existing)store.paused=store.paused.filter(x=>x!==id)
   }else if(op==='dequeue')store.waiting=store.waiting.filter(x=>x.root!==id||x.key!==key)
   else if(op==='holdQueue'){if(!store.paused.includes(id))store.paused.push(id)}
@@ -57,10 +60,12 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
     const prev=latest(r)
     if(!prev||prev.state!=='Klaar'||running.has(prev.id)||store.waiting.find(x=>x.root===r)!==item)continue
     const q=await meter.check(meter.get?.().hold?30000:2000)
-    if(q.hold)continue
+    if(q.hold&&!prepareTeam)continue
     if(!store.waiting.includes(item)||store.paused.includes(r)||latest(r)?.id!==prev.id)continue
     const j=chat.follow(visible(),prev.id,item.task,item.edit!==false,base)
-    j.queueKey=item.key;prepare(j);jobs.unshift(j);save()
+    j.queueKey=item.key;j.approved=item.approved;j.files=item.files;j.folder=item.folder
+    if(!prepareTeam?.(j))prepare(j)
+    jobs.unshift(j);save()
     store.waiting=store.waiting.filter(x=>x!==item);commit()
     run(j)
    }

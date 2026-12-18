@@ -1,0 +1,117 @@
+const fs=require('node:fs'),path=require('node:path')
+const {spawn}=require('node:child_process'),lines=require('node:readline')
+const local=require('./local-ai.cjs'),desktop=require('./desktop.cjs'),measure=require('./measure.cjs')
+const variants=new Map([['Gemini','gemini-3.1-flash-lite'],['Gemini 3.5 Flash-Lite','gemini-3.5-flash-lite']])
+const codex=name=>typeof name==='string'&&name.startsWith('gpt-')
+const pilot='GitHub Copilot'
+const defaults={mode:'all',access:'always',excluded:[],interview:'auto'}
+function createPreferences(dir){
+ const file=path.join(dir,'team-settings.json')
+ let config={}
+ if(fs.existsSync(file)){
+  try{config=JSON.parse(fs.readFileSync(file,'utf8'));if(!config||typeof config!=='object'||Array.isArray(config))throw Error()}
+  catch{config={default:{mode:'offline',access:'ask',interview:'auto'}}}
+ }
+ const read=id=>({...defaults,...config.default,...(id&&id!=='default'?config[id]:{})})
+ function set(id,changes){
+  if(!changes||typeof changes!=='object'||!id||id!=='default'&&!/^[a-f0-9-]{36}$/.test(id))throw Error('Kies een project.')
+  const next={...config},value={...config[id]}
+  for(const [key,v] of Object.entries(changes)){
+   if(key==='mode'&&['all','auto','one','offline'].includes(v)||key==='access'&&['always','ask','read'].includes(v)||key==='interview'&&['auto','always'].includes(v))value[key]=v
+   else if(key==='excluded'&&Array.isArray(v)&&v.length<100&&v.every(m=>typeof m==='string'&&m.length<120))value[key]=[...new Set(v)]
+   else if(key==='inherit'&&v===true&&id!=='default')delete next[id]
+   else throw Error('Onbekende teaminstelling.')
+  }
+  if(!changes.inherit)next[id]=value
+  fs.writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600})
+  fs.renameSync(file+'.tmp',file);config=next
+  return read(id)
+ }
+ return {read,set,all:()=>({default:read(),...Object.fromEntries(Object.keys(config).map(k=>[k,read(k)]))})}
+}
+function listCodex(){
+ return new Promise(resolve=>{
+  const cli=path.join(process.env.APPDATA||'','npm/node_modules/@openai/codex/bin/codex.js')
+  const useNode=fs.existsSync(cli)
+  if(!useNode&&!desktop.exe)return resolve(null)
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CODEX_')))
+  const c=spawn(useNode?process.execPath:desktop.exe,useNode?[cli,'app-server']:['app-server'],{env,windowsHide:true})
+  const timer=setTimeout(()=>finish(null),9000)
+  let done=false
+  function finish(data){
+   if(done)return
+   done=true;clearTimeout(timer);c.stdin.end();resolve(data)
+  }
+  c.on('error',()=>finish(null));c.on('close',()=>finish(null));c.stderr.resume();c.stdin.on('error',()=>finish(null))
+  function send(id,method,params){if(!done)c.stdin.write(JSON.stringify({id,method,params})+'\n')}
+  lines.createInterface({input:c.stdout}).on('line',line=>{
+   try{
+    const msg=JSON.parse(line)
+    if(msg.id===1){send(undefined,'initialized');send(2,'model/list',{limit:100})}
+    if(msg.id===2)finish(msg.result?.data?.filter(m=>!m.hidden).map(m=>m.model||m.id).filter(codex)||null)
+   }catch{}
+  })
+  send(1,'initialize',{clientInfo:{name:'universe',version:'4.0'}})
+ })
+}
+function localModels(){
+ return Object.keys(local.files).filter(m=>{
+  if(!local.ready(m))return false
+  let fd
+  try{
+   if(!fs.existsSync(path.join(__dirname,'providers/node_modules/node-llama-cpp/package.json')))return false
+   fd=fs.openSync(path.join(__dirname,'providers/models',local.files[m]+'.gguf'),'r')
+   const header=Buffer.alloc(4)
+   fs.readSync(fd,header,0,4,0)
+   return header.toString()==='GGUF'&&fs.fstatSync(fd).size>1000000
+  }catch{return false}finally{if(fd!==undefined)fs.closeSync(fd)}
+ })
+}
+async function google(key){
+ if(!key)return {status:'Sleutel ontbreekt',models:[]}
+ try{
+  const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=400',{headers:{'x-goog-api-key':key},redirect:'error',signal:AbortSignal.timeout(7500)})
+  if(!res.ok)return {status:[400,401,403].includes(res.status)?'Controleer sleutel':res.status===429?'Limiet bereikt':'Google onbereikbaar',models:[]}
+  const entries=(await res.json()).models||[]
+  const models=[...variants].filter(([,id])=>entries.some(x=>x.name==='models/'+id&&x.supportedGenerationMethods?.includes('generateContent'))).map(([m])=>m)
+  return {models,status:models.length?'Gekoppeld':'Geen ondersteund model'}
+ }catch{return {status:'Google onbereikbaar',models:[]}}
+}
+async function ollama(){
+ try{
+  const result=await (await fetch('http://127.0.0.1:11434/api/tags',{redirect:'error',signal:AbortSignal.timeout(1300)})).json()
+  return result.models.filter(m=>m.size>1000000&&!m.remote_model&&!m.remote_host&&!/cloud|embed/i.test(m.name)&&/^[\w.:\-\/]{1,90}$/.test(m.name)).map(m=>'Ollama · '+m.name)
+ }catch{return []}
+}
+function describe({available,quota,gemini,copilot,offline,extras,catalog}){
+ const families=[]
+ function group(id,title,status,detail,models,enabled=true){
+  families.push({id,title,status,detail,models,enabled:!!enabled&&models.length>0})
+ }
+ const cx=catalog.filter(m=>codex(m)&&available?.includes(m))
+ const known=quota.windows?.length>0
+ group('codex','Codex',!known?'Meting ontbreekt':quota.hold?'Reserve actief':!cx.length?'Modellen niet bereikbaar':'Gekoppeld',known?quota.remaining+'% over · reserve '+quota.reserve+'%':'Verbinding controleren',cx,known&&!quota.hold)
+ const q=copilot?.chat
+ const hasCapacity=!!q&&(q.isUnlimitedEntitlement||q.hasQuota!==false&&q.remainingPercentage!==0&&(!q.entitlementRequests||q.usedRequests<q.entitlementRequests))
+ group('pilot','Copilot',!q?'Aanmelding controleren':hasCapacity?'Gekoppeld':'Limiet bereikt',!q?'Aanmelden Copilot.cmd':q.isUnlimitedEntitlement?'Onbeperkt':Number.isFinite(q.remainingPercentage)?q.remainingPercentage+'% over':'Chat beschikbaar',q?[pilot]:[],hasCapacity)
+ group('gemini','Gemini',gemini.status,gemini.models.length+' van 2 Flash-Lite-modellen',gemini.models)
+ group('local','Op deze pc',offline.length?'Geïnstalleerd':'Geen modellen',offline.length+' GGUF-modellen · geen cloudtegoed',offline)
+ if(extras.length)group('ollama','Ollama','Geïnstalleerd','Lokale modellen',extras)
+ return {families,models:families.filter(f=>f.enabled).flatMap(f=>f.models),quota,copilot:q?{left:q.remainingPercentage,used:q.usedRequests,max:q.entitlementRequests,reset:q.resetDate,unlimited:q.isUnlimitedEntitlement}:null,at:Date.now()}
+}
+function create({catalog,meter,key,dir}){
+ const prefs=createPreferences(dir)
+ let pending,at=0
+ function invalidate(){pending=null}
+ async function status(fresh=false,offlineOnly=false){
+  if(offlineOnly)return {models:[...localModels(),...await ollama()],lanes:local.stats(),at:Date.now()}
+  if(!pending||Date.now()-at>(fresh?3000:180000)){
+   at=Date.now()
+   pending=Promise.all([listCodex(),google(key()),measure.copilot(fresh),ollama()]).then(([available,gemini,copilot,extras])=>({available,gemini,copilot,extras,at}))
+  }
+  const [values,quota]=await Promise.all([pending,meter.check(fresh?1500:15000)])
+  return {...describe({...values,quota,offline:localModels(),catalog}),at:values.at,lanes:local.stats()}
+ }
+ return {status,prefs,invalidate}
+}
+module.exports={create,createPreferences,describe,localModels,variants,codex,pilot,listCodex}

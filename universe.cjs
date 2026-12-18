@@ -79,6 +79,7 @@ async function generate(model,input,signal,project,review=false,images=[],retry=
   if(code===0&&out.trim())ok(out.trim());else no(Error(pilot?'Copilot gaf geen antwoord. Controleer Aanmelden Copilot.cmd en je limiet.':claude&&/auth|login/i.test(err+out)?'Meld je opnieuw aan met claude auth login.':(out||err||'Geen antwoord').slice(-450)))})
  })
 }
+const council=require('./council.cjs')
 const codexModel=m=>models.slice(0,models.indexOf('Claude')).includes(m)
 function protect(j,q){
  const ctrl=running.get(j.id)
@@ -94,7 +95,10 @@ function protect(j,q){
  if(changed)save()
 }
 const meter=require('./usage.cjs').create(dir,q=>{
- if(q.hold)for(const j of jobs)if(j.team.some(a=>codexModel(a.model)))protect(j,q)
+ if(q.hold){
+  collaboration.protect(q)
+  for(const j of jobs)if(!j.council&&j.team.some(a=>codexModel(a.model)))protect(j,q)
+ }
 })
 // Short hand-offs, alternate providers and normal chats all pass through this boundary.
 const prepared=new WeakMap()
@@ -115,7 +119,7 @@ function memoryFor(j,input){
 }
 function checked(j){
  return async(model,input,signal,project,review,plan=false,actor)=>{
-  if(!j.canva&&j.rootId&&!j.edit&&!j.coordinated&&j.team.length===1){
+  if(!j.council&&!j.canva&&j.rootId&&!j.edit&&!j.coordinated&&j.team.length===1){
    const images=(j.media||[]).flatMap(media.frames)
    const models=answers.options(routing.modeFor(j),!!geminiKey,images.length,meter.get().hold,j.task)
    if(models.length)return answers.answer({j,input:memoryFor(j,input),signal,generate,counters,save,images,models})
@@ -123,14 +127,15 @@ function checked(j){
   if(codexModel(model)){
    const q=await meter.check(2000)
    if(q.hold||signal.aborted||j.state!=='Bezig'){
-    if(q.hold)protect(j,q)
+    if(q.hold&&!j.council)protect(j,q)
     throw Error('Stap nog niet gestart')
    }
   }
   if(signal.aborted)throw Error('Onderbroken')
-  input=memoryFor(j,input)
-  try{return await counters.record(model,()=>localAI.files[model]?localAI.generate(model,input,signal,plan,counters.tokens):generate(model,input,signal,project,review,(j.media||[]).flatMap(media.frames)),{role:actor?.name||j.team.find(a=>a.state==='Bezig'&&a.model===model)?.name||'Project',task:(actor?.role||j.task).slice(0,125),job:j.id,sources:[...new Set(j.team.filter(a=>a.result&&(input.includes(a.result.slice(0,80))||a.stage===0&&j.contract&&input.includes(j.contract))).map(a=>a.model))]})}
+  if(!j.council)input=memoryFor(j,input)
+  try{return await counters.record(model,()=>localAI.files[model]?localAI.generate(model,input,signal,plan,counters.tokens):generate(model,input,signal,project,review,(j.media||[]).flatMap(media.frames)),{role:actor?.name||j.team.find(a=>a.state==='Bezig'&&a.model===model)?.name||'Project',task:(actor?.role||j.task).slice(0,125),job:j.id,sources:actor?.sources||[...new Set(j.team.filter(a=>a.result&&(input.includes(a.result.slice(0,80))||a.stage===0&&j.contract&&input.includes(j.contract))).map(a=>a.model))]})}
   catch(e){
+   if(j.council)throw e
    if(codexModel(model)&&/usage limit|rate.limit.exceeded|quota.exceeded|spend.limit/i.test(e.message)){
     if(!j.canva&&j.rootId&&!j.edit&&!j.coordinated&&j.team.length===1&&!signal.aborted){
      const images=(j.media||[]).flatMap(media.frames),models=answers.options(routing.modeFor(j),!!geminiKey,images.length,true,j.task)
@@ -154,7 +159,19 @@ function checked(j){
 }
 const mix=require('./team.cjs')
 const answers=require('./answers.cjs')
-const projects=require('./projects.cjs')({dir,base,chat,jobs,history,running,meter,save,run,desktop})
+const fleet=require('./fleet.cjs').create({catalog:models,meter,key:()=>geminiKey,dir})
+const projectFiles=require('./project-files.cjs').create({base,dir,allJobs,chat,running,prefs:fleet.prefs})
+const collaboration=council.create({fleet,files:projectFiles,dir,allJobs,chat,running,save,checked,meter,
+ images:j=>(j.media||[]).flatMap(media.frames),remember:j=>memoryFor(j,'')})
+function prepareTeam(j){
+ const settings=fleet.prefs.read(chat.rootId(j))
+ if(j.edit&&settings.access==='read')throw Error('Alleen lezen staat aan. Pas de bestandstoegang aan in AI-netwerk.')
+ if(j.edit&&settings.access==='ask'&&!j.approved)throw Error('Bevestig de wijziging of kies Altijd toegang in AI-netwerk.')
+ if(!council.configure(j,settings))return false
+ j.preferred=routing.modeFor(j)
+ return true
+}
+const projects=require('./projects.cjs')({dir,base,chat,jobs,history,running,meter,save,run,desktop,prepareTeam,prefs:fleet.prefs})
 const automaticHold=j=>j.state==='Gepauzeerd'&&!!j.pauseReason
 function pendingReset(){return allJobs().some(automaticHold)}
 async function resumeReady(){
@@ -177,6 +194,7 @@ function quotaTimer(){
 
 async function run(j){
  delete j.pauseReason;delete j.retryAfter
+ if(j.council)return collaboration.run(j)
  const hybrid=routing.modeFor(j)==='Hybride'&&!j.media?.length
  if(j.parallel)return parallel.run(j,checked(j),save,running,hybrid,!!geminiKey)
  if(hybrid&&j.edit&&!j.coordinated&&j.team.length===1&&j.team[0].state==='Wacht'){
@@ -259,9 +277,10 @@ const server=http.createServer(async(req,res)=>{
  try{const id=fs.readFileSync(p.join(dir,'studio-project.txt'),'utf8').trim();if(/^[a-z][a-z0-9-]{4,29}$/.test(id))project=id}catch{}
  return send({...await require('./measure.cjs').limits(),project})
  }
+ if(req.method==='GET'&&req.url===token+'/fleet')return send(await fleet.status())
  if(req.url===token+'/totals')return send({...counters.report(),catalog:models,gemini:!!geminiKey})
  if(req.url===token+'/usage')return send(meter.get().windows.length?meter.get():await meter.check(3000))
- if(req.url===token+'/state')return send({...projects.state(),atlasRevision:atlas.revision,routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
+ if(req.url===token+'/state')return send({...projects.state(),atlasRevision:atlas.revision,crew:fleet.prefs.all(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
  if(req.url===token+'/models'){
  try{let d=await(await fetch(local+'tags',{signal:AbortSignal.timeout(1500)})).json();models.splice(models.indexOf('Claude')+providers.names.length,Infinity,...d.models.map(m=>'Ollama · '+m.name))}catch{models.splice(models.indexOf('Claude')+providers.names.length)}
  return send(models)}
@@ -272,18 +291,24 @@ const server=http.createServer(async(req,res)=>{
  }
  if(req.method!=='POST'||req.headers.origin!==url.origin||req.url!==token+'/action')throw Error('Geen toegang')
  let body='';req.setEncoding('utf8');for await(const s of req){body+=s;if(body.length>400000)throw Error('Te lang')}
- let {op,id,team,task,model,build,auto,limit,memory,attachments=[],items,key}=JSON.parse(body),j=jobs.find(x=>x.id===id)||(op==='open'?history().find(x=>x.id===id):null)
+ let {op,id,team,task,model,build,auto,limit,memory,attachments=[],items,key,approved,selection,scope}=JSON.parse(body),j=jobs.find(x=>x.id===id)||(op==='open'?history().find(x=>x.id===id):null)
  if(typeof task==='string'&&op!=='gemini'&&require('./vault.cjs').scrub(task)!==task)throw Error('Gebruik de koppeling in AI-netwerk voor sleutels. Verwijder de sleutel uit je bericht.')
+ if(op==='fleet')return send(await fleet.status(true))
+ if(op==='strategy'){
+  if(id!=='default'&&!allJobs().some(row=>!row.rootId&&row.id===id))throw Error('Project niet gevonden.')
+  return send(fleet.prefs.set(id,items))
+ }
+ if(op==='fileAction')return send(projectFiles.action({id,key,items}))
  if(op==='atlas')return send(atlas.action(allJobs(),{id,key,task,memory}))
  if(op==='enqueue'&&Array.isArray(items)&&items.some(t=>typeof t==='string'&&require('./vault.cjs').scrub(t)!==t))throw Error('Verwijder de sleutel uit de wachtrijopdracht.')
- if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op))return send(projects.action({op,id,task,items,key,build}))
+ if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op))return send(projects.action({op,id,task,items,key,build,approved,selection,scope}))
  if(['sources','propose','apply'].includes(op))return send(await workshop({op,id,task,model,key,items}))
  if(op==='gemini'){
- if(key===''){vault.write('gemini','');geminiKey='';return send(false)}
+ if(key===''){vault.write('gemini','');geminiKey='';fleet.invalidate();return send(false)}
  if(typeof key!=='string'||!/^[-_A-Za-z0-9.]{20,250}$/.test(key))throw Error('Controleer je Gemini API-sleutel.')
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite',{headers:{'x-goog-api-key':key},signal:AbortSignal.timeout(12000)})
  if(!r.ok)throw Error('Google kon deze sleutel niet bevestigen. HTTP '+r.status)
- vault.write('gemini',key);geminiKey=key;return send(true)
+ vault.write('gemini',key);geminiKey=key;fleet.invalidate();return send(true)
  }
  if(op==='routing'){routing.set(model,id);return send(routing.modeFor({id}))}
  if(op==='refreshUsage')return send(await meter.check(2000))
@@ -312,6 +337,9 @@ const server=http.createServer(async(req,res)=>{
  const q=await meter.check(2000)
  const next=chat.follow(allJobs(),id,task,build===true,base)
  const mode=routing.modeFor(next)
+ next.approved=approved===true
+ if(selection?.length){if(!Array.isArray(selection)||selection.length>6||selection.some(n=>typeof n!=='string'))throw Error('Kies maximaal zes bestanden.');next.files=selection}
+ if(scope){projectFiles.pathFor(next.rootId,scope);next.folder=scope}
  if(/^\/canva(?:\s|$)/i.test(next.task)){
   if(next.edit||attachments?.length||!next.task.slice(6).trim())throw Error('Typ /canva met je opdracht in de gewone chat zonder bijlagen.')
   next.canva=true;next.team[0].model='gpt-6.1-sol';next.team[0].name='Canva'
@@ -322,11 +350,12 @@ const server=http.createServer(async(req,res)=>{
  if(next.media.length>1&&next.media.some(m=>m.video))throw Error('Stuur een video apart.')
  if(!next.edit)next.team[0].model='gpt-6.1-terra'
  }
+ if(running.has(id))throw Error('De vorige stap wordt nog afgesloten.')
+ if(prepareTeam(next)){jobs.unshift(next);run(next);return send(next.id)}
  const alternatives=next.edit||next.canva?[]:answers.options(mode,!!geminiKey,next.media?.some(m=>!m.document),q.hold,task)
  if(alternatives.length){
  next.team[0].model=alternatives[0];next.localReason=q.hold?'Codex tijdelijk niet beschikbaar':'Projectvraag'
  }else if(q.hold)throw Error(q.reason)
- if(running.has(id))throw Error('De vorige stap wordt nog afgesloten.')
  if(!desktop.exe&&next.edit)next.team[0].model='gpt-6.1-sol'
  projects.prepare(next);jobs.unshift(next);run(next);return send(next.id)
  }
@@ -339,7 +368,8 @@ const server=http.createServer(async(req,res)=>{
  }else if(op==='start'){
  if(build===true&&(!team.every(a=>models.slice(0,models.indexOf('Claude')).includes(a.model))||(!auto&&team.filter(a=>a.name==='Developer').length!==1)))throw Error('Kies voor elke agent een ChatGPT-model en behoud één Developer.')
  if(!task.trim()||task.length>36000||team.length>10||team.length<3)throw Error('Controleer opdracht en team')
- if(team.some(a=>codexModel(a.model))){
+ const integrated=auto===true&&build===true
+ if(!integrated&&team.some(a=>codexModel(a.model))){
  const q=await meter.check(2000)
  if(q.hold)throw Error(q.reason)
  }
@@ -352,19 +382,19 @@ const server=http.createServer(async(req,res)=>{
  fs.mkdirSync(j.project,{recursive:true})
  j.team.forEach((a,i)=>a.stage=i===0?0:i===j.team.length-1?4:a.name==='Developer'?2:a.name==='Tester'?3:1)
  }
- if(j.project&&auto===true)parallel.setup(j,limit,memory)
+ if(integrated){j.edit=true;j.memory=memory===true;j.approved=approved===true;prepareTeam(j)}
  jobs.unshift(j);run(j)
  }else if(op==='pause'&&j.state==='Bezig')j.state='Gepauzeerd'
  else if(op==='stop'&&['Bezig','Gepauzeerd','Fout'].includes(j.state)){j.state='Gestopt';running.get(id)?.abort();j.team.forEach(a=>{if(['Wacht','Bezig'].includes(a.state))a.state='Gestopt'})}
  else if(op==='resume'&&!running.has(id)&&['Gepauzeerd','Fout'].includes(j.state)){
- if(j.team.some(a=>codexModel(a.model))||codexModel(model)){
+ if(!j.council&&(j.team.some(a=>codexModel(a.model))||codexModel(model))){
  const q=await meter.check(2000)
  if(q.hold)throw Error(q.reason)
  if(running.has(id)||!['Gepauzeerd','Fout'].includes(j.state))throw Error('Status veranderd')
  }
  if(allJobs().find(x=>chat.rootId(x)===chat.rootId(j))?.id!==id)throw Error('Alleen de laatste stap kan worden hervat.')
  if(j.rootId)chat.validate(j,base)
- if(j.project&&model&&!models.slice(0,models.indexOf('Claude')).includes(model))throw Error('Kies een ChatGPT-model voor bouwen.')
+ if(!j.council&&j.project&&model&&!models.slice(0,models.indexOf('Claude')).includes(model))throw Error('Kies een ChatGPT-model voor bouwen.')
  for(let a of j.team)if(a.state==='Fout'){if(models.includes(model))a.model=model;a.state='Wacht';delete a.error}
  run(j)
  }else throw Error('Ververs de pagina en probeer opnieuw')
