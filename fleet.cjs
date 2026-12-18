@@ -18,6 +18,7 @@ function createPreferences(dir){
   const next={...config},value={...config[id]}
   for(const [key,v] of Object.entries(changes)){
    if(key==='mode'&&['all','auto','one','offline'].includes(v)||key==='access'&&['always','ask','read'].includes(v)||key==='interview'&&['auto','always'].includes(v))value[key]=v
+   else if(key==='model'&&typeof v==='string'&&v.length>0&&v.length<=120&&!/[\x00-\x1f<>]/.test(v))value.model=v
    else if(key==='excluded'&&Array.isArray(v)&&v.length<100&&v.every(m=>typeof m==='string'&&m.length<120))value[key]=[...new Set(v)]
    else if(key==='inherit'&&v===true&&id!=='default')delete next[id]
    else throw Error('Onbekende teaminstelling.')

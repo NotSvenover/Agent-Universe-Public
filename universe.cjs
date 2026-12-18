@@ -170,7 +170,7 @@ function prepareTeam(j){
  if(j.edit&&settings.access==='ask'&&!j.approved)throw Error('Bevestig de wijziging of kies Altijd toegang in AI-netwerk.')
  if(intake.prepare(j,settings))return true
  if(!council.configure(j,settings))return false
- j.preferred=routing.modeFor(j)
+ j.preferred=settings.model||routing.modeFor(j)
  return true
 }
 const projects=require('./projects.cjs')({dir,base,chat,jobs,history,running,meter,save,run,desktop,prepareTeam,prefs:fleet.prefs})
@@ -267,7 +267,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.url==='/favicon.ico'&&req.method==='GET'){res.statusCode=204;return res.end()}
  if(req.headers.host!==url.host||!req.url.startsWith(token))throw Error('Geen toegang')
  last=Date.now()
- if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>['network.html','constellation.html','memory.html','workspace.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
+ if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>['network.html','constellation.html','memory.html','workspace.html','network-studio.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
 
  if(req.method==='GET'&&req.url===token+'/atlas')return send(atlas.view(allJobs()))
  if(req.method==='GET'&&req.url.startsWith(token+'/atlas/image/')){
