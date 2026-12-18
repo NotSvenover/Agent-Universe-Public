@@ -83,6 +83,7 @@ function excerpt(s,n){
 }
 function failure(e){
  const s=String(e?.message||'')
+ if(/dagbudget|reserve voor vandaag/i.test(s))return 'Dagbudget beschermd'
  if(/reserve|codex.*limiet|tegoed/i.test(s))return 'Codex-reserve'
  if(/interview|verduidelijk/i.test(s))return 'Verduidelijking nodig'
  if(/timed out|timeout|time.out|tijds/i.test(s)||e?.name==='TimeoutError')return 'Tijd verstreken'
@@ -134,9 +135,9 @@ async function pool(items,n,live,run){
  }))
 }
 function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,remember}){
- const codexControllers=new Set()
+ const codexControllers=new Map()
  function protect(q){
-  if(q.hard)for(const ctrl of codexControllers)ctrl.abort(Error('Codex-reserve'))
+  if(q.hard)for(const [ctrl,j] of codexControllers)if(!meter.view||meter.view(q,j).hard)ctrl.abort(Error(q.dayOnly?'Codex-reserve voor vandaag':'Codex-reserve'))
  }
  async function run(j){
   if(running.has(j.id))return
@@ -149,9 +150,9 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
    const timeout=AbortSignal.timeout(limit),stop=new AbortController()
    if(codex(model)){
     if(blocked)throw Error('Codex-reserve')
-    const q=await meter.check(3000)
-    if(q.hold)throw Error('Codex-reserve')
-    codexControllers.add(stop)
+    const q=await meter.check(1500,j)
+    if(q.hold)throw Error('Stap nog niet gestart. '+(q.reason||'Codex-reserve'))
+    codexControllers.set(stop,j)
    }
    const signal=AbortSignal.any([ctrl.signal,timeout,stop.signal])
    try{
@@ -170,7 +171,9 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
    if(j.edit&&prefs.access==='ask'&&!j.approved)throw Error('Geef eerst toestemming voor het aanpassen van bestanden.')
    dirPath=j.project?files.pathFor(root,j.folder):null
    snapshot=source.select(dirPath,j.task,j.files,j.edit)
-   const inventory=await fleet.status(false,c.mode==='offline')
+   const inventory=await fleet.status(false,c.mode==='offline',j)
+   if(inventory.quota?.dayOnly)c.daySkipped=true
+   else delete c.daySkipped
    if(!live())return
    const vision=!!images(j).length
    const active={mode:c.mode,excluded:[...new Set([...c.excluded,...prefs.excluded])]}
@@ -216,7 +219,7 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
    let answer
    for(const m of choices){
     if(ctrl.signal.aborted)return
-    if(codex(m)&&(blocked||meter.get().hold))continue
+    if(codex(m)&&(blocked||meter.get(j).hold)){if(meter.get(j).dayOnly)c.daySkipped=true;continue}
     leader.model=m;save()
     const write=j.edit&&codex(m),patch=j.edit&&!write
     try{

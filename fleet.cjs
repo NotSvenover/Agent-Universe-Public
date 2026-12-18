@@ -91,7 +91,7 @@ function describe({available,quota,gemini,copilot,offline,extras,catalog}){
  }
  const cx=catalog.filter(m=>codex(m)&&available?.includes(m))
  const known=quota.windows?.length>0
- group('codex','Codex',!known?'Meting ontbreekt':quota.hold?'Reserve actief':!cx.length?'Modellen niet bereikbaar':'Gekoppeld',known?quota.remaining+'% over · reserve '+quota.reserve+'%':'Verbinding controleren',cx,known&&!quota.hold)
+ group('codex','Codex',!known?'Meting ontbreekt':quota.dayOnly?'Dagbudget beschermd':quota.hold?'Reserve actief':!cx.length?'Modellen niet bereikbaar':'Gekoppeld',known?quota.remaining+'% over · reserve '+quota.reserve+'%':'Verbinding controleren',cx,known&&!quota.hold)
  const q=copilot?.chat
  const hasCapacity=!!q&&(q.isUnlimitedEntitlement||q.hasQuota!==false&&q.remainingPercentage!==0&&(!q.entitlementRequests||q.usedRequests<q.entitlementRequests))
  group('pilot','Copilot',!q?'Aanmelding controleren':hasCapacity?'Gekoppeld':'Limiet bereikt',!q?'Aanmelden Copilot.cmd':q.isUnlimitedEntitlement?'Onbeperkt':Number.isFinite(q.remainingPercentage)?q.remainingPercentage+'% over':'Chat beschikbaar',q?[pilot]:[],hasCapacity)
@@ -104,13 +104,13 @@ function create({catalog,meter,key,dir}){
  const prefs=createPreferences(dir)
  let pending,at=0
  function invalidate(){pending=null}
- async function status(fresh=false,offlineOnly=false){
+ async function status(fresh=false,offlineOnly=false,j){
   if(offlineOnly)return {models:[...localModels(),...await ollama()],lanes:local.stats(),at:Date.now()}
   if(!pending||Date.now()-at>(fresh?3000:180000)){
    at=Date.now()
    pending=Promise.all([listCodex(),google(key()),measure.copilot(fresh),ollama()]).then(([available,gemini,copilot,extras])=>({available,gemini,copilot,extras,at}))
   }
-  const [values,quota]=await Promise.all([pending,meter.check(fresh?1500:15000)])
+  const [values,quota]=await Promise.all([pending,meter.check(fresh?1500:15000,j)])
   return {...describe({...values,quota,offline:localModels(),catalog}),at:values.at,lanes:local.stats()}
  }
  return {status,prefs,invalidate}
