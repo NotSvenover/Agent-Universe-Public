@@ -16,7 +16,7 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
  const latest=r=>all().find(j=>chat.rootId(j)===r)
  const visible=()=>all().filter(j=>!store.removed.includes(chat.rootId(j)))
  const state=()=>({trash:store.removed.map(project).filter(Boolean).map(j=>({id:j.id,title:chat.name(j)})),waiting:store.waiting,queuePaused:store.paused})
- function action({op,id,task,items,key,build,approved,selection,scope}){
+ function action({op,id,task,items,key,build,approved,selection,scope,interview,intent}){
   if(op==='create'){
    if(!task?.trim()||task.length>60)throw Error('Kies een naam van maximaal 60 tekens.')
    const id=uuid(),project=p.join(base,'Projecten',id)
@@ -40,7 +40,7 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
    if(selection&&(!Array.isArray(selection)||selection.length>6||selection.some(n=>typeof n!=='string')))throw Error('Ongeldige bestanden.')
    const seen=new Set(store.waiting.filter(x=>x.root===id&&x.edit===(build!==false)).map(x=>x.task.trim()))
    for(const t of items){if(seen.has(t.trim()))throw Error('Deze opdracht staat al in de wachtrij.');seen.add(t.trim())}
-   const existing=store.waiting.some(x=>x.root===id);for(const text of items)store.waiting.push({key:uuid(),root:id,task:text,edit:build!==false,approved:approved===true,files:selection,folder:scope})
+   const existing=store.waiting.some(x=>x.root===id);for(const text of items)store.waiting.push({key:uuid(),root:id,task:text,edit:build!==false,approved:approved===true,files:selection,folder:scope,interview:interview===true,explicitAsk:intent==='ask'})
    if(!existing)store.paused=store.paused.filter(x=>x!==id)
   }else if(op==='dequeue')store.waiting=store.waiting.filter(x=>x.root!==id||x.key!==key)
   else if(op==='holdQueue'){if(!store.paused.includes(id))store.paused.push(id)}
@@ -63,7 +63,7 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
     if(q.hold&&!prepareTeam)continue
     if(!store.waiting.includes(item)||store.paused.includes(r)||latest(r)?.id!==prev.id)continue
     const j=chat.follow(visible(),prev.id,item.task,item.edit!==false,base)
-    j.queueKey=item.key;j.approved=item.approved;j.files=item.files;j.folder=item.folder
+    j.queueKey=item.key;j.approved=item.approved;j.files=item.files;j.folder=item.folder;j.interviewRequested=item.interview;j.explicitAsk=item.explicitAsk
     if(!prepareTeam?.(j))prepare(j)
     jobs.unshift(j);save()
     store.waiting=store.waiting.filter(x=>x!==item);commit()

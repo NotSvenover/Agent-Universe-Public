@@ -23,7 +23,7 @@ module.exports=({allJobs,base,chat,counters,localAI,dir,running,save})=>{
   const list=allJobs(),root=self?{project:__dirname,id}:list.find(j=>j.id===id&&!j.rootId)
   if(!root?.project)throw Error('Kies een project met bestanden.')
   if(!self)chat.validate(root,base)
-  const names=self?['index.html','network.html','memory.html','constellation.html','memory.cjs','universe.cjs','chat.cjs','answers.cjs','routing.cjs','team.cjs','local-ai.cjs','usage.cjs','measure.cjs','projects.cjs','parallel.cjs','workshop.cjs','media-chat.cjs','telemetry.cjs','documents.cjs'].filter(n=>{
+  const names=self?['index.html','network.html','memory.html','constellation.html','workspace.html','memory.cjs','insights.cjs','council.cjs','project-files.cjs','interview.cjs','fleet.cjs','worker-pool.cjs','universe.cjs','chat.cjs','answers.cjs','routing.cjs','team.cjs','local-ai.cjs','usage.cjs','measure.cjs','projects.cjs','parallel.cjs','workshop.cjs','media-chat.cjs','telemetry.cjs','documents.cjs'].filter(n=>{
    const st=fs.lstatSync(p.join(__dirname,n),{throwIfNoEntry:false})
    return st?.isFile()&&st.nlink===1
   }):files(root.project)

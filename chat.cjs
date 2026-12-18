@@ -16,7 +16,7 @@ function follow(all,id,task,edit,base){
  validate(root,base)
  const latest=all.find(j=>rootId(j)===root.id)
  if(latest.id!==id)throw Error('Er is een nieuwer bericht. Bekijk eerst de laatste reactie.')
- if(['Bezig','Gepauzeerd'].includes(latest.state)&&!(latest.legacy&&latest.state==='Gepauzeerd'))throw Error('Wacht op de reactie of stop eerst de lopende stap.')
+ if(['Bezig','Gepauzeerd','Wacht op jou'].includes(latest.state)&&!(latest.legacy&&latest.state==='Gepauzeerd'))throw Error('Wacht op de reactie of stop eerst de lopende stap.')
  if(edit&&!root.project)throw Error('Deze advieschat heeft geen projectmap.')
  const role=edit?'Werk de bestaande bestanden bij volgens de laatste vraag. Controleer het resultaat en noem je wijzigingen.':'Beantwoord de vraag zonder bestanden te wijzigen.'
  const model=edit?'gpt-6.2-sol':'gpt-6-luna'
