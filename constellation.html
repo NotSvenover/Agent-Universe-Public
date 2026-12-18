@@ -470,7 +470,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const priority=['Manager','Developer','Assistent','Assistant','Onderzoeker','Designer','Tester','Analist']
   const score=g=>g.id===role?1000:g.busy?900:senders.has(g.id)?850:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
   const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
-  const compactBrain=current==='brain'&&scale<175
+  const compactBrain=current!=='picture'&&scale<175
   for(const g of agents)g.busy=active.has(g.id)
   if(compactBrain)regions.push({left:originX-scale*1.25,top:originY-scale,right:originX+scale*1.25,bottom:originY+scale})
   const seats=compactBrain?[...agents].sort((a,b)=>score(b)-score(a)).filter((g,i)=>i<capacity||senders.has(g.id)||g.busy||role===g.id).sort((a,b)=>a.i-b.i):[]
@@ -480,7 +480,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(compactBrain&&seats.includes(g)){
     const blend=clamp((175-scale)/42,0,1)
     const angle=tau*seats.indexOf(g)/max(1,seats.length)-tau/4
-    const radius=max(58,scale*1.28+25)
+    const radius=max(58,scale*(current==='brain'||current==='body'?1.28:1.55)+25)
     x+=blend*(originX+radius*cos(angle)-x)*.91
     y+=blend*(originY+radius*sin(angle)-y)*.91
    }
@@ -491,7 +491,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(const g of agents)if((g.count||g.busy||role===g.id)&&(!role||role===g.id))glow(g.x,g.y,clamp(scale*.6,85,304),g.color,.088)
   for(const item of records){
    if(item.i>=limit)break
-   const {row,group,h,pos}=item,drift=current==='brain'?0:.007*sin(h%257+time*.46)
+   const {row,group,h,pos}=item,drift=current!=='picture'?0:.007*sin(h%257+time*.46)
    let [x,y,z]=project(pos,item.dx+drift,item.dy+drift*.7,item.dz)
    const hit=(!role||group.id===role)&&(!matching||matching.has(row.key))
    Object.assign(item,{x,y,z,hit})
@@ -637,7 +637,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
   // Constant area per memory until the cloud approaches the viewport.
   const extent=max(18,base),natural=sqrt(18**2+60*limit)
-  scale=zoom*(current==='brain'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
+  scale=zoom*(current!=='picture'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
   transform()
   if(focusItem){
    originX=originY=0
@@ -648,7 +648,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   }
   panX+=(toX-panX)*step;panY+=(toY-panY)*step
   originX=centerX+panX;originY=centerY+panY
-  const hide=current==='brain'
+  const hide=current!=='picture'
   if(field.hidden!==hide)field.hidden=hide
   if(hide)field.style.setProperty('display','none','important')
   else{field.style.display='';dust()}
