@@ -4,15 +4,33 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {spawn}=require('node:child_process'),{once}=require('node:events')
 const {createInterface}=require('node:readline')
 const {randomUUID}=require('node:crypto')
-async function fixture(t){
+async function fixture(t,daily=false){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'universe-http-'))
  // The fixture uses no account, quota or GPU. It writes only to a unique, temporary project.
  const script=String.raw`
- const q={at:Date.now(),windows:[],hold:true,hard:true,reason:'Test zonder Codex',reserve:5}
  const usage=require('./usage.cjs'),createMeter=usage.create
- usage.create=(dir,notify)=>createMeter(dir,notify,async()=>({}))
+ const today=process.env.MOCK_BUDGET==='1'
+ const end=Math.floor(Date.now()/1000)+604800
+ usage.create=(dir,notify)=>createMeter(dir,notify,async()=>today?{rateLimits:{primary:{usedPercent:14,windowDurationMins:10080,resetsAt:end}}}:{})
  const f=require('./fleet.cjs')
- f.create=({dir})=>({prefs:f.createPreferences(dir),status:async()=>({models:['Qwen 3 4B','Gemma 3 4B'],families:[],quota:q}),invalidate(){}})
+ f.create=({dir,meter})=>({prefs:f.createPreferences(dir),status:async(a,b,j)=>{
+  const quota=await meter.check(1000,j)
+  return {models:[...(!quota.hold?['gpt-6.1-sol']:[]),'Qwen 3 4B','Gemma 3 4B'],families:[],quota}
+ },invalidate(){}})
+ if(today){
+  const cp=require('node:child_process'),{PassThrough}=require('node:stream'),{EventEmitter}=require('node:events')
+  cp.spawn=(exe,args)=>{
+   if(!args.includes('gpt-6.1-sol'))throw Error('Geen extern proces toegestaan in deze test.')
+   const c=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()})
+   c.stdin.resume()
+   setImmediate(()=>{
+    c.stdout.end(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'Voorbeeld van het gezamenlijke eindantwoord.'}})+'\n')
+    c.stderr.end()
+    c.emit('close',0)
+   })
+   return c
+  }
+ }
  require('./local-ai.cjs').generate=async(model,input,signal,plan)=>{
   if(plan==='brief')return 'Dit tijdelijke advies wordt niet opgeslagen.'
   if(plan==='patch')return JSON.stringify({find:'',replace:'score = 7\n'})
@@ -20,7 +38,7 @@ async function fixture(t){
  }
  require('./universe.cjs')
  `
- const proc=spawn(process.execPath,['-e',script],{cwd:__dirname,env:{...process.env,GEMINI_API_KEY:'',UNIVERSE_DATA:dir},windowsHide:true})
+ const proc=spawn(process.execPath,['-e',script],{cwd:__dirname,env:{...process.env,GEMINI_API_KEY:'',UNIVERSE_DATA:dir,MOCK_BUDGET:daily?'1':''},windowsHide:true})
  let err=''
  proc.stderr.on('data',b=>err+=String(b).slice(-200))
  t.after(async()=>{
@@ -82,4 +100,24 @@ test('Eerst interview, dan gezamenlijk antwoord zonder Codex en alleen het kernp
  assert.equal(ready.team.at(-1).sources.length,1)
  assert.deepEqual((await get('atlas')).rows.map(r=>r.text),['De standaardkleur voor dit logo is paars.'])
  await action({op:'respond',id:turn,items},400)
+})
+test('De chat mag precies één keer boven de daggrens. De volgende opdracht blijft bij andere modellen.',{timeout:17000},async t=>{
+ const {action,get}=await fixture(t,true)
+ const project=await action({op:'create',task:'Budget'})
+ const q=await get('usage')
+ assert.equal(q.daily.used,14)
+ assert.equal(q.hold,true)
+ let id=project
+ const message=extra=>({op:'chat',id,task:'Welke kleur heeft een sappige mandarijn?',intent:'ask',...extra})
+ await action(message({codexOnce:'2020-01-01'}),400)
+ for(const allow of [false,true,false]){
+  id=await action(message(allow?{codexOnce:q.daily.day}:{}))
+  for(let i=0;i<100&&(await get('state')).busy.length;i++)await new Promise(r=>setTimeout(r,20))
+  const job=(await get('state')).jobs.find(j=>j.id===id)
+  assert.equal(job.state,'Klaar')
+  assert.equal(job.team.some(a=>a.model.startsWith('gpt-')),allow)
+  assert.equal(job.team.at(-1).model==='gpt-6.1-sol',allow)
+  assert.equal(job.codexOnce,undefined)
+  assert.ok((await get('usage')).hold)
+ }
 })

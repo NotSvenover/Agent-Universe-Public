@@ -97,3 +97,31 @@ test('Eenmalige toestemming geldt alleen voor de actuele opdracht en verliest va
  assert.equal(meter.get(b).hard,true)
  assert.equal(calls,1)
 })
+
+test('Een latere start herkent eerder accountverbruik vandaag en negeert vreemde vensters en prompts',async t=>{
+ const root=temp(t),folder=path.join(root,'sessions','2026','11','25')
+ fs.mkdirSync(folder,{recursive:true})
+ const now=Date.now(),start=day.bounds(now).start,first=start+hr
+ const current=start+8*hr,weekly=w(45,start+2*86400000)
+ const row=(time,n,reset=weekly.reset,id='codex')=>JSON.stringify({timestamp:new Date(time).toISOString(),
+  payload:{type:'token_count',rate_limits:{limit_id:id,secondary:{window_minutes:10080,used_percent:n,resets_at:reset/1000}}}})
+ const write=(file,lines)=>{
+  const name=path.join(folder,file+'.jsonl')
+  fs.writeFileSync(name,lines.join('\n'))
+  fs.utimesSync(name,current/1000,current/1000)
+ }
+ write('z',[row(start-1,5),row(first-90,6,weekly.reset,'other'),row(first-80,8,weekly.reset+61000),
+  'onleesbaar','{"payload":{"type":"user_message","text":"privébericht"}}',row(first,31,weekly.reset+2000),row(first+hr,40)])
+ write('a',[row(first+800,32)])
+ const ledger=day.create(root)
+ let calls=0
+ const history=(...args)=>{calls++;return require('./account-baseline.cjs').firstToday(...args,root)}
+ const q=await ledger.readAccount(weekly,current,history)
+ assert.equal(q.used,14)
+ assert.equal(q.since,first)
+ assert.ok(q.partial&&q.hard)
+ const next=await day.create(root).readAccount({...weekly,left:54},current+5000,history)
+ assert.equal(next.used,15)
+ assert.equal(calls,1)
+ assert.ok(!fs.readFileSync(path.join(root,'codex-day.json'),'utf8').includes('privébericht'))
+})

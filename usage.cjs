@@ -40,6 +40,7 @@ function parse(result,reserve){
 const day=require('./daily-budget.cjs')
 function create(dir,notify,read=account){
  const ledger=day.create(dir),exceptions=new WeakMap()
+ const history=read===account&&!process.env.UNIVERSE_DATA?require('./account-baseline.cjs').firstToday:null
  let active=0
  function view(q,j){
   if(!j||!q.dayOnly||!q.daily||q.daily.reset<=Date.now()||exceptions.get(j)!==q.daily.day)return q
@@ -69,10 +70,10 @@ function create(dir,notify,read=account){
  function check(age=0,j){
   if(flight)return flight.then(q=>view(q,j))
   if(last&&Date.now()<last.daily?.reset&&Date.now()-last.at<age&&last.reserve===reserve&&last.windows.every(w=>w.reset>Date.now()))return Promise.resolve(view(last,j))
-  flight=Promise.resolve().then(read).then(d=>parse(d,reserve)).then(q=>{
+  flight=Promise.resolve().then(read).then(d=>parse(d,reserve)).then(async q=>{
    const week=q.windows.find(w=>w.minutes===day.weekMinutes)
    if(!week)return {...q,hold:true,hard:true,reason:'Weekmeting ontbreekt. Andere AI’s kunnen verder.'}
-   try{return day.combine(q,ledger.read(week,q.at))}
+   try{return day.combine(q,await ledger.readAccount(week,q.at,history))}
    catch{return {...q,hold:true,hard:true,reason:'Dagmeting niet beschikbaar. Controleer de pc-klok en de lokale opslag.'}}
   }).catch(unknown).then(v=>{last=v;notify(v);return v}).finally(()=>flight=null)
   return flight.then(q=>view(q,j))
