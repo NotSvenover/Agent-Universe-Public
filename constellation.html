@@ -214,9 +214,13 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const d=x*m[2]+y*m[5]+z*m[8],size=scale*4/(4-.68*d)
   return [originX+(x*m[0]+z*m[6])*size,originY+(x*m[1]+y*m[4]+z*m[7])*size,d]
  }
+ function knowledgeFraction(){
+  const points=growth?limit:records.length
+  return current==='brain'?points/(points+180):1
+ }
  function dust(){
   const pointSize=current==='brain'?1.15:1
-  const alpha=(matching||role||selection ? .48:1)*(growth ? .34+.66*limit/max(1,records.length):1)
+  const alpha=(current==='brain'?.13+.32*knowledgeFraction():1)*(matching||role||selection ? .48:1)*(growth ? .34+.66*limit/max(1,records.length):1)
   if(gl){
    gl.viewport(0,0,field.width,field.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)
    gl.uniformMatrix3fv(u.rotation,false,matrix);gl.uniform2f(u.size,width,height)
@@ -351,7 +355,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(x<-24||y<-24||x>width+24||y>height+24)continue
    const focus=selection===row.key||item===hover||growth&&item.i===limit-1
    const a=focus?1:!hit ? .11:clamp(.72+z*.37+.14*sin(time*1.35+h%543),.24,1)
-   const radius=clamp(.82+.34*z+(h%37)/32+.57*Math.log2(1+row.used)+(row.pinned ? .85:0),.5,4.2)*min(2.2,sqrt(zoom))
+   const radius=clamp(1.16+.34*z+(h%37)/32+.57*Math.log2(1+row.used)+(row.pinned ? .85:0),.5,4.2)*min(2.2,sqrt(zoom))
    const r=(focus?max(3.2,radius*1.4):radius)*clamp(scale/320,.55,1)
    const color=group.color
    if(hit&&(focus||radius>1.17||item.i%3===0))glow(x,y,r*(focus?9:5.7),color,a*(focus?1:.6))
@@ -476,7 +480,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   cardShift+=(shift-cardShift)*step
   centerX=(width+reserve)/2+cardShift;centerY=height*.5+(height<370?4:0)
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
-  scale=max(18,base)*zoom
+  scale=max(18,base)*zoom*(current==='brain'?.62+.38*knowledgeFraction():1)
   transform()
   if(focusItem){
    originX=originY=0

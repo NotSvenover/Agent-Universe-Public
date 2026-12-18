@@ -276,7 +276,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   </div>
   <div class="amLegend">
    <button class="amScope" id="amScope" data-am="scope"><span>Alle projecten</span>${icon('down')}</button>
-   <div id="amAgents"></div>
+   <div class="amTiny" style="padding:3px 0 8px" id="amGrowthCount"></div><div id="amAgents"></div>
    <div class="amLegendFoot amTiny"><div id="amCount"></div><div id="amHint">Groter bij vaker gebruik.</div></div>
   </div>
   <div class="amTools">
@@ -446,8 +446,9 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   scene.update(rows,groups,edges);scene.activity(liveNames)
   legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.label}</small></span><em>${g.work.length?'':fmt(g.count)}</em></button>`).join('')
   Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
+  Q('#amGrowthCount').textContent=fmt(groups.length)+' rollen · '+fmt(rows.length)+' kernpunten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
-  Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · klik op een agent':'Groter bij vaker gebruik.'
+  Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · klik op een agent':'Heldere punten zijn herinneringen. De achtergrond tekent de vorm.'
   empty.hidden=rows.length>0||!!view||activeJobs.length>0
   if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button(jobs.length?'add':'new',jobs.length?'Onthoud iets':'Nieuw project','isLight')}`
   if(param&&view==='detail'&&!keys.has(param))close()
