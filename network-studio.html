@@ -262,7 +262,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
  let panel='overview',filter='',service='',target='',currentRoot='',snapshot=null,totals=null,limits=null
  let loading=false,writing=false,updated=0,stale=false
  const latestQuota=()=>currentQuota?.at>=(snapshot?.quota?.at||0)?currentQuota:snapshot?.quota||currentQuota||{}
- const modelName=m=>m==='Gemini'?'Gemini 3.1 Flash-Lite':String(m||'')
+ const modelName=m=>m==='GitHub Copilot'?'Copilot · Auto':m==='Gemini'?'Gemini 3.1 Flash-Lite':String(m||'')
  const families=()=>{
   const models=snapshot?.families||[]
   const all=models.map(x=>({...x,models:[...x.models]}))
@@ -390,7 +390,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    if(p){
     body+=metric('Beschikbaar',p.unlimited?'Onbeperkt':Number.isFinite(p.left)?fmt(p.left)+'%':'Onbekend')+
      (Number.isFinite(p.max)&&!p.unlimited?metric('Gebruikte chatverzoeken',fmt(p.used)+' / '+fmt(p.max)):'')+
-     (p.reset?metric('Reset',date(p.reset)):'')+'<small>De aanmelding en het chattegoed komen van GitHub Copilot. De limiet staat los van Codex.</small>'
+     (p.reset?metric('Reset',date(p.reset)):'')+'<small>Auto laat GitHub kiezen. Universe toont extra varianten alleen als Copilot ze voor dit account zonder meerkosten aanbiedt.</small>'
    }else body+='<small>Open Aanmelden Copilot.cmd in je Universe-map en vernieuw de verbindingen.</small>'
    body+='<a href="https://github.com/settings/billing" target="_blank" rel="noreferrer">Verbruik bij GitHub ↗</a>'
   }else if(f.id==='gemini'){
