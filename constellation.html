@@ -470,17 +470,29 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  M28 -89 Q43 -77 29 -61 Q19 -52 35 -43 M62 -76 Q55 -64 67 -53 Q77 -46 60 -30
  M91 -57 Q77 -38 95 -29 Q102 -19 87 -10 M116 24 Q91 8 77 19 Q56 24 61 4 Q61 -10 73 -15
  M39 45 Q60 39 85 48 M37 54 Q62 48 81 57 M44 64 Q63 59 74 65`)
+ function profile(){
+  return clamp((abs(matrix[0])-.76)*6,0,1)*clamp((abs(matrix[4])-.8)*7,0,1)
+ }
+ function memoryPosition(pos,dx,dy,dz){
+  const p=project(pos,dx,dy,dz)
+  if(current!=='brain'||!scale)return p
+  const side=profile(),u=(p[0]-originX)/scale,v=(p[1]-originY)/scale
+  const lower=v>.44&&u*matrix[0]<0?.32+.08*(v-.44):v*.86-.045
+  p[0]-=side*u*scale*.14
+  p[1]+=side*scale*(lower-v)
+  return p
+ }
  function outline(){
   if(current!=='brain'||!scale)return
   ctx.save()
   ctx.translate(originX,originY)
   const unit=scale/100
-  ctx.scale(unit*matrix[0],unit*matrix[4])
+  ctx.scale(unit*Math.sign(matrix[0]||1),unit*Math.sign(matrix[4]||1))
   ctx.lineJoin='round';ctx.lineCap='round'
   ctx.strokeStyle='#9cc8ff';ctx.fillStyle='#457dc3'
-  ctx.globalAlpha=.065*t;ctx.fill(cortexLines)
-  ctx.globalAlpha=.66*t;ctx.lineWidth=1.3/unit;ctx.stroke(cortexLines)
-  ctx.globalAlpha=.32*t;ctx.lineWidth=.85/unit;ctx.stroke(folds)
+  ctx.globalAlpha=.065*t*profile();ctx.fill(cortexLines)
+  ctx.globalAlpha=.66*t*profile();ctx.lineWidth=1.3/unit;ctx.stroke(cortexLines)
+  ctx.globalAlpha=.32*t*profile();ctx.lineWidth=.85/unit;ctx.stroke(folds)
   ctx.restore()
  }
  function renderItems(){
@@ -495,6 +507,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
   const compactBrain=current==='brain'&&scale<115
   for(const g of agents)g.busy=active.has(g.id)
+  if(compactBrain)regions.push({left:originX-scale*1.25,top:originY-scale,right:originX+scale*1.25,bottom:originY+scale})
   const seats=compactBrain?[...agents].sort((a,b)=>score(b)-score(a)).filter((g,i)=>i<capacity||senders.has(g.id)||g.busy||role===g.id).sort((a,b)=>a.i-b.i):[]
   for(const g of agents){
    const pos=current==='brain'?g.center:(hash(g.id)%total)
@@ -514,7 +527,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(const item of records){
    if(item.i>=limit)break
    const {row,group,h,pos}=item,drift=current==='brain'?0:.007*sin(h%257+time*.46)
-   let [x,y,z]=project(pos,item.dx+drift,item.dy+drift*.7,item.dz)
+   let [x,y,z]=memoryPosition(pos,item.dx+drift,item.dy+drift*.7,item.dz)
    const hit=(!role||group.id===role)&&(!matching||matching.has(row.key))
    Object.assign(item,{x,y,z,hit})
    group.shown++
@@ -586,7 +599,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    ctx.font='11px '+font
    candidates.sort((a,b)=>(b===main)-(a===main)||b.row.used-a.row.used||b.z-a.z)
    for(const item of candidates){
-    if(used>=(compactBrain&&!main&&!matching?0:zoom<=1.05?min(3,maxLabels):maxLabels))break
+    if(used>=(!main&&!matching&&zoom<=1.05?0:maxLabels))break
     const text=item.row.text.replace(/[#*_>'\r\n]/g,' ').replace(/\s+/g,' ').trim()
     const l=text.slice(0,Math.floor(w/6.4)).trim()+(text.length>w/6.4?'…':'')
     const y=Math.floor(item.y)-21,sz=ctx.measureText(l).width+11
@@ -664,8 +677,9 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   if(focusItem){
    originX=originY=0
    const i=focusItem
-   const p=i.row?project(i.pos,i.dx,i.dy,i.dz):project(current==='brain'?i.center:hash(i.id)%total)
+   const p=i.row?memoryPosition(i.pos,i.dx,i.dy,i.dz):project(current==='brain'?i.center:hash(i.id)%total)
    toX=-p[0];toY=-p[1]
+
   }
   panX+=(toX-panX)*step;panY+=(toY-panY)*step
   originX=centerX+panX;originY=centerY+panY
