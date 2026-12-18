@@ -46,7 +46,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    [[-.07,.087,.103,.091],[.10,.08,.105,.093],[.25,.066,.081,.098],[.40,.052,.060,.103],[.52,.059,.069,.115],[.69,.041,.045,.125],[.81,.033,.031,.13],[.86,.048,.116,.14],[.89,.049,.103,.14]]
   ]
   for(let i=0;i<n;i++){
-   const k=i*3,t=tau*random(),u=random(),v=random(),r=sqrt(u)
+   const k=i*3,t=tau*((i*.61803398875+.19)%1),u=(i*.41421356237+.37)%1,v=(i*.73205080757+.23)%1,r=sqrt(u)
    let x,y,z
    if(name==='planet'){
     const a=2*u-1,b=sqrt(1-a*a),radius=.89-.24*pow(v,11)
@@ -56,7 +56,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
      x=cos(t)*belt;z=sin(t)*belt;y=.17*z-.25*x+random()*.04
     }
    }else if(name==='galaxy'){
-    const a=t*.115+(i%4)*tau/4+r*5.7+(random()-.5)*.44/r
+    const a=(i%4)*tau/4+r*5.7+(random()-.5)*.22/max(.16,r)
     x=1.40*r*cos(a);z=1.24*r*sin(a)
     y=.48*z-.18*x+(v-.5)*(.4-.28*r)
    }else if(name==='hole'){
@@ -198,6 +198,32 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   split([...buckets.keys()].sort(),data.map((_,i)=>points[i%total]),0)
   return positions
  }
+ // Reuse each row's stable index through the morph. Partition the destination
+ // with the same weighted splits so every agent stays in one region.
+ let shapeMesh=null
+ function fitShape(){
+  if(!shapeMesh)return
+  const mesh=shapeMesh.slice(),buckets=new Map()
+  for(const item of records){
+   if(!buckets.has(item.group.id))buckets.set(item.group.id,[])
+   buckets.get(item.group.id).push(item.pos)
+  }
+  function place(names,ids,axis){
+   if(!names.length)return
+   if(names.length===1){
+    const slots=buckets.get(names[0]).sort((a,b)=>a-b)
+    ids.forEach((id,i)=>mesh.set(shapeMesh.subarray(id*3,id*3+3),slots[i]*3))
+    return
+   }
+   const mid=Math.floor(names.length/2),first=names.slice(0,mid)
+   const cut=first.reduce((n,name)=>n+buckets.get(name).length,0)
+   ids.sort((a,b)=>shapeMesh[3*a+axis]-shapeMesh[3*b+axis]||a-b)
+   place(first,ids.slice(0,cut),1-axis)
+   place(names.slice(mid),ids.slice(cut),1-axis)
+  }
+  place([...buckets.keys()].sort(),records.map((_,i)=>i%total),current==='body'?1:0)
+  to=mesh
+ }
  function populate(data,groups,connections){
   const grouped=new Map()
   agents=groups.map((g,i)=>{
@@ -258,6 +284,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    g.center=ids.reduce((a,b)=>distance(a)<distance(b)?a:b)
    g.anchor=Array.from(core.slice(3*g.center,3*g.center+3));g.pool=ids
   }
+  fitShape()
   indexByKey=new Map(records.map(r=>[r.row.key,r]))
   links=connections
   hover=null
@@ -470,17 +497,17 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const priority=['Manager','Developer','Assistent','Assistant','Onderzoeker','Designer','Tester','Analist']
   const score=g=>g.id===role?1000:g.busy?900:senders.has(g.id)?850:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
   const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
-  const compactBrain=current==='brain'&&scale<175
+  const compactBrain=current!=='picture'&&scale<175
   for(const g of agents)g.busy=active.has(g.id)
   if(compactBrain)regions.push({left:originX-scale*1.25,top:originY-scale,right:originX+scale*1.25,bottom:originY+scale})
   const seats=compactBrain?[...agents].sort((a,b)=>score(b)-score(a)).filter((g,i)=>i<capacity||senders.has(g.id)||g.busy||role===g.id).sort((a,b)=>a.i-b.i):[]
   for(const g of agents){
-   const pos=current==='brain'?g.center:(hash(g.id)%total)
+   const pos=current==='picture'?hash(g.id)%total:g.center
    let [x,y,z]=project(pos,...wander(g))
    if(compactBrain&&seats.includes(g)){
     const blend=clamp((175-scale)/42,0,1)
     const angle=tau*seats.indexOf(g)/max(1,seats.length)-tau/4
-    const radius=max(58,scale*1.28+25)
+    const radius=max(58,scale*(current==='brain'||current==='body'?1.28:1.55)+25)
     x+=blend*(originX+radius*cos(angle)-x)*.91
     y+=blend*(originY+radius*sin(angle)-y)*.91
    }
@@ -491,7 +518,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(const g of agents)if((g.count||g.busy||role===g.id)&&(!role||role===g.id))glow(g.x,g.y,clamp(scale*.6,85,304),g.color,.088)
   for(const item of records){
    if(item.i>=limit)break
-   const {row,group,h,pos}=item,drift=current==='brain'?0:.007*sin(h%257+time*.46)
+   const {row,group,h,pos}=item,drift=current!=='picture'?0:.007*sin(h%257+time*.46)
    let [x,y,z]=project(pos,item.dx+drift,item.dy+drift*.7,item.dz)
    const hit=(!role||group.id===role)&&(!matching||matching.has(row.key))
    Object.assign(item,{x,y,z,hit})
@@ -637,18 +664,18 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
   // Constant area per memory until the cloud approaches the viewport.
   const extent=max(18,base),natural=sqrt(18**2+60*limit)
-  scale=zoom*(current==='brain'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
+  scale=zoom*(current!=='picture'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
   transform()
   if(focusItem){
    originX=originY=0
    const i=focusItem
-   const p=i.row?project(i.pos,i.dx,i.dy,i.dz):project(current==='brain'?i.center:hash(i.id)%total)
+   const p=i.row?project(i.pos,i.dx,i.dy,i.dz):project(current==='picture'?hash(i.id)%total:i.center)
    toX=-p[0];toY=-p[1]
 
   }
   panX+=(toX-panX)*step;panY+=(toY-panY)*step
   originX=centerX+panX;originY=centerY+panY
-  const hide=current==='brain'
+  const hide=current!=='picture'
   if(field.hidden!==hide)field.hidden=hide
   if(hide)field.style.setProperty('display','none','important')
   else{field.style.display='';dust()}
@@ -758,7 +785,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   form(name,photo){
    if(name===current&&name!=='picture'){home();return}
    from=t===1?to:from.map((a,i)=>a+(to[i]-a)*t)
-   current=name;to=forms(name,photo);transition=t=0;updateGL();home()
+   current=name;to=forms(name,photo);shapeMesh=name==='brain'||name==='picture'?null:to;fitShape();transition=t=0;updateGL();home()
   },
   grow(on){growth=on?{started:0,paused:false,fraction:0,duration:clamp(records.length*45,4600,15500)}:null;limit=on?0:records.length;home()},
   playback(pause,value){
