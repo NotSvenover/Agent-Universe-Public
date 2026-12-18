@@ -96,6 +96,18 @@ body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
 <p>Start zonder extra CLI-goedkeuringsvragen een aparte Codex-sessie in je gekozen project. Deze gebruikt je Codex-tegoed en valt buiten de automatische stop van Universe. Sluit de sessie na gebruik. Geef aan welke site of app je wilt bedienen. Gebruik universe_browser voor een afzonderlijk Edge-profiel.</p>
 <button id="sessionGo">Open interactieve sessie</button> <button id="plugRefresh">Status vernieuwen</button>
 <p id="plugNote" role="status"></p><div id="plugList"></div></details>
+<details id="routerDetails">
+ <summary>OpenRouter · gratis modellen en Grok</summary>
+ <p id="routerStatus" role="status">Controleer of Grok en andere tekstmodellen gratis beschikbaar zijn.</p>
+ <button type="button" id="routerCheck">Gratis aanbod controleren</button>
+ <p>Alleen varianten met <b>:free</b> en prijs nul doen mee. Universe gebruikt maximaal 20 aanvragen per minuut en 50 per 24 uur op deze pc. Eén vraag kan meerdere modellen gebruiken. Betaalde varianten blijven uit.</p>
+ <p>Gebruik een <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">gratis OpenRouter-sleutel</a>. Die wordt via Windows versleuteld op deze pc.</p>
+ <label for="routerKey">API-sleutel</label><br><input type="password" id="routerKey" placeholder="sk-or-…" autocomplete="off" spellcheck="false">
+ <p><label><input id="routerAccept" type="checkbox" style="width:auto;margin:0 6px 0 0">OpenRouter en zijn modelaanbieders mogen bij geselecteerde modellen mijn opdracht, relevante projectinformatie en bijdragen van andere AI’s ontvangen.</label></p>
+ <button type="button" id="routerSave">Gratis modellen koppelen</button>
+ <button type="button" id="routerRemove" hidden>Loskoppelen</button>
+ <p id="routerNote" role="status"></p>
+</details>
 <details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Als Gemini meewerkt, ontvangt Google je opdracht en relevante bestanden of bijlagen.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details>
 </div>
   <details id="netBranches"><summary>GitHub · wijzigingen en branches</summary>

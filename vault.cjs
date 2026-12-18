@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
 module.exports=dir=>{
  function file(name){
-  if(!['gemini','device'].includes(name))throw Error('Onbekend sleuteltype')
+  if(!['gemini','device','openrouter'].includes(name))throw Error('Onbekend sleuteltype')
   return path.join(dir,name+'.dpapi')
  }
  function crypt(input,protect){
