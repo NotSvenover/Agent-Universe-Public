@@ -488,6 +488,7 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){res.statusCode=400;send(e.message)}
 }).listen(resumePort,'127.0.0.1',()=>{
  if(!process.env.UNIVERSE_DATA)devices.start()
+ try{learning.resume()}catch{console.warn('De vorige leerronde kon niet worden hervat.')}
  quotaTimer();url=new URL('http://127.0.0.1:'+server.address().port+token);console.log(url.href)
  if(!process.env.UNIVERSE_DATA){
  fs.writeFileSync(instance,JSON.stringify({pid:process.pid,url:url.href}))

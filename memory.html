@@ -589,7 +589,10 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   empty.hidden=rows.length>0
   reset();markNav()
  }
+ const learningTab='universe.learning.open'
  function markNav(){
+  if(view==='learning')sessionStorage.setItem(learningTab,'true')
+  else sessionStorage.removeItem(learningTab)
   Q('#amResearchLive').hidden=!researchInfo||view==='learning'
   const current=({detail:'find',sources:'find',agent:'agents',level:'levels',form:'add'})[view]||view||'brain'
   for(const b of rail.querySelectorAll('.amNav')){
@@ -772,18 +775,20 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const buttons=Array.from(box.querySelectorAll('[data-am^=research]'))
   buttons.forEach(b=>b.disabled=true)
   try{
-   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'learning',key,limit,auto,items:{design:Q('#learnDesign')?.checked}})})
+   const res=await fetch(url+'/action',{method:'POST',keepalive:key!=='status',body:JSON.stringify({op:'learning',key,limit,auto,items:{design:Q('#learnDesign')?.checked}})})
    const d=await res.json()
    if(serial!==learnSerial)return
-   if(!res.ok||!d?.phase)throw Error('Herstart Universe volledig om de verbeterstand te gebruiken.')
+   if(!res.ok||!d?.phase)throw Error(typeof d==='string'?d:'Nog geen verbinding met Verbeteren.')
    showResearch(d)
    learnTimer=setTimeout(()=>learningRequest('status'),d.running?1000:12000)
    if(view!=='learning'||!target?.isConnected)return
    const left=Math.max(0,Math.ceil((d.end-Date.now())/1000))
+   const until=d.end?new Date(d.end).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):''
    Q('#learnSetup').hidden=d.running
    buttons[0].hidden=d.running;buttons[1].hidden=!d.running;buttons[2].hidden=!d.undo||d.running
    target.innerHTML='<h3>'+esc(d.phase)+(d.running?' · maximaal '+Math.floor(left/60)+'m '+left%60+'s':'')+'</h3>'+
-    '<p>'+d.checked+' gecontroleerd · '+d.added+' toegevoegd · '+d.failed+' onbruikbaar</p><p>'+d.total+' bronnen in geheugen · '+d.rules+' geteste regels · '+(d.reviews||0)+' beoordelingen</p>'
+    (d.running?'<p>'+(d.resumed?'Hervat · ':'')+'Tot '+until+' · Verversen kan gewoon.</p>':'')+
+    '<p>'+d.checked+' gecontroleerd · '+d.added+' toegevoegd'+(d.updated?' · '+d.updated+' bijgewerkt':'')+' · '+d.failed+' onbruikbaar</p><p>'+d.total+' bronnen in geheugen · '+d.rules+' geteste regels · '+(d.reviews||0)+' beoordelingen</p>'
    Q('#learnEvents').innerHTML='<p>'+Object.entries(d.counts).map(([field,n])=>esc(field)+' '+n).join(' · ')+'</p>'+
     (d.active.length?'<h3>Bezig met beoordelen</h3>'+d.active.map(name=>'<p>'+esc(name)+'</p>').join(''):'')+
     (d.current||[]).map(x=>'<div class="amTiny">'+esc(x)+'</div>').join('')+
@@ -792,7 +797,11 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
     '<p>De ronde stopt eerder als alle bronnen aan bod kwamen. Herstellen draait de kennis en zoekregels van de laatste ronde terug.</p>'
    if(d.running)target.insertAdjacentHTML('beforeend',button('followResearch','Volg in brein'))
    if(key==='undo')await refresh(true)
-  }catch(e){if(target)target.textContent=e.message;if(serial===learnSerial&&researchInfo)learnTimer=setTimeout(()=>learningRequest('status'),4000)}
+  }catch(e){
+   if(serial!==learnSerial)return
+   if(target)target.textContent=e instanceof TypeError?'Verbinding verbroken. Voortgang opnieuw ophalen…':e.message
+   learnTimer=setTimeout(()=>learningRequest('status'),3000)
+  }
   finally{buttons.forEach(b=>b.disabled=false)}
  }
  function renderCard(keep=false){
@@ -1071,10 +1080,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open('find')}
  },true)
+ const reopenLearning=sessionStorage.getItem(learningTab)==='true'
  activate(sessionStorage.getItem('universe.screen')!=='missions')
  markNav()
  if(previous)refresh()
- learningRequest('status')
+ if(universe&&reopenLearning)open('learning')
+ else learningRequest('status')
+ window.addEventListener('pageshow',e=>{if(e.persisted)learningRequest('status')})
 
 })()
 </script>
