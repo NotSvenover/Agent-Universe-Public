@@ -276,7 +276,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   </div>
   <div class="amLegend">
    <button class="amScope" id="amScope" data-am="scope"><span>Alle projecten</span>${icon('down')}</button>
-   <div id="amAgents"></div>
+   <div class="amTiny" style="padding:3px 0 8px" id="amGrowthCount"></div><div id="amAgents"></div>
    <div class="amLegendFoot amTiny"><div id="amCount"></div><div id="amHint">Groter bij vaker gebruik.</div></div>
   </div>
   <div class="amTools">
@@ -307,7 +307,21 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   Commander:['#85f7b4','Planning'],Manager:['#ff9b94','Oplevering'],Tester:['#ffd989','Controles'],
   Analist:['#e6fa86','Onderzoek'],Assistent:['#be9eff','Gesprekken'],Reviewer:['#82e3fb','Beoordeling']
  }
- const palette=name=>Object.hasOwn(colours,name)?colours[name]:['#a8c9ec','Specialist']
+ const shades=new Map(),usedShades=new Set(Object.values(colours).map(v=>v[0]))
+ function palette(name){
+  if(Object.hasOwn(colours,name))return colours[name]
+  if(!shades.has(name)){
+   let h=0
+   for(const c of name)h=(Math.imul(h,31)+c.codePointAt(0))>>>0
+   let color
+   do{
+    h=(h+137)%360
+    color='#'+[0,240,120].map(a=>Math.round(155+90*Math.cos((h+a)*Math.PI/180)).toString(16).padStart(2,'0')).join('')
+   }while(usedShades.has(color)&&usedShades.size<360)
+   usedShades.add(color);shades.set(name,[color,'Specialist'])
+  }
+  return shades.get(name)
+ }
  const fmt=n=>n.toLocaleString('nl-NL')
  const date=t=>new Date(t).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'2-digit'})
  const when=t=>new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
@@ -446,8 +460,9 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   scene.update(rows,groups,edges);scene.activity(liveNames)
   legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.label}</small></span><em>${g.work.length?'':fmt(g.count)}</em></button>`).join('')
   Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
+  Q('#amGrowthCount').textContent=fmt(groups.length)+' rollen · '+fmt(rows.length)+' kernpunten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
-  Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · klik op een agent':'Groter bij vaker gebruik.'
+  Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · klik op een agent':'Heldere punten zijn herinneringen. De achtergrond tekent de vorm.'
   empty.hidden=rows.length>0||!!view||activeJobs.length>0
   if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button(jobs.length?'add':'new',jobs.length?'Onthoud iets':'Nieuw project','isLight')}`
   if(param&&view==='detail'&&!keys.has(param))close()
