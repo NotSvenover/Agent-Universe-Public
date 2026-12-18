@@ -9,7 +9,11 @@ const urls={
   "kit": "https://app.kit.com/mcp",
   "chatfuel": "https://mcp.chatfuel.com/panel"
 }
-const cli=p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')
+function runtime(){
+ const cli=require('./desktop.cjs').runtime()
+ if(!cli)throw Error('Koppel Codex in AI-netwerk → Koppelingen.')
+ return cli
+}
 const browser=p.join(__dirname,'providers/node_modules/@playwright/mcp/cli.js')
 const names=[...Object.keys(urls),'universe_browser','cua_repl']
 async function canvaStatus(){
@@ -22,7 +26,8 @@ async function canvaStatus(){
  }catch{return 'Controleer Canva in Codex'}
 }
 async function list(){
- const data=await new Promise((ok,no)=>cp.execFile(process.execPath,[cli,'mcp','list','--json'],{windowsHide:true,timeout:25000},(err,out)=>err?no(Error('Controleer de lokale Codex CLI.')):ok(out)))
+ const cli=runtime()
+ const data=await new Promise((ok,no)=>cp.execFile(cli.file,[...cli.args,'mcp','list','--json'],{windowsHide:true,timeout:25000},(err,out)=>err?no(Error('Controleer de lokale Codex CLI.')):ok(out)))
  const rows=JSON.parse(data),canva=await canvaStatus()
  return names.map(name=>{
   if(name==="canva")return {name,status:canva}
@@ -33,7 +38,7 @@ async function list(){
  })
 }
 async function launch(key,root){
- if(!fs.existsSync(cli))throw Error('Codex CLI ontbreekt.')
+ const cli=runtime()
  let args,cwd=__dirname
  if(key==='session'){
   if(!root?.project)throw Error('Kies een project met bestanden.')
@@ -46,7 +51,7 @@ async function launch(key,root){
  }
  await new Promise((ok,no)=>{
   const cmd=`$ErrorActionPreference='Stop';Start-Process -WindowStyle Normal -FilePath $env:U_NODE -ArgumentList $env:U_ARGS -WorkingDirectory $env:U_ROOT`
-  const env={...process.env,U_NODE:process.execPath,U_ARGS:['"'+cli+'"',...args].join(' '),U_ROOT:cwd}
+  const env={...process.env,U_NODE:cli.file,U_ARGS:[...cli.args.map(p=>'"'+p+'"'),...args].join(' '),U_ROOT:cwd}
   cp.execFile(p.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-Command',cmd],{env,windowsHide:true},err=>err?no(Error('Starten mislukt.')):ok())
  })
  return 'Gestart'
@@ -54,7 +59,7 @@ async function launch(key,root){
 module.exports={list,launch}
 if(require.main===module){
  const config=p.join(require('os').homedir(),'.codex/config.toml')
- if(!fs.existsSync(browser))throw Error('Run npm ci in providers first.')
+ if(!fs.existsSync(browser))throw Error('Installeer eerst de extra onderdelen bij Koppelingen.')
  const old=fs.readFileSync(config,'utf8')
  let add=''
  for(const name of names.slice(0,-1)){

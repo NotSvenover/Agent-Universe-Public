@@ -2,7 +2,9 @@ const fs=require('fs'),p=require('path'),cp=require('child_process'),readline=re
 function account(){
  return new Promise((resolve,reject)=>{
   const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CODEX_')))
-  const c=cp.spawn(process.execPath,[p.join(env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js'),'app-server'],{env,windowsHide:true})
+  const cli=require('./desktop.cjs').runtime()
+  if(!cli)return resolve(null)
+  const c=cp.spawn(cli.file,[...cli.args,'app-server'],{env,windowsHide:true})
   const send=(method,id,params)=>c.stdin.write(JSON.stringify({method,id,params})+'\n')
   let done=false
   const timer=setTimeout(()=>finish(null),10000)

@@ -59,10 +59,10 @@ async function executeModel(model,input,signal,project,review=false,images=[],re
  return new Promise((ok,no)=>{
  let claude=model==='Claude',out='',err=''
  const modern=desktop.extra.includes(model)
- const cli=modern?desktop.exe:null
- if(modern&&!cli)throw Error('Codex is niet gevonden. Controleer de installatie en hervat de opdracht.')
+ const cli=pilot||claude?null:desktop.runtime(modern)
+ if(!pilot&&!claude&&!cli)throw Error('Koppel Codex via AI-netwerk → Koppelingen.')
  const statsFile=pilot?p.join(dir,'usage-'+uuid()+'.json'):null
- const c=spawn(pilot?providers.copilot:claude?p.join(require('os').homedir(),'.local/bin/claude.exe'):modern?cli:process.execPath,pilot?[...pilotFlags,...providers.args,'--usage-output-file',statsFile]:claude?['-p','--tools','','--strict-mcp-config','--no-session-persistence']:[...(modern?[]:[p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')]),...flags,'exec','--json','--ignore-user-config','--ephemeral','--skip-git-repo-check','-s',...permissions,'-m',model,...images.flatMap(path=>['-i',path]),'-'],{cwd:pilot||claude?cwd:project||cwd,env,windowsHide:true})
+ const c=spawn(pilot?providers.copilot:claude?p.join(require('os').homedir(),'.local/bin/claude.exe'):cli.file,pilot?[...pilotFlags,...providers.args,'--usage-output-file',statsFile]:claude?['-p','--tools','','--strict-mcp-config','--no-session-persistence']:[...cli.args,...flags,'exec','--json','--ignore-user-config','--ephemeral','--skip-git-repo-check','-s',...permissions,'-m',model,...images.flatMap(path=>['-i',path]),'-'],{cwd:pilot||claude?cwd:project||cwd,env,windowsHide:true})
  c.stdout.setEncoding('utf8').on('data',s=>out+=s);c.stderr.setEncoding('utf8').on('data',s=>err=(err+s).slice(-2000))
  c.on('error',err=>{
   if(modern&&retry&&err.code==='ENOENT'&&!signal?.aborted&&desktop.locate(true))
@@ -82,7 +82,7 @@ async function executeModel(model,input,signal,project,review=false,images=[],re
    counters.tokens(model,result.tokens)
    out=result.answer||'';err=result.error||err
   }
-  if(code===0&&out.trim())ok(out.trim());else no(Error(pilot?'Copilot gaf geen antwoord. Controleer Aanmelden Copilot.cmd en je limiet.':claude&&/auth|login/i.test(err+out)?'Meld je opnieuw aan met claude auth login.':(out||err||'Geen antwoord').slice(-450)))})
+  if(code===0&&out.trim())ok(out.trim());else no(Error(pilot?'Copilot gaf geen antwoord. Controleer AI-netwerk → Koppelingen en je limiet.':claude&&/auth|login/i.test(err+out)?'Meld je opnieuw aan met claude auth login.':(out||err||'Geen antwoord').slice(-450)))})
  })
 }
 const council=require('./council.cjs')
@@ -171,6 +171,7 @@ function checked(j){
 const mix=require('./team.cjs')
 const answers=require('./answers.cjs')
 const fleet=require('./fleet.cjs').create({catalog:models,meter,key:()=>geminiKey,dir,counters,router})
+const setup=require('./provider-setup.cjs').create({invalidate:()=>{require('./measure.cjs').invalidate();fleet.invalidate();stateRevision++;meter.check().catch(()=>{})}})
 const projectFiles=require('./project-files.cjs').create({base,dir,allJobs,chat,running,prefs:fleet.prefs})
 const collaboration=council.create({fleet,files:projectFiles,dir,allJobs,chat,running,save,checked,meter,
  images:j=>(j.media||[]).flatMap(media.frames),remember:j=>memoryFor(j,'')})
@@ -353,6 +354,7 @@ const server=http.createServer(async(req,res)=>{
   return send(fleet.prefs.set(id,items))
  }
  if(op==='fileAction')return send(projectFiles.action({id,key,items}))
+ if(op==='providerSetup')return send(setup.start(key))
  if(op==='atlas')return send(atlas.action(allJobs(),{id,key,task,memory}))
  if(op==='enqueue'&&Array.isArray(items)&&items.some(t=>typeof t==='string'&&require('./vault.cjs').scrub(t)!==t))throw Error('Verwijder de sleutel uit de wachtrijopdracht.')
  if(['newChat','create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op)){
@@ -483,7 +485,7 @@ const server=http.createServer(async(req,res)=>{
  process.on('exit',()=>{try{if(JSON.parse(fs.readFileSync(instance)).pid===process.pid)fs.unlinkSync(instance)}catch{}})
  if(!resumePort)spawn('explorer.exe',[url.href],{windowsHide:false})
  }
- setInterval(()=>{if(!running.size&&!learning.busy()&&!projects.hasWork()&&!pendingReset()&&Date.now()-last>900000)process.exit()},30000)
+ setInterval(()=>{if(!running.size&&!learning.busy()&&!setup.status().busy&&!projects.hasWork()&&!pendingReset()&&Date.now()-last>900000)process.exit()},30000)
 })
 
 
