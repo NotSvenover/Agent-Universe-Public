@@ -9,6 +9,7 @@ delete process.env.GEMINI_API_KEY
 const localAI=require('./local-ai.cjs'),counters=localAI.counters(dir,()=>!!geminiKey)
 const copilotOptions=require('./copilot-models.cjs')
 const google=require('./google-models.cjs')
+const freeModels=require('./free-router.cjs'),router=freeModels.create(dir,vault,counters)
 const providers=require('./routing.cjs'),routing=providers.configure(dir)
 const models=['gpt-6.1-terra','gpt-6.1-sol','gpt-6-astra','gpt-6-sol','gpt-6-luna','gpt-5.6-luna',...desktop.extra,...providers.names],local='http://127.0.0.1:11434/api/'
 const roles=[['Commander','Maak een kort taakplan met concrete deelopdrachten voor het gekozen team.'],['Analist','Onderzoek aannames en vereisten. Markeer onzekerheden.'],['Developer','Lever een concrete technische oplossing en waar relevant werkende code.'],['Designer','Werk vormgeving, gebruikerservaring en creatieve keuzes uit.'],['Tester','Controleer de bijdragen kritisch en geef correcties. Maak onderscheid tussen uitgevoerde en voorgestelde tests.'],['Manager','Lever het volledige eindresultaat voor de gebruiker, verwerk correcties en behoud essentiële code.']]
@@ -32,6 +33,7 @@ if(previousJobs!==cleanJobs){fs.writeFileSync(file+'.redacted',cleanJobs);fs.ren
 function save(){stateRevision++;fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
 for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
 async function executeModel(model,input,signal,project,review=false,images=[],retry=true){
+ if(freeModels.idFor(model))return router.generate(model,input,signal)
  if(google.variants.has(model))return google.generate({model,input,images,key:geminiKey,counters,signal})
  if(localAI.files[model])return localAI.generate(model,input,signal)
  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CODEX_')))
@@ -160,7 +162,7 @@ function checked(j){
 }
 const mix=require('./team.cjs')
 const answers=require('./answers.cjs')
-const fleet=require('./fleet.cjs').create({catalog:models,meter,key:()=>geminiKey,dir,counters})
+const fleet=require('./fleet.cjs').create({catalog:models,meter,key:()=>geminiKey,dir,counters,router})
 const projectFiles=require('./project-files.cjs').create({base,dir,allJobs,chat,running,prefs:fleet.prefs})
 const collaboration=council.create({fleet,files:projectFiles,dir,allJobs,chat,running,save,checked,meter,
  images:j=>(j.media||[]).flatMap(media.frames),remember:j=>memoryFor(j,'')})
@@ -326,6 +328,12 @@ const server=http.createServer(async(req,res)=>{
   stateRevision++;return send(result)
  }
  if(['sources','propose','apply'].includes(op))return send(await workshop({op,id,task,model,key,items}))
+ if(op==='freeCatalog')return send(await router.status(true))
+ if(op==='freeAccess'){
+  const ok=await router.configure(key,approved)
+  fleet.invalidate()
+  return send(ok)
+ }
  if(op==='gemini'){
  if(key===''){vault.write('gemini','');geminiKey='';fleet.invalidate();return send(false)}
  if(typeof key!=='string'||!/^[-_A-Za-z0-9.]{20,250}$/.test(key))throw Error('Controleer je Gemini API-sleutel.')

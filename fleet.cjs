@@ -84,7 +84,7 @@ async function ollama(){
   return result.models.filter(m=>m.size>1000000&&!m.remote_model&&!m.remote_host&&!/cloud|embed/i.test(m.name)&&/^[\w.:\-\/]{1,90}$/.test(m.name)).map(m=>'Ollama · '+m.name)
  }catch{return []}
 }
-function describe({available,quota,gemini,copilot,offline,extras,catalog,googleUsage=[]}){
+function describe({available,quota,gemini,copilot,offline,extras,catalog,googleUsage=[],free}){
  const families=[]
  function group(id,title,status,detail,models,enabled=true){
   families.push({id,title,status,detail,models,enabled:!!enabled&&models.length>0})
@@ -100,11 +100,12 @@ function describe({available,quota,gemini,copilot,offline,extras,catalog,googleU
  const ready=gemini.models.length-rest.length
  group('gemini','Google',gemini.models.length&&!ready?'Tijdelijk gepauzeerd':gemini.status,ready+' van '+gemini.models.length+' modellen beschikbaar',gemini.models,ready>0)
  families.at(-1).paused=rest
+ if(free?.connected)group('router','OpenRouter',free.status,'Alleen gratis tekstmodellen',free.models,!free.usage?.limited)
  group('local','Op deze pc',offline.length?'Geïnstalleerd':'Geen modellen',offline.length+' GGUF-modellen · geen cloudtegoed',offline)
  if(extras.length)group('ollama','Ollama','Geïnstalleerd','Lokale modellen',extras)
- return {families,models:families.filter(f=>f.enabled).flatMap(f=>f.models.filter(m=>!f.paused?.includes(m))),quota,copilot:q?{left:q.remainingPercentage,used:q.usedRequests,max:q.entitlementRequests,reset:q.resetDate,unlimited:q.isUnlimitedEntitlement}:null,at:Date.now()}
+ return {families,free,models:families.filter(f=>f.enabled).flatMap(f=>f.models.filter(m=>!f.paused?.includes(m))),quota,copilot:q?{left:q.remainingPercentage,used:q.usedRequests,max:q.entitlementRequests,reset:q.resetDate,unlimited:q.isUnlimitedEntitlement}:null,at:Date.now()}
 }
-function create({catalog,meter,key,dir,counters}){
+function create({catalog,meter,key,dir,counters,router}){
  const prefs=createPreferences(dir)
  let pending,at=0
  function invalidate(){pending=null}
@@ -114,8 +115,8 @@ function create({catalog,meter,key,dir,counters}){
    at=Date.now()
    pending=Promise.all([listCodex(),google(key()),measure.copilot(fresh),ollama()]).then(([available,gemini,copilot,extras])=>({available,gemini,copilot,extras,at}))
   }
-  const [values,quota]=await Promise.all([pending,meter.check(fresh?1500:15000,j)])
-  return {...describe({...values,quota,offline:localModels(),catalog,googleUsage:counters?.geminiUsage()}),at:values.at,lanes:local.stats()}
+  const [values,quota,free]=await Promise.all([pending,meter.check(fresh?1500:15000,j),router?.status(fresh)])
+  return {...describe({...values,quota,free,offline:localModels(),catalog,googleUsage:counters?.geminiUsage()}),at:values.at,lanes:local.stats()}
  }
  return {status,prefs,invalidate}
 }
