@@ -583,7 +583,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   originX=centerX+panX;originY=centerY+panY
   const hide=current==='brain'
   if(field.hidden!==hide)field.hidden=hide
-  if(hide)field.style.display='none'
+  if(hide)field.style.setProperty('display','none','important')
   else{field.style.display='';dust()}
   renderItems()
   queue()
