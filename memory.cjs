@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path')
 const {createHash,randomUUID}=require('node:crypto')
 const {scrub}=require('./vault.cjs')
+const {insights,fold}=require('./insights.cjs')
 const hash=value=>createHash('sha256').update(value).digest('hex').slice(0,24)
 const root=j=>j.rootId||j.id
 const clean=s=>scrub(String(s||''))
@@ -104,6 +105,7 @@ function create(dir){
  function visible(list){
   return new Set(list.filter(j=>!j.rootId).map(j=>j.id))
  }
+ const excerpts=new Map()
  function index(list){
   const roots=visible(list),rows=[],uses=new Map()
   for(const j of list){
@@ -111,24 +113,34 @@ function create(dir){
    if(!u||u.root!==root(j))continue
    for(const k of u.keys)uses.set(k,1+(uses.get(k)||0))
   }
-  function push(data){
-   const flags=state.flags[data.key]||{}
+  function push(data,flags=state.flags[data.key]||{}){
    rows.push({...data,pinned:!!flags.pinned,hidden:!!flags.hidden,used:uses.get(data.key)||0,
     review:data.type==='Resultaat'?state.reviews[data.source]?.value||'':''})
   }
-  for(const j of list){
-   if(!roots.has(root(j))||j.empty)continue
+  const seen=new Set(),recentKeys=new Set()
+  for(const j of [...list].sort((a,b)=>a.created-b.created)){
+   if(!roots.has(root(j))||j.empty||j.state!=='Klaar')continue
    function add(slot,text,agent,model,at){
     if(typeof text!=='string')return
     const source=hash([root(j),j.id,slot,agent,clean(text)].join('\0'))
-    passages(text).forEach((part,i)=>push({
-     key:hash(source+'-'+i),source,root:root(j),turn:j.id,slot,agent:clean(agent)||'Assistent',
-     type:slot<0?'Vraag':'Resultaat',model:clean(model),at:Number(at)||Number(j.created)||0,text:part
-    }))
+    recentKeys.add(source)
+    if(!excerpts.has(source))excerpts.set(source,insights(clean(text),j.task))
+    const oldParts=passages(text)
+    for(const part of excerpts.get(source)){
+     const id=hash(root(j)+'|'+fold(part))
+     if(seen.has(id))continue
+     seen.add(id)
+     const key=hash(source+'|'+part)
+     const old=oldParts.findIndex(p=>p.includes(part))
+     const flags=state.flags[key]||state.flags[hash(source+'-'+old)]
+     push({key,source,root:root(j),turn:j.id,slot,agent:clean(agent)||'Assistent',
+      type:'Resultaat',model:clean(model),at:Number(at)||Number(j.created)||0,text:part},flags)
+    }
    }
-   add(-1,j.task,'Jij','',j.created)
-   j.team?.forEach((a,i)=>{if(a.state==='Klaar'&&a.result)add(i,a.result,a.name,a.model,a.end)})
+   const a=j.team?.at(-1)
+   if(a?.state==='Klaar'&&a.result)add(j.team.length-1,a.result,a.name,a.model,a.end)
   }
+  if(excerpts.size>1000)for(const k of excerpts.keys())if(!recentKeys.has(k))excerpts.delete(k)
   for(const {photo,...note} of state.notes)if(roots.has(note.root))push({...note,photo:!!photo})
   return rows.sort((a,b)=>a.at-b.at)
  }
@@ -209,7 +221,7 @@ function create(dir){
   }else if(op==='pinned'||op==='hidden'){
    flags[key]={...flags[key],[op]:!!memory.value}
    if(flags[key].hidden)flags[key].pinned=false
-   if(!flags[key].hidden&&!flags[key].pinned)delete flags[key]
+   if(row.note&&!flags[key].hidden&&!flags[key].pinned)delete flags[key]
    commit({...state,flags})
   }else throw Error('Onbekende geheugenactie.')
   return key

@@ -26,8 +26,9 @@ test('no invented rows, missing projects and incomplete agents are not indexed',
  jobs.push({...turn('empty','Placeholder',''),empty:true},turn('x','A secret question','A secret response','removed'))
  jobs[0].team.push({state:'Fout',result:'error'},{state:'Bezig',result:'partial'})
  const view=m.view(jobs)
- assert.deepEqual(view.rows.map(r=>r.text),['Maak een app','Gereed','Ander project','Klaar'])
- assert.equal(new Set(view.rows.map(r=>r.key)).size,4)
+ assert.deepEqual(view.rows,[])
+ jobs.push(turn('answer','Welke taal?','De programmeertaal van dit project is Python.'))
+ assert.deepEqual(m.view(jobs).rows.map(r=>r.text),['De programmeertaal van dit project is Python.'])
  assert.deepEqual(m.view([]).rows,[])
 })
 
@@ -59,7 +60,7 @@ test('old project context is found beyond the history window, without resurfacin
 
 test('reviewing any part affects the whole result and is reversible, with stable ids after restart',t=>{
  const {m,jobs,act,dir,ask}=setup(t)
- jobs.unshift(turn('prior','Keuze','Omgeving '.repeat(130)+'uniekevoorkeur','r'))
+ jobs.unshift(turn('prior','Keuze','De omgeving gebruikt een uniekevoorkeur voor vormgeving. De standaardkleur van de knop is groen.','r'))
  const rows=m.view(jobs).rows.filter(r=>r.turn==='prior'&&r.slot===0)
  assert.ok(rows.length>1)
  const key=rows[0].key
@@ -133,14 +134,35 @@ test('photos stay out of JSON and model input, and only visible project images m
 test('damaged metadata cannot silently overwrite notes or break the ordinary chat',t=>{
  const dir=temp(t),file=path.join(dir,'brain-memory.json')
  fs.writeFileSync(file,'not JSON')
- const m=create(dir),jobs=[turn('r','Help','OK')]
+ const m=create(dir),jobs=[turn('r','Help','De projectkleur is blauw.')]
  assert.equal(m.view(jobs).error,true)
- assert.equal(m.view(jobs).rows.length,2)
+ assert.deepEqual(m.view(jobs).rows.map(r=>r.text),['De projectkleur is blauw.'])
  assert.equal(m.recall(jobs,turn('n','vraag','','r'),'',true),'')
  assert.throws(()=>m.action(jobs,{id:'r',task:'test',memory:{action:'add',type:'Feit'}}))
  assert.equal(fs.readFileSync(file,'utf8'),'not JSON')
 })
 
+test('Alleen feitelijke kernpunten uit de definitieve reactie, geen vraag, beleefdheden of tussenwerk',t=>{
+ const {m,jobs}=setup(t)
+ const answer=turn('a','De geheime testzin is zeegroen.','Goede vraag!\nDe geheime testzin is zeegroen.\nWaar staat het bestand?\nDe standaardkleur is paars.\nMisschien is de knop rood.\nDe versie staat in app.js.\nDe API gebruikt een korte time-out.\nDe uitleg is langer dan nodig.\nLaat het weten!','r')
+ answer.team.unshift({name:'Tester',result:'De tussenstap gebruikt een blauwe knop.',state:'Klaar'})
+ jobs.unshift(answer,{...turn('x','Verander het','De code gebruikt een tussenresultaat.','r'),state:'Bezig'})
+ const v=m.view(jobs).rows
+ assert.ok(v.length>0&&v.length<=3)
+ assert.ok(v.every(r=>r.type==='Resultaat'&&r.slot===1&&r.turn==='a'&&!r.text.includes('?')))
+ assert.doesNotMatch(JSON.stringify(v),/zeegroen|tussenstap|tussenresultaat|Misschien|Laat het weten/)
+ assert.match(JSON.stringify(v),/standaardkleur/)
+ assert.doesNotMatch(JSON.stringify(m.view(jobs)),/Verander het/)
+})
+test('Dubbele kernpunten worden per project samengevoegd en codeblokken worden niet geïndexeerd',t=>{
+ const {m,jobs}=setup(t)
+ const s='De standaardsnelheid is twintig meter per seconde.'
+ jobs.unshift(turn('a','Een vraag',s+'\n\x60\x60\x60js\nconst text = "Deze waarde is intern."\n\x60\x60\x60','r'),turn('b2','Een andere vraag',s,'r'),turn('c','Derde vraag',s,'b'))
+ const v=m.view(jobs).rows
+ assert.equal(v.length,2)
+ assert.equal(new Set(v.map(r=>r.root)).size,2)
+ assert.ok(v.every(r=>r.text===s))
+})
 test('display preferences survive port changes and only accept recognized booleans',t=>{
  const dir=temp(t),m=create(dir)
  const set=(name,value)=>m.action([],{memory:{action:'display',name,value}})
