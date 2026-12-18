@@ -182,6 +182,10 @@ Het [openbare netwerk](https://github.com/NotSvenover/Agent-Universe-Public/netw
 
 [Bekijk de wijzigingen](https://github.com/NotSvenover/Agent-Universe-Public/commits/main/) per commit. [Traffic](https://github.com/NotSvenover/Agent-Universe-Public/graphs/traffic) toont bezoeken en clones voor beheerders.
 
+### Meedoen
+
+Lees de [bijdragegids](CONTRIBUTING.md) en de [gedragscode](CODE_OF_CONDUCT.md). Je kunt een [probleem melden of een functie voorstellen](https://github.com/NotSvenover/Agent-Universe-Public/issues/new/choose). Voor een kwetsbaarheid volg je de [veiligheidsprocedure](SECURITY.md). De [toegankelijkheidsverklaring](ACCESSIBILITY.md) beschrijft de bediening en bekende beperkingen.
+
 ### Clipverse ophalen vanuit Universe
 
 Open AI-netwerk → Pc en laptop → Clipverse ophalen of bijwerken. Universe gebruikt Git voor Windows om de privérepo op main te klonen en registreert de map als project. Rond de GitHub-aanmelding af als Git daarom vraagt. Open na de eerste download de projectmap via Agents en volg de README van Clipverse voor de installatie van de videobibliotheken.

@@ -104,7 +104,6 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  }
  // Pick well-spaced sites on the actual cortex. Each new site splits an existing region.
  const sites=[],nearest=new Float32Array(total).fill(Infinity),paths=new Map()
- const fieldsBySlot=new Map()
  function site(slot){
   while(sites.length<=slot){
    let best=0,far=-1
@@ -118,23 +117,36 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   }
   return sites[slot]
  }
- // A moving role can visit any part of the current mesh. Knowledge positions
- // stay put. A quadratic spline joins consecutive, non-repeating 3D waypoints.
+ // A convex spline through a role's own memories stays inside its 3D partition.
+ // The same weights work during a morph. A newly assigned territory invalidates old paths.
  function agentPosition(g){
   if(current==='picture')return project(hash(g.id)%total)
-  let flight=paths.get(g.id)
-  const next=(prev,other)=>{
-   const pool=records.length>=12&&Math.random()<.78?records:null
-   let id
-   for(let i=0;i<8;i++){
-    id=pool?pool[Math.floor(Math.random()*pool.length)].pos:Math.floor(Math.random()*total)
-    if(id!==prev&&id!==other)break
-   }
-   return id
+  const sites=g.memories
+  if(!sites.length)return [originX,originY,0]
+  let count=sites.length
+  if(growth){
+   let lo=0,hi=count
+   while(lo<hi){const mid=(lo+hi)>>1;if(sites[mid].i<limit)lo=mid+1;else hi=mid}
+   count=lo
   }
-  if(!flight){
-   const b=g.center,a=next(b)
-   flight={a,b,c:next(b,a),last:time,f:Math.random()*.38,duration:3+Math.random()*2.5}
+  g.placed=count>0
+  if(!count)return [originX,originY,0]
+  if(count===1){
+   const only=sites[0]
+   return project(only.pos,only.dx,only.dy,only.dz)
+  }
+  const next=(prev,other)=>{
+   // Uniform choice without retrying, including territories of just two or three points.
+   if(count===2)return 1-prev
+   let i=Math.floor(Math.random()*(count-(other===undefined?1:2)))
+   if(i>=(other===undefined?prev:min(prev,other)))i++
+   if(other!==undefined&&i>=max(prev,other))i++
+   return i
+  }
+  let flight=paths.get(g.id)
+  if(!flight||flight.owner!==g.territory||max(flight.a,flight.b,flight.c)>=count){
+   const b=Math.floor(Math.random()*count),a=next(b)
+   flight={owner:g.territory,a,b,c:next(b,a),last:time,f:Math.random()*.38,duration:1.9+Math.random()*2.2}
    paths.set(g.id,flight)
   }
   const elapsed=clamp(time-flight.last,0,.1)
@@ -143,16 +155,18 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    flight.f+=elapsed/flight.duration
    if(flight.f>=1){
     flight.f-=1;flight.a=flight.b;flight.b=flight.c
-    flight.c=next(flight.b,flight.a);flight.duration=3+Math.random()*2.5
+    flight.c=next(flight.b,flight.a);flight.duration=1.9+Math.random()*2.2
    }
   }
   const s=flight.f,wa=.5*(1-s)**2,wc=.5*s*s
-  const offset=k=>{
-   const a=3*flight.a+k,b=3*flight.b+k,c=3*flight.c+k
-   return (1-t)*(wa*(from[a]-from[b])+wc*(from[c]-from[b]))+
-    t*(wa*(to[a]-to[b])+wc*(to[c]-to[b]))
+  const a=sites[flight.a],b=sites[flight.b],c=sites[flight.c]
+  const offset=(k,drift)=>{
+   const x=3*a.pos+k,y=3*b.pos+k,z=3*c.pos+k
+   return (1-t)*(wa*(from[x]-from[y])+wc*(from[z]-from[y]))+
+    t*(wa*(to[x]-to[y])+wc*(to[z]-to[y]))+
+    wa*a[drift]+(1-wa-wc)*b[drift]+wc*c[drift]
   }
-  return project(flight.b,offset(0),offset(1),offset(2))
+  return project(b.pos,offset(0,'dx'),offset(1,'dy'),offset(2,'dz'))
  }
  let paletteKey='',modal=false,hoverSpeed=1
  // Sample the anatomical mesh in XYZ. Never create extra visible records.
@@ -260,15 +274,14 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    const idx=i%12
    const a=site(i)
    const ag={...g,rgb:rgb(g.color),i,icon:new Path2D(glyph[g.id]||glyph.Assistent),anchor:a,
-    center:0,best:Infinity,pool:[],pref:[-1,1,-1,1,1,-1,1,-1,1,-1,-1,1][idx]}
+    pref:[-1,1,-1,1,1,-1,1,-1,1,-1,-1,1][idx]}
    grouped.set(g.id,ag)
    return ag
   })
   // Palette is independent of task count so rotations and incoming jobs stay stable.
-  const palette=agents.length?agents:[{anchor:site(0),rgb:[133,159,192],pool:[]}]
+  const palette=agents.length?agents:[{anchor:site(0),rgb:[133,159,192]}]
   const key=palette.map(g=>g.rgb.join(',')).join('|')
   if(paletteKey!==key){
-   fieldsBySlot.clear()
    paletteKey=key
    seed=33
    for(let i=0;i<total;i++){
@@ -279,8 +292,6 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
      if(d<best){second=best;other=first;best=d;first=g}
      else if(d<second){other=g;second=d}
     }
-    first.pool.push(i)
-    if(best===0)first.center=i
     other??=first
     const mix=.28*max(0,1-5*(second-best))
     const whiten=.05+.56*random()**3
@@ -293,27 +304,19 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    sprites.clear()
    updateGL()
   }
-  for(const g of agents){
-   const cached=fieldsBySlot.get(g.i)
-   if(cached){g.center=cached.center;g.pool=cached.pool;continue}
-   if(!g.pool.length)g.pool.push(g.center)
-   fieldsBySlot.set(g.i,{center:g.center,pool:g.pool})
-  }
   const positions=territories(data)
   records=data.map((row,i)=>{
    const h=hash(row.key),group=grouped.get(row.agent)
    const pos=positions.get(row.key)
    return {row,group,h,i,pos,dx:((h%277)/277-.5)*.014,dy:((h%311)/311-.5)*.014,dz:(h%303/303-.5)*.025}
   })
-  const assigned=new Map(agents.map(g=>[g,[]]))
-  for(const item of records)assigned.get(item.group).push(item.pos)
-  for(const [g,ids] of assigned){
-   if(!ids.length)continue
-   const center=[0,1,2].map(k=>ids.reduce((sum,id)=>sum+core[id*3+k],0)/ids.length)
-   const distance=id=>center.reduce((s,v,k)=>s+(v-core[id*3+k])**2,0)
-   g.center=ids.reduce((a,b)=>distance(a)<distance(b)?a:b)
-   g.anchor=Array.from(core.slice(3*g.center,3*g.center+3));g.pool=ids
+  for(const g of agents)g.memories=[]
+  for(const item of records)item.group.memories.push(item)
+  for(const g of agents){
+   g.territory=g.memories.map(r=>r.pos).join(',')
+   g.placed=!!g.memories.length
   }
+  for(const id of paths.keys())if(!grouped.get(id)?.placed)paths.delete(id)
   fitShape()
   indexByKey=new Map(records.map(r=>[r.row.key,r]))
   links=connections
@@ -531,21 +534,10 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    const [x,y,z]=agentPosition(g)
    Object.assign(g,{x,y,z,shown:0,hits:0,busy:active.has(g.id)})
   }
-  // Separate only icons that would cover one another. No orbit or fixed seats.
-  const visible=agents.filter(g=>!growth||g.count).sort((a,b)=>score(b)-score(a))
+  // Resolve overlap in the labels. Moving projected icons would put them in other sectors.
+  const placed=g=>current==='picture'||g.placed
+  const visible=agents.filter(placed).sort((a,b)=>score(b)-score(a))
    .filter((g,i)=>i<capacity||g===hover||senders.has(g.id)||g.busy||role===g.id)
-  const spacing=clamp(scale*.34,14,29)
-  for(let pass=0;pass<4;pass++)for(let i=0;i<visible.length;i++){
-   const a=visible[i]
-   for(let j=i+1;j<visible.length;j++){
-    const b=visible[j]
-    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)
-    if(d>=spacing)continue
-    const f=(spacing-d)/2,ox=f*(d?dx/d:1),oy=f*(d?dy/d:0)
-    if(a!==hover&&a!==focusItem){a.x-=ox;a.y-=oy}
-    if(b!==hover&&b!==focusItem){b.x+=ox;b.y+=oy}
-   }
-  }
   for(const {x,y} of visible)regions.push({left:x-13,top:y-13,right:x+13,bottom:y+13})
   ctx.globalCompositeOperation='lighter'
   for(const item of records){
@@ -585,16 +577,16 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    for(const link of links){
     if(link.team){
-     const members=link.team.map(id=>agents.find(g=>g.id===id)).filter(Boolean)
+     const members=link.team.map(id=>agents.find(g=>g.id===id)).filter(g=>g&&placed(g))
      ctx.save();ctx.lineCap='round';ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.setLineDash([4,5])
      for(let i=1;i<members.length;i++)arc(members[i-1],members[i],'#cefff9',.98,false)
      ctx.restore()
      continue
     }
-    const b=link.target?agents.find(g=>g.id===link.target):indexByKey.get(link.to)
+    const b=link.target?agents.find(g=>g.id===link.target&&placed(g)):indexByKey.get(link.to)
     if(b&&link.roles)for(const name of link.roles){
      const a=agents.find(g=>g.id===name)
-     if(a&&a!==b)arc(a,b,a.color,.95,true,true)
+     if(a&&placed(a)&&a!==b)arc(a,b,a.color,.95,true,true)
     }
     for(const k of link.from){
      const a=indexByKey.get(k)
@@ -695,7 +687,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
   // Constant area per memory until the cloud approaches the viewport.
   const extent=max(18,base),natural=sqrt(18**2+60*limit)
-  scale=zoom*(current!=='picture'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
+  scale=zoom*(current!=='picture'? .90*natural/Math.pow(1+(natural/extent)**4,.25):extent)
   transform()
   if(focusItem){
    originX=originY=0
@@ -732,6 +724,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   let best=Infinity,found=null
   for(const p of pins){
    const dist=(x-p.x)**2+(y-p.y)**2
+   if(!p.row&&p.memories.length===1&&found?.row&&found.group===p)continue
    if(dist<(p.row?(zoom>1.6?11:8):15)**2&&dist<best){best=dist;found=p}
   }
   return found

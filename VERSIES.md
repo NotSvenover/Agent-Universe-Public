@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.40.0
+
+De punten in alle vijf de 3D-weergaven staan tien procent dichter bij elkaar. Een agent beweegt binnen zijn eigen kleurgebied, ook na een vormwisseling. Rollen zonder kennispunten blijven in de agentenlijst. Op GitHub staan nieuwe formulieren voor meldingen en richtlijnen voor bijdragen, veiligheid en toegankelijkheid.
+
 ## v0.39.0
 
 De agenticonen zweven door alle vijf de vormen. De kennispunten blijven per werknemer bij elkaar. De diepte van de vorm telt mee bij de verdeling en de gloed van bewegende iconen is kleiner.
