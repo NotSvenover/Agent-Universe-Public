@@ -84,6 +84,32 @@ test('Leeg Copilot-quotum en Codex in reserve worden niet ingezet',()=>{
  const r=fleet.describe({available:models,catalog:models,quota:{hold:true,windows:[{}],remaining:5,reserve:5},copilot:{chat:{hasQuota:false,remainingPercentage:0}},gemini:{models:['Gemini']},offline:[],extras:[]})
  assert.deepEqual(r.models,['Gemini'])
 })
+test('Een expliciet gekozen model blijft gekozen na herstart en deelt niets bij uitval',t=>{
+ const {dir,j,prefs}=make(t,()=>{})
+ prefs.set('default',{mode:'all',access:'always',interview:'auto'})
+ prefs.set(j.rootId,{mode:'one',model:'Qwen 3 4B',interview:'always'})
+ const after=fleet.createPreferences(dir)
+ const p=after.read(j.rootId)
+ assert.equal(p.model,'Qwen 3 4B')
+ assert.equal(p.interview,'always')
+ assert.equal(p.access,'always')
+ const job={...j,preferred:p.model}
+ const plan=council.organize(job,{models},p)
+ assert.deepEqual(plan.leaders,['Qwen 3 4B'])
+ assert.deepEqual(plan.team.map(a=>a.model),['Qwen 3 4B'])
+ assert.throws(()=>council.organize(job,{models:['Gemini']},p))
+ assert.throws(()=>council.organize(job,{models},{...p,excluded:['Qwen 3 4B']}))
+ after.set(j.rootId,{inherit:true})
+ assert.deepEqual(after.read(j.rootId),after.read('default'))
+ assert.equal(after.read(j.rootId).model,undefined)
+})
+test('Een keuze voor één Codex-model zet alle overige modellen buiten de opdracht',()=>{
+ const chosen={preferred:'gpt-6.2-sol',task:'Waar staat de score?'}
+ const result=council.organize(chosen,{models},{mode:'one'})
+ assert.deepEqual(result.leaders,[chosen.preferred])
+ assert.equal(result.team.length,1)
+ assert.equal(council.organize(chosen,{models},{mode:'all'}).team.length,models.length)
+})
 test('Wachtrij houdt GPU en CPU uit elkaar en slaat geannuleerd werk over',async()=>{
  const pool=require('./worker-pool.cjs').create(()=>2),ctrl=new AbortController(),taken=new Set()
  const run=lane=>new Promise(resolve=>{assert.ok(!taken.has(lane));taken.add(lane);setTimeout(()=>{taken.delete(lane);resolve(lane)},25)})

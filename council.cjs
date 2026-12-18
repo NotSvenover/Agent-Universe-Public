@@ -42,7 +42,8 @@ const cloudGem=m=>m==='Gemini'||m.startsWith('Gemini ')
 const isLocal=m=>Object.hasOwn(local.files,m)||m.startsWith('Ollama · ')
 const row=(name,role,model,stage)=>({name,role,model,stage,readOnly:stage===1,state:'Wacht'})
 function organize(j,inventory,prefs,vision=false){
- const options=[...new Set(inventory.models)].filter(m=>!prefs.excluded?.includes(m)&&
+ const single=prefs.mode==='one'&&j.preferred&&j.preferred!=='Hybride'?j.preferred:null
+ const options=[...new Set(inventory.models)].filter(m=>(!single||(single==='Codex'?codex(m):single===m))&&!prefs.excluded?.includes(m)&&
   (prefs.mode!=='offline'||isLocal(m))&&(!vision||cloudGem(m)||codex(m)))
  if(!options.length)throw Error(vision?'Geen beschikbaar model met beeldondersteuning. Controleer Gemini of Codex.':'Geen inzetbare modellen. Controleer AI-netwerk en je teamkeuze.')
  const complex=j.task.length>800||/\b(architectuur|migratie|multiplayer|refactor|physics|complex|beveiliging)\b/i.test(j.task)

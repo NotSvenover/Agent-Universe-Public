@@ -1189,6 +1189,10 @@ $('#start').onclick=async()=>{
  if(!await projectDesk.permission('default',build))return
  action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build,approved:build,team,task:$('#task').value})
 }
+window.projectDesk=window.projectDesk||{
+ permission:async()=>{alert('De vorige Universe-server draait nog. Sluit de Universe-tabbladen en start de update nadat de server is afgesloten. Je tekst blijft bewaard tot je de tab sluit.');return false},
+ controls(){},trace(){return ''},intake(){return ''},attach(){},selected(){return {}},reset(){}
+}
 let routeSettings={}
 function showRouting(){
  const mode=routeSettings.routes?.[rootOf(job())]||routeSettings.routing
