@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.39.0
+
+De agenticonen zweven door alle vijf de vormen. De kennispunten blijven per werknemer bij elkaar. De diepte van de vorm telt mee bij de verdeling en de gloed van bewegende iconen is kleiner.
+
 ## v0.38.0
 
 Planeet, lichaam, zwart gat en galaxy gebruiken dezelfde herinneringen als het brein. Ze groeien met de hoeveelheid kennis en groeperen punten per werknemer. De fotoweergave blijft apart.
