@@ -753,7 +753,7 @@ function draw(){showRouting();
  wire.className='wire'+(s==='Bezig'?' path':back?' path incoming':'')
  wire.style.cssText='--c:'+color+';width:'+Math.hypot(dx,dy)+'px;transform:rotate('+Math.atan2(dy,dx)+'rad)'
  })
- $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':t.length+' modelaanroepen · '+new Set(t.map(a=>a.model)).size+' verschillende modellen'
+ $('#cost').textContent=automatic()?'Eén bijdrage per geselecteerd model · één gezamenlijk eindantwoord':t.length+' modelaanroepen · '+new Set(t.map(a=>a.model)).size+' verschillende modellen'
 }
 onresize=()=>{sky();if(team.length)draw()}
 function duration(ms){

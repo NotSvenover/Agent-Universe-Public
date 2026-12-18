@@ -402,7 +402,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    body+=metric('In de laatste 24 uur',fmt(u.day)+' / '+fmt(u.dayLimit))+metric('In de laatste minuut',fmt(u.minute)+' / '+fmt(u.minuteLimit))+'<small>Universe telt alleen lokale aanvragen. De aanbieder kan andere of strengere grenzen hanteren. Grok doet alleen mee als er een gratis variant is.</small>'
   }else if(f.id==='gemini'){
    const gu=(totals?.geminiUsage||[]).filter(x=>f.models.includes(x.model))
-   if(gu.length)body+=gu.map(x=>'<div><strong>'+html(modelName(x.model))+'</strong>'+(x.reason?'<small>'+html(x.reason)+'</small>':'')+metric('Verzoeken per minuut',fmt(x.rpm)+' / '+fmt(x.maxRpm))+
+   if(gu.length)body+=gu.map(x=>'<div><strong>'+html(modelName(x.model))+'</strong>'+(x.reason?'<small>'+html(x.reason)+(x.until>Date.now()?' · opnieuw vanaf '+clock(x.until):'')+'</small>':x.success?'<small>Antwoord ontvangen om '+clock(x.success)+'</small>':'')+metric('Verzoeken per minuut',fmt(x.rpm)+' / '+fmt(x.maxRpm))+
     metric('Invoertokens per minuut',fmt(x.tpm)+' / '+fmt(x.maxTpm))+metric('Verzoeken vandaag',fmt(x.rpd)+' / '+fmt(x.maxRpd))+'</div>').join('')
    body+='<small>Universe telt zijn eigen aanvragen op deze pc. De maxima volgen het ingestelde AI Studio-profiel. De daglimiet vernieuwt om middernacht in Californië. Andere apps en wijzigingen bij Google kunnen verschil geven.</small>'+
     '<a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days'+(limits?.project?'&amp;project='+encodeURIComponent(limits.project):'')+'" target="_blank" rel="noreferrer">Alle metingen in Google AI Studio ↗</a>'

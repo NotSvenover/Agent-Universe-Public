@@ -29,17 +29,23 @@ module.exports=function(dir,files,ready,connected=()=>false){
   bucket.count++;bucket.requests.push(req);save()
   return n=>{if(Number.isSafeInteger(n)&&n>=0){req.input=n;save()}}
  }
- function cooldown(model,status,retry){
-  if(![429,503,404,403,401].includes(status))return
+ function success(model){
   const b=windowFor(model,Date.now())
-  const wait=Number(retry)>0?Number(retry):status===429||status===503?60:180
+  b.success=Date.now();delete b.error;delete b.until;delete b.failures
+ }
+ function cooldown(model,status,retry){
+  if(![408,429,503,404,403,401].includes(status))return
+  const b=windowFor(model,Date.now())
+  b.failures=(b.failures||0)+1
+  const wait=Number(retry)>0?Number(retry):status===429?60:status===404?3600:Math.min(1800,180*2**Math.min(b.failures-1,4))
   b.until=Date.now()+1000*Math.min(3600,Math.max(1,wait));b.error=status;save()
  }
  function geminiUsage(){
   return google.profiles.map(({model,maxRpm,maxTpm,maxRpd})=>{
    const b=windowFor(model,Date.now())
    const row={model,maxRpm,maxTpm,maxRpd,rpm:b.requests.length,tpm:b.requests.reduce((v,r)=>v+r.input,0),rpd:b.count}
-   row.reason=google.reason(row)||(b.until>Date.now()?'Even gepauzeerd · HTTP '+b.error:'')
+   row.until=b.until;row.success=b.success
+   row.reason=google.reason(row)||(b.until>Date.now()?(b.error===408?'Tijd verstreken':b.error===503?'Druk bij Google':'HTTP '+b.error):'')
    return row
   })
  }
@@ -62,5 +68,5 @@ module.exports=function(dir,files,ready,connected=()=>false){
   return {geminiUsage:geminiUsage(),start:db.start,rows,tokens:rows.reduce((n,r)=>n+(r.tokens||0),0),measured:rows.reduce((n,r)=>n+(r.measured||0),0),total:rows.reduce((n,r)=>n+r.calls,0),month:month(),since:m.start,monthly:list(m,names),active:[...active],recent}
  }
  function applied(model,name){recent.unshift({model,role:'Opgeslagen',task:name,start:Date.now(),end:Date.now()});recent.splice(50)}
- return {beginGemini,geminiUsage,cooldown,tokens,record,report,applied}
+ return {beginGemini,geminiUsage,cooldown,success,tokens,record,report,applied}
 }

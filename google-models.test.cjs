@@ -10,7 +10,8 @@ test('Alleen geschikte, door de sleutel getoonde modellen met een positief profi
  const entries=google.profiles.map(p=>({name:'models/'+p.id,supportedGenerationMethods:['generateContent']}))
  entries.push({name:'models/gemini-4-neon',supportedGenerationMethods:['generateContent']})
  assert.deepEqual(google.available(entries),google.names)
- assert.equal(google.names.length,9)
+ assert.equal(google.names.length,8)
+ assert.ok(!google.names.includes('Gemini 2.5 Flash-Lite'))
  entries[0].supportedGenerationMethods=['embedContent']
  assert.ok(!google.available(entries).includes('Gemini'))
  assert.equal(google.vision('Gemini 4 Hydrogen'),true)
@@ -27,7 +28,7 @@ test('Een echte modelnaam per aanvraag en geen verborgen redeneertekst in het ei
   }})
   assert.equal(answer,'Groen')
  }
- assert.equal(counters.report().tokens,63)
+ assert.equal(counters.report().tokens,56)
  assert.ok(counters.geminiUsage().every(x=>x.rpm===1&&x.rpd===1&&x.tpm===2))
 })
 test('Een model met minuutlimiet of 429 stopt, andere Google-modellen blijven beschikbaar',async t=>{
@@ -37,7 +38,18 @@ test('Een model met minuutlimiet of 429 stopt, andere Google-modellen blijven be
  const q='Gemma 4 26B · Google'
  await assert.rejects(google.generate({model:q,input:'Test',key:'test',images:[],counters,request:async()=>({ok:false,status:429})}),/429/)
  const r=fleet.describe({catalog:[],offline:[],quota:{windows:[],hold:true},extras:[],gemini:{models:google.names,status:'Gekoppeld'},googleUsage:counters.geminiUsage()})
- assert.equal(r.models.length,7)
+ assert.equal(r.models.length,6)
  assert.ok(!r.models.includes(q)&&!r.models.includes(m)&&r.models.includes('Gemini'))
  assert.equal(google.reason({rpd:20,maxRpd:20}),'Daglimiet')
+})
+test('Een vertraagde Google-dienst gaat tijdelijk uit en blokkeert geen andere modelkeuze',async t=>{
+ const counters=fixture(t),model='Gemini 4 Hydrogen'
+ await assert.rejects(google.generate({model,input:'Test',key:'test',images:[],counters,request:async()=>{throw new DOMException('Time out','TimeoutError')}}))
+ const get=()=>counters.geminiUsage().find(x=>x.model===model)
+ assert.ok(get().until>Date.now())
+ assert.match(get().reason,/Tijd/)
+ assert.throws(()=>counters.beginGemini(model),/429/)
+ assert.doesNotThrow(()=>counters.beginGemini('Gemini'))
+ counters.success(model)
+ assert.equal(get().reason,'')
 })
