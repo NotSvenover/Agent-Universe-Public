@@ -39,32 +39,50 @@ function parse(result,reserve){
 }
 const day=require('./daily-budget.cjs')
 function create(dir,notify,read=account){
- const ledger=day.create(dir)
+ const ledger=day.create(dir),exceptions=new WeakMap()
+ let active=0
+ function view(q,j){
+  if(!j||!q.dayOnly||!q.daily||q.daily.reset<=Date.now()||exceptions.get(j)!==q.daily.day)return q
+  return {...q,hold:false,hard:false,dayOnly:false,allowedOnce:true,reason:''}
+ }
+ function permit(j,date){
+  if(!date)return
+  const q=get()
+  if(!j||!q.dayOnly||!q.daily||q.daily.day!==date)throw Error('Het Codex-budget is veranderd. Controleer het dagbudget opnieuw.')
+  exceptions.set(j,date)
+ }
+ async function run(j,execute){
+  const q=await check(1500,j)
+  if(q.hold)throw Error('Stap nog niet gestart. '+q.reason)
+  active++
+  try{return await execute()}
+  finally{active--;if(!active)check().catch(()=>{})}
+ }
  const file=p.join(dir,'reserve.json')
  let reserve=5,flight,last
  try{const n=JSON.parse(fs.readFileSync(file));if([5,10,15,20,25,30,40].includes(n))reserve=n}catch{}
  const unknown=()=>({reserve,at:Date.now(),windows:[],hold:true,hard:true,reason:'Geen actuele Codex-meting. Uit voorzorg gepauzeerd.'})
- function get(){
+ function get(j){
   if(!last||Date.now()>=last.daily?.reset||Date.now()-last.at>90000||last.windows.some(w=>w.reset<=Date.now()))return unknown()
-  return last
+  return view(last,j)
  }
- function check(age=0){
-  if(flight)return flight
-  if(last&&Date.now()<last.daily?.reset&&Date.now()-last.at<age&&last.reserve===reserve&&last.windows.every(w=>w.reset>Date.now()))return Promise.resolve(last)
+ function check(age=0,j){
+  if(flight)return flight.then(q=>view(q,j))
+  if(last&&Date.now()<last.daily?.reset&&Date.now()-last.at<age&&last.reserve===reserve&&last.windows.every(w=>w.reset>Date.now()))return Promise.resolve(view(last,j))
   flight=Promise.resolve().then(read).then(d=>parse(d,reserve)).then(q=>{
    const week=q.windows.find(w=>w.minutes===day.weekMinutes)
    if(!week)return {...q,hold:true,hard:true,reason:'Weekmeting ontbreekt. Andere AI’s kunnen verder.'}
    try{return day.combine(q,ledger.read(week,q.at))}
    catch{return {...q,hold:true,hard:true,reason:'Dagmeting niet beschikbaar. Controleer de pc-klok en de lokale opslag.'}}
   }).catch(unknown).then(v=>{last=v;notify(v);return v}).finally(()=>flight=null)
-  return flight
+  return flight.then(q=>view(q,j))
  }
  function set(n){
   if(![5,10,15,20,25,30,40].includes(n))throw Error('Ongeldige reserve')
   fs.writeFileSync(file,JSON.stringify(n));reserve=n
   return check()
  }
- return {get,check,set}
+ return {get,check,set,run,permit,view,release:j=>exceptions.delete(j),active:()=>active}
 }
 module.exports={create,parse,account}
 
