@@ -695,7 +695,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
   // Constant area per memory until the cloud approaches the viewport.
   const extent=max(18,base),natural=sqrt(18**2+60*limit)
-  scale=zoom*(current!=='picture'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
+  scale=zoom*(current!=='picture'? .90*natural/Math.pow(1+(natural/extent)**4,.25):extent)
   transform()
   if(focusItem){
    originX=originY=0
