@@ -163,6 +163,42 @@ test('Dubbele kernpunten worden per project samengevoegd en codeblokken worden n
  assert.equal(new Set(v.map(r=>r.root)).size,2)
  assert.ok(v.every(r=>r.text===s))
 })
+test('Tijdelijk teruglezen beperkt zich tot drie afgeronde beurten uit dit project',t=>{
+ const {dir,m,jobs}=setup(t)
+ jobs[0]=turn('r','Oude vraag 1234 over het logo?','Logokleur: paars.')
+ jobs[0].team.unshift({state:'Klaar',name:'Adviseur',result:'Dit tussenantwoord was slechts een suggestie.'})
+ jobs.push(turn('one','Tweede vraag over water?','Water kookt bij 100 °C op zeeniveau.','r',201))
+ jobs.push(turn('three','Derde vraag?','De zon is een ster.','r',202))
+ jobs.push(turn('four','Vierde vraag?','De maan draait om de aarde.','r',203))
+ jobs.unshift({...turn('unfinished','Onafgerond?','Geen compleet antwoord.','r',204),state:'Bezig'})
+ jobs.unshift(turn('no','Andere chat?','Dat hoort niet bij dit project.','b',205))
+ const current=turn('latest','Welke logokleur had je gekozen?','','r',206)
+ const recent=chat.recent(jobs,current,true)
+ assert.match(recent.history,/Tweede vraag.*\n/)
+ assert.match(recent.history,/Derde vraag/)
+ assert.match(recent.history,/Vierde vraag/)
+ assert.doesNotMatch(recent.history,/Onafgerond|Oude vraag|tussenantwoord|Andere chat/)
+ const hit=m.recall(jobs,current,recent.history,true)
+ assert.match(hit,/Logokleur: paars/)
+ assert.doesNotMatch(hit,/1234|vraag|tussenantwoord/)
+ const local=fs.readFileSync(path.join(dir,'brain-memory.json'),'utf8')
+ assert.doesNotMatch(local,/vraag|paars|zon|tussenantwoord|1234/)
+ assert.equal(jobs.find(j=>j.id==='r').task,'Oude vraag 1234 over het logo?')
+})
+test('Het geheugen negeert terugvragen zonder vraagteken, herhalingen, privégegevens en procesmeldingen',t=>{
+ const {m,jobs}=setup(t)
+ jobs.unshift(turn('test','Welke kleur past bij mijn logo?',[
+  'Je vroeg waarom het logo rood is.',
+  'Waar staat het groene logo',
+  'Je wilt dat de knop altijd blauw is.',
+  'De gebruiker vroeg naar een wit logo.',
+  '“De blauwe knop is klaar.”',
+  'Het wachtwoord: "this-is-an-example" is bekend.',
+  'De vorige versie staat in je lokale back-ups.',
+  'De standaardkleur van het logo is paars.'
+ ].join('\n'),'r'))
+ assert.deepEqual(m.view(jobs).rows.map(r=>r.text),['De standaardkleur van het logo is paars.'])
+})
 test('display preferences survive port changes and only accept recognized booleans',t=>{
  const dir=temp(t),m=create(dir)
  const set=(name,value)=>m.action([],{memory:{action:'display',name,value}})
