@@ -29,10 +29,21 @@ async function ask(){
  finally{rl.close()}
 }
 function safe(f){
- if(!/^[a-zA-Z0-9._ -]+(\/[a-zA-Z0-9._ -]+)?$/.test(f)||f.split('/').some(x=>x.startsWith('.')&&x!=='.gitignore'||/[. ]$/.test(x)))return false;
- if(f.includes('/')&&!(cv?/^(scripts|lib|test|public)\//:/^providers\//).test(f))return false;
- if(f!=='public/viral-snapshot.json'&&!/(\.gitignore|\.(js|cjs|mjs|cmd|ps1|py|html|css|md)|(^|\/)package(-lock)?\.json)$/.test(f))return false;
- for(const p of [path.dirname(f),f])if(fs.lstatSync(p,{throwIfNoEntry:false})?.isSymbolicLink())throw Error('Bestandskoppeling gevonden bij '+p);
+ if(typeof f!=='string')return false;
+ const parts=f.split('/');
+ const providerLock=un&&/^providers\/codex\/package(?:-lock)?\.json$/.test(f);
+ const community=un&&/^\.github\/(?:PULL_REQUEST_TEMPLATE|ISSUE_TEMPLATE\/[a-zA-Z0-9_-]+)\.md$/.test(f);
+ if(!providerLock&&!community){
+  if(!/^[a-zA-Z0-9._ -]+(\/[a-zA-Z0-9._ -]+)?$/.test(f)||parts.some(x=>x.startsWith('.')&&x!=='.gitignore'||/[. ]$/.test(x)))return false;
+  if(f.includes('/')&&!(cv?/^(scripts|lib|test|public)\//:/^providers\//).test(f))return false;
+  if(f!=='public/viral-snapshot.json'&&!/(\.gitignore|\.(js|cjs|mjs|cmd|ps1|py|html|css|md)|(^|\/)package(-lock)?\.json)$/.test(f))return false;
+ }
+ let at=root;
+ for(const part of parts){
+  if(/^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(part))return false;
+  at=path.join(at,part);
+  if(fs.lstatSync(at,{throwIfNoEntry:false})?.isSymbolicLink())throw Error('Bestandskoppeling gevonden bij '+at);
+ }
  return true;
 }
 async function update(){
