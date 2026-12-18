@@ -425,7 +425,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   groups=[...counts].map(([id,count])=>({id,count,work:history.get(id)||[],color:palette(id)[0],subtitle:palette(id)[1]}))
    .sort((a,b)=>(order.indexOf(a.id)+1||100)-(order.indexOf(b.id)+1||100)||b.count-a.count)
   const targets=new Map()
-  for(const r of rows)if(r.type==='Resultaat'&&!targets.has(r.turn))targets.set(r.turn,r.key)
+  for(const r of rows)if(r.type==='Resultaat'&&!r.intermediate&&!targets.has(r.turn))targets.set(r.turn,r.key)
   const edges=data.links.map(l=>({from:l.from,to:targets.get(l.turn),live:activeJobs.some(j=>j.id===l.turn)})).filter(l=>l.to)
   // During a run, only reference actual prior memory keys and current handoffs.
   for(const j of activeJobs){
@@ -578,7 +578,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    ${jobs.length?projectSelect()+check('enabled','Oude context meegeven',true):'<p>Maak eerst een project.</p>'}
    <p>Universe kiest lokaal maximaal drie kernpunten per eindantwoord. Je vragen komen niet in het brein. Voor een vervolgvraag mogen de gekozen modellen de laatste drie afgeronde berichten met hun antwoorden uit hetzelfde project kort teruglezen. Relevante oudere kernpunten gaan alleen mee als dit geheugen aanstaat.</p>
    <p>Een vastgezette notitie krijgt voorrang. Afbeeldingen in het geheugen blijven lokaal. Alleen hun beschrijving kan meegaan.</p></div>
-   <div class="amSub"><h3>Zo werkt het brein</h3><p>Elk helder punt opent een kernpunt uit een eindantwoord of je eigen notitie. Vragen en tussentijdse adviezen blijven buiten het geheugen. De fijne stoflaag tekent de vorm. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
+   <div class="amSub"><h3>Zo werkt het brein</h3><p>Een helder punt opent een kernpunt of een eigen notitie. Maximaal twee concrete bevindingen van andere agents kunnen erbij komen. Gewone vragen blijven buiten het geheugen. De fijne stoflaag tekent de vorm. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
    <p>Sleep om te draaien. Zoom met je muiswiel of met twee vingers. Na het inzoomen kun je het beeld verschuiven. Met Home ga je terug.</p>
    ${button('missions','Eerdere weergaven')}</div>`
   if(Q('#amFor')){

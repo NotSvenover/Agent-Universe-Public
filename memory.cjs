@@ -170,13 +170,16 @@ function create(dir){
   const seen=new Set(),recentKeys=new Set()
   for(const j of [...list].sort((a,b)=>a.created-b.created)){
    if(!roots.has(root(j))||j.empty||j.state!=='Klaar')continue
-   function add(slot,text,agent,model,at){
+   let findings=0
+   function add(slot,text,agent,model,at,intermediate=false){
     if(typeof text!=='string')return
     const source=hash([root(j),j.id,slot,agent,clean(text)].join('\0'))
     recentKeys.add(source)
     if(!excerpts.has(source))excerpts.set(source,insights(clean(text),j.task))
     const oldParts=passages(text)
     for(const part of excerpts.get(source)){
+     if(intermediate&&(!/\b(?:oorzaak|oplossing|vereist|verholpen|hersteld|standaardinstelling|afgesproken|vastgesteld|bevestigd|besluit|root cause|requires|resolved|confirmed)\b/i.test(part)||
+       /\b(?:advies|adviseer|voorstel|probeer|raad aan|zou|lijkt|mogelijk|overweeg|controleer|test of|ik|jij|je|should|could|might|suggest)\b/i.test(part)))continue
      const id=hash(root(j)+'|'+fold(part))
      if(seen.has(id))continue
      seen.add(id)
@@ -184,11 +187,18 @@ function create(dir){
      const old=oldParts.findIndex(p=>p.includes(part))
      const flags=state.flags[key]||state.flags[hash(source+'-'+old)]
      push({key,source,root:root(j),turn:j.id,slot,agent:clean(agent)||'Assistent',
-      type:'Resultaat',model:clean(model),at:Number(at)||Number(j.created)||0,text:part},flags)
+      type:'Resultaat',...(intermediate?{intermediate:true}:{}),model:clean(model),at:Number(at)||Number(j.created)||0,text:part},flags)
+     if(intermediate){findings++;break}
     }
    }
    const a=j.team?.at(-1)
-   if(a?.state==='Klaar'&&a.result)add(j.team.length-1,a.result,a.name,a.model,a.end)
+   if(a?.state==='Klaar'&&a.result){
+    add(j.team.length-1,a.result,a.name,a.model,a.end)
+    for(let i=0;i<j.team.length-1&&findings<2;i++){
+     const worker=j.team[i]
+     if(worker.state==='Klaar'&&worker.result&&worker.model!=='Universe')add(i,worker.result,worker.name,worker.model,worker.end,true)
+    }
+   }
   }
   if(excerpts.size>1000)for(const k of excerpts.keys())if(!recentKeys.has(k))excerpts.delete(k)
   for(const {photo,...note} of state.notes)if(roots.has(note.root))push({...note,photo:!!photo})
