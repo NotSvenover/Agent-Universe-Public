@@ -17,11 +17,13 @@ test('Het krapste venster, de reserve en een blokkade van Codex blijven gelden',
  assert.equal(read(win(4),null,{spendControlReached:true}).hard,true)
  assert.equal(usage.parse({ordinaryUsageAllowed:false,rateLimits:{primary:win()}},5).hard,true)
 })
-test('Lege, verlopen en ongeldige Codex-metingen stoppen veilig',async()=>{
+test('Lege, verlopen en ongeldige Codex-metingen stoppen veilig',async t=>{
  for(const bad of [{},win(150),win(-1),win(NaN),{...win(),resetsAt:2}])assert.throws(()=>read(win(1),bad))
  assert.throws(()=>read(null,null))
  let n=0
- const meter=usage.create(__dirname,()=>{},async()=>++n===1?{}:{rateLimits:{primary:win()}})
+ const fs=require('node:fs'),dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'usage-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const meter=usage.create(dir,()=>{},async()=>++n===1?{}:{rateLimits:{primary:win()}})
  assert.equal((await meter.check()).hard,true)
  assert.equal((await meter.check()).hold,false)
 })
