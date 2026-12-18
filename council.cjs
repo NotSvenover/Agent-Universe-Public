@@ -19,7 +19,22 @@ const specialist=[
  ['Backend','Controleer gegevensstromen, autorisatie, kosten en foutmeldingen.'],
  ['Praktijktest','Loop het verwachte gebruik van begin tot eind na en zoek het zwakste punt.'],
  ['Kwaliteitszorg','Bepaal meetbare succescriteria en wijs een onbewezen claim aan.'],
- ['Implementatie','Geef één concreet technisch detail dat de kwaliteit verbetert.']
+ ['Implementatie','Geef één concreet technisch detail dat de kwaliteit verbetert.'],
+ ['Onderhoud','Zoek de eenvoudigste uitvoering die later goed te wijzigen is.'],
+ ['Compatibiliteit','Controleer de gevolgen voor oudere versies en bestaande bestanden.'],
+ ['Gebruikersdoel','Toets het resultaat aan het doel van de gebruiker en wat hij zelf kan controleren.'],
+ ['Diagnose','Zoek de meest waarschijnlijke oorzaak en een kleine proef om dat te controleren.'],
+ ['Privacy','Kijk naar onnodig gebruik van gevoelige gegevens. Geef alleen relevante risico’s.'],
+ ['Grenzen','Zoek één grensgeval, zoals lege invoer of een dubbele actie.'],
+ ['Herstel','Onderzoek hoe de gebruiker kan herstellen als iets misgaat.'],
+ ['Broncontrole','Maak onderscheid tussen controleerbare feiten en vermoedens.'],
+ ['Samenhang','Controleer of verschillende delen van de opdracht elkaar in de weg zitten.'],
+ ['Kosten','Signaleer onnodig verbruik of een betaald onderdeel waarvoor de gebruiker geen toestemming gaf.'],
+ ['Testdata','Bedenk een representatief voorbeeld om de uitkomst te toetsen.'],
+ ['Vereenvoudiging','Zoek een stap die weg kan zonder het beoogde resultaat te verliezen.'],
+ ['Volgorde','Welke afhankelijkheid moet eerst worden opgelost?'],
+ ['Randvoorwaarden','Controleer of een eerdere afspraak voor dit project hier nog van toepassing is.'],
+ ['Detailcontrole','Controleer exacte namen, paden en invoerformaten aan de hand van de aangeleverde gegevens.']
 ]
 const game=[
  ['Spelontwerp','Controleer spelregels, spelgevoel, doelen, moeilijkheid en beloning.'],
@@ -87,6 +102,7 @@ function failure(e){
  if(/reserve|codex.*limiet|tegoed/i.test(s))return 'Codex-reserve'
  if(/interview|verduidelijk/i.test(s))return 'Verduidelijking nodig'
  if(/timed out|timeout|time.out|tijds/i.test(s)||e?.name==='TimeoutError')return 'Tijd verstreken'
+ if(/503/.test(s))return 'Tijdelijk overbelast'
  if(/429|quota exceeded|usage limit|rate.limit|budget/i.test(s))return 'Limiet bereikt'
  if(/403|401|auth|log in|login|aanmeld/i.test(s))return 'Controleer aanmelding'
  if(/404|model.*not.*(found|supported)/i.test(s))return 'Model niet beschikbaar'
@@ -146,7 +162,8 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
   const live=()=>j.state==='Bezig'&&!ctrl.signal.aborted
   let snapshot,dirPath,ask,blocked=false
   async function invoke(a,input,plan=false,write=false){
-   const model=a.model,limit=write?2400000:a.stage===1?(isLocal(model)?185000:108000):210000
+   const model=a.model,external=/^(Gemini|Gemma .* · Google|OpenRouter · )/.test(model)
+   const limit=write?2400000:a.stage===1?(isLocal(model)?185000:external?32000:108000):external?75000:210000
    const timeout=AbortSignal.timeout(limit),stop=new AbortController()
    if(codex(model)){
     if(blocked)throw Error('Codex-reserve')
@@ -191,6 +208,7 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
    const common=prior.history||''
    const context=[common?'Recente chatcontext:\n'+excerpt(common,2100):'',memory,media?excerpt(media,4500):'',snapshot.context].filter(Boolean).join('\n')
    const readers=j.team.filter(a=>a.stage===1&&a.state==='Wacht')
+   c.localLanes=inventory.lanes?.capacity||2
    c.phase='Onafhankelijke bijdragen';save()
    const task=async a=>{
     if(!live())return
@@ -202,12 +220,12 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
      const answer=await invoke(a,briefing(j,a,excerpt(context,isLocal(a.model)?3200:6200)),'brief')
      if(!ctrl.signal.aborted){a.result=excerpt(answer,1800);a.state='Klaar'}
     }catch(e){
-     if(!ctrl.signal.aborted){a.state='Overgeslagen';a.reason=failure(e)}
+     if(!ctrl.signal.aborted){a.state='Overgeslagen';a.reason=failure(e);if(codex(a.model)&&meter.get(j).dayOnly)c.daySkipped=true}
     }finally{a.end=Date.now();save()}
    }
    await Promise.all([
     pool(readers.filter(a=>codex(a.model)),3,live,task),
-    pool(readers.filter(a=>isLocal(a.model)).sort((a,b)=>Number(b.model==='DeepSeek R1 7B')-Number(a.model==='DeepSeek R1 7B')),2,live,task),
+    pool(readers.filter(a=>isLocal(a.model)).sort((a,b)=>Number(b.model==='DeepSeek R1 7B')-Number(a.model==='DeepSeek R1 7B')),c.localLanes,live,task),
     pool(readers.filter(a=>!codex(a.model)&&!isLocal(a.model)),4,live,task)
    ])
    if(!live())return
@@ -220,7 +238,7 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
    for(const m of choices){
     if(ctrl.signal.aborted)return
     if(codex(m)&&(blocked||meter.get(j).hold)){if(meter.get(j).dayOnly)c.daySkipped=true;continue}
-    leader.model=m;save()
+    leader.model=m;leader.attemptStart=Date.now();save()
     const write=j.edit&&codex(m),patch=j.edit&&!write
     try{
      const target=patch&&isLocal(m)&&oneFile(j,snapshot)
@@ -241,7 +259,7 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
      break
     }catch(e){
      if(ctrl.signal.aborted)return
-     leader.attempts.push({model:m,reason:failure(e)})
+     leader.attempts.push({model:m,reason:failure(e),ms:Date.now()-leader.attemptStart})
      if(write&&!/usage limit|rate.limit.exceeded|quota.exceeded|spend.limit|geen actuele|codex-reserve|stap nog niet gestart|not logged in|unknown model|unsupported model/i.test(e.message)){
       throw Error('De uitvoering is onderbroken. Controleer de werkmap voor je hervat. Er is geen tweede schrijver gestart.')
      }

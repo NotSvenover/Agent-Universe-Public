@@ -118,3 +118,14 @@ test('Wachtrij houdt GPU en CPU uit elkaar en slaat geannuleerd werk over',async
  assert.deepEqual(await Promise.all([a,b]),[0,1])
  assert.equal(pool.stats().waiting,0)
 })
+test('Ieder beschikbaar model krijgt een eigen taak, één uitvoerder, inclusief aanvullende diensten',()=>{
+ const cloud=require('./google-models.cjs').names
+ const models=[...Array.from({length:9},(_,i)=>'gpt-example-'+i),...cloud,'GitHub Copilot',...Object.keys(require('./local-ai.cjs').files),...Array.from({length:9},(_,i)=>'OpenRouter · lab/text-'+i+':free')]
+ for(const j of [{edit:false,task:'Geef een voorbeeld.'},{edit:true,task:'Maak een website.'},{edit:true,task:'Bouw een game.'}]){
+  const {team}=council.organize(j,{models},{mode:'all'})
+  assert.equal(team.length,models.length)
+  assert.equal(new Set(team.map(x=>x.name)).size,team.length)
+  assert.equal(team.filter(x=>!x.readOnly).length,j.edit?1:0)
+  assert.ok(team.every(a=>!a.name.startsWith('Specialist ')))
+ }
+})
