@@ -167,6 +167,29 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(let i=0;i<total;i++)if(!used.has(i))slots.push(i)
   return slots
  }
+ // Divide the same balanced sample into contiguous territories, weighted by row count.
+ function territories(data){
+  const buckets=new Map(),positions=new Map(),points=brainSlots()
+  for(const row of data){
+   if(!buckets.has(row.agent))buckets.set(row.agent,[])
+   buckets.get(row.agent).push(row)
+  }
+  function split(names,ids,axis){
+   if(!names.length)return
+   if(names.length===1){
+    const rows=buckets.get(names[0]).sort((a,b)=>a.key.localeCompare(b.key))
+    ids.sort((a,b)=>a-b).forEach((id,i)=>positions.set(rows[i].key,id))
+    return
+   }
+   const mid=Math.floor(names.length/2),first=names.slice(0,mid)
+   const cut=first.reduce((n,name)=>n+buckets.get(name).length,0)
+   ids.sort((a,b)=>core[3*a+axis]-core[3*b+axis]||a-b)
+   split(first,ids.slice(0,cut),1-axis)
+   split(names.slice(mid),ids.slice(cut),1-axis)
+  }
+  split([...buckets.keys()].sort(),data.map((_,i)=>points[i%total]),0)
+  return positions
+ }
  function populate(data,groups,connections){
   const grouped=new Map()
   agents=groups.map((g,i)=>{
@@ -212,13 +235,21 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(!g.pool.length)g.pool.push(g.center)
    fieldsBySlot.set(g.i,{center:g.center,pool:g.pool})
   }
-  const positions=new Map()
-  data.slice().sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key)).forEach((row,i)=>positions.set(row.key,brainSlots()[i%total]))
+  const positions=territories(data)
   records=data.map((row,i)=>{
    const h=hash(row.key),group=grouped.get(row.agent)
    const pos=positions.get(row.key)
-   return {row,group,h,i,pos,dx:((h%277)/277-.5)*.058,dy:((h%311)/311-.5)*.056,dz:(h%303/303-.5)*.18}
+   return {row,group,h,i,pos,dx:((h%277)/277-.5)*.014,dy:((h%311)/311-.5)*.014,dz:(h%303/303-.5)*.18}
   })
+  const assigned=new Map(agents.map(g=>[g,[]]))
+  for(const item of records)assigned.get(item.group).push(item.pos)
+  for(const [g,ids] of assigned){
+   if(!ids.length)continue
+   const center=[0,1,2].map(k=>ids.reduce((sum,id)=>sum+core[id*3+k],0)/ids.length)
+   const distance=id=>center.reduce((s,v,k)=>s+(v-core[id*3+k])**2,0)
+   g.center=ids.reduce((a,b)=>distance(a)<distance(b)?a:b)
+   g.anchor=Array.from(core.slice(3*g.center,3*g.center+3));g.pool=ids
+  }
   indexByKey=new Map(records.map(r=>[r.row.key,r]))
   links=connections
   hover=null
@@ -421,9 +452,53 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   ctx.strokeStyle=g.color;ctx.globalAlpha=dim ? .54:1;ctx.lineWidth=1.2;ctx.stroke(g.icon);ctx.restore()
   pins.push(g);tag(g,regions,dim&&!hi)
  }
+ // Continuous anatomy lines, never decorative memory dots.
+ const cortexLines=new Path2D(`
+ M-115 18 C-130 11 -121 -20 -114 -29 Q-115 -45 -96 -51 Q-92 -69 -71 -70
+ Q-60 -86 -40 -83 Q-26 -97 -6 -91 Q8 -100 28 -89 Q50 -91 62 -76
+ Q83 -76 91 -57 Q109 -51 109 -34 Q123 -26 119 -8 Q131 9 116 24
+ Q113 40 95 39 Q96 64 77 72 Q62 86 37 74 L32 97 L16 97
+ Q18 74 7 65 Q-4 60 -3 47 Q-29 57 -48 42 Q-59 35 -60 25
+ Q-72 34 -88 30 Q-108 36 -115 18 Z`)
+ const folds=new Path2D(`
+ M-60 25 Q-57 9 -34 4 C-18 2 -12 -16 6 -13 Q26 -10 39 -22
+ M-3 47 C15 44 24 31 39 34 Q66 27 95 39 M7 65 Q16 54 11 43 M37 74 Q17 60 26 37
+ M-6 -91 Q-19 -72 0 -62 C9 -53 -9 -41 5 -33 Q15 -27 6 -13
+ M-71 -70 Q-65 -53 -48 -59 Q-26 -65 -32 -44 Q-37 -29 -16 -28
+ M-114 -29 Q-103 -20 -91 -30 Q-72 -51 -60 -33 C-52 -22 -74 -14 -60 0
+ M-115 18 Q-104 1 -87 7 Q-77 11 -80 21 M-40 29 Q-28 15 -7 18 Q8 21 18 5 Q28 -5 43 2
+ M28 -89 Q43 -77 29 -61 Q19 -52 35 -43 M62 -76 Q55 -64 67 -53 Q77 -46 60 -30
+ M91 -57 Q77 -38 95 -29 Q102 -19 87 -10 M116 24 Q91 8 77 19 Q56 24 61 4 Q61 -10 73 -15
+ M39 45 Q60 39 85 48 M37 54 Q62 48 81 57 M44 64 Q63 59 74 65`)
+ function profile(){
+  return clamp((abs(matrix[0])-.76)*6,0,1)*clamp((abs(matrix[4])-.8)*7,0,1)
+ }
+ function memoryPosition(pos,dx,dy,dz){
+  const p=project(pos,dx,dy,dz)
+  if(current!=='brain'||!scale)return p
+  const side=profile(),u=(p[0]-originX)/scale,v=(p[1]-originY)/scale
+  const lower=v>.44&&u*matrix[0]<0?.32+.08*(v-.44):v*.86-.045
+  p[0]-=side*u*scale*.14
+  p[1]+=side*scale*(lower-v)
+  return p
+ }
+ function outline(){
+  if(current!=='brain'||!scale)return
+  ctx.save()
+  ctx.translate(originX,originY)
+  const unit=scale/100
+  ctx.scale(unit*Math.sign(matrix[0]||1),unit*Math.sign(matrix[4]||1))
+  ctx.lineJoin='round';ctx.lineCap='round'
+  ctx.strokeStyle='#9cc8ff';ctx.fillStyle='#457dc3'
+  ctx.globalAlpha=.065*t*profile();ctx.fill(cortexLines)
+  ctx.globalAlpha=.66*t*profile();ctx.lineWidth=1.3/unit;ctx.stroke(cortexLines)
+  ctx.globalAlpha=.32*t*profile();ctx.lineWidth=.85/unit;ctx.stroke(folds)
+  ctx.restore()
+ }
  function renderItems(){
   ctx.setTransform(ratio,0,0,ratio,0,0)
   ctx.clearRect(0,0,width,height);ctx.textBaseline='alphabetic';ctx.textAlign='left'
+  outline()
   const regions=[],candidates=[],show=clamp((zoom-.95)*3,0,1)
   hud=[];pins=[]
   const senders=new Set(opt.links?links.flatMap(l=>l.roles||[]):[])
@@ -432,6 +507,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
   const compactBrain=current==='brain'&&scale<115
   for(const g of agents)g.busy=active.has(g.id)
+  if(compactBrain)regions.push({left:originX-scale*1.25,top:originY-scale,right:originX+scale*1.25,bottom:originY+scale})
   const seats=compactBrain?[...agents].sort((a,b)=>score(b)-score(a)).filter((g,i)=>i<capacity||senders.has(g.id)||g.busy||role===g.id).sort((a,b)=>a.i-b.i):[]
   for(const g of agents){
    const pos=current==='brain'?g.center:(hash(g.id)%total)
@@ -450,8 +526,8 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(const g of agents)if((g.count||g.busy||role===g.id)&&(!role||role===g.id))glow(g.x,g.y,clamp(scale*.6,85,304),g.color,.088)
   for(const item of records){
    if(item.i>=limit)break
-   const {row,group,h,pos}=item,drift=.007*sin(h%257+time*.46)
-   let [x,y,z]=project(pos,item.dx+drift,item.dy+drift*.7,item.dz)
+   const {row,group,h,pos}=item,drift=current==='brain'?0:.007*sin(h%257+time*.46)
+   let [x,y,z]=memoryPosition(pos,item.dx+drift,item.dy+drift*.7,item.dz)
    const hit=(!role||group.id===role)&&(!matching||matching.has(row.key))
    Object.assign(item,{x,y,z,hit})
    group.shown++
@@ -523,7 +599,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    ctx.font='11px '+font
    candidates.sort((a,b)=>(b===main)-(a===main)||b.row.used-a.row.used||b.z-a.z)
    for(const item of candidates){
-    if(used>=(compactBrain&&!main&&!matching?0:zoom<=1.05?min(3,maxLabels):maxLabels))break
+    if(used>=(!main&&!matching&&zoom<=1.05?0:maxLabels))break
     const text=item.row.text.replace(/[#*_>'\r\n]/g,' ').replace(/\s+/g,' ').trim()
     const l=text.slice(0,Math.floor(w/6.4)).trim()+(text.length>w/6.4?'…':'')
     const y=Math.floor(item.y)-21,sz=ctx.measureText(l).width+11
@@ -569,7 +645,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    hoverSpeed+=((hover ? .14:1)-hoverSpeed)*step
    if(!drag&&zoom<1.38&&!selection&&current!=='picture'){
     const wave=sin(time*.19)*.018+sin(time*.41)*.011
-    yaw+=((current==='brain' ? .038:current==='body' ? .13:.093)+wave)*dt*hoverSpeed
+    yaw+=(current==='brain'?sin(time*.34)*.016:(current==='body'?.13:.093)+wave)*dt*hoverSpeed
    }
   }
   if(!drag){yaw+=velocity*dt;velocity*=Math.exp(-5*dt)}
@@ -595,14 +671,15 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   centerX=(width+reserve)/2+cardShift;centerY=height*.5+(height<370?4:0)
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
   // Constant area per memory until the cloud approaches the viewport.
-  const extent=max(18,base),natural=8*sqrt(max(1,limit))
+  const extent=max(18,base),natural=sqrt(38**2+70*limit)
   scale=zoom*(current==='brain'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
   transform()
   if(focusItem){
    originX=originY=0
    const i=focusItem
-   const p=i.row?project(i.pos,i.dx,i.dy,i.dz):project(current==='brain'?i.center:hash(i.id)%total)
+   const p=i.row?memoryPosition(i.pos,i.dx,i.dy,i.dz):project(current==='brain'?i.center:hash(i.id)%total)
    toX=-p[0];toY=-p[1]
+
   }
   panX+=(toX-panX)*step;panY+=(toY-panY)*step
   originX=centerX+panX;originY=centerY+panY
