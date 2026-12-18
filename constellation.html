@@ -167,6 +167,29 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(let i=0;i<total;i++)if(!used.has(i))slots.push(i)
   return slots
  }
+ // Divide the same balanced sample into contiguous territories, weighted by row count.
+ function territories(data){
+  const buckets=new Map(),positions=new Map(),points=brainSlots()
+  for(const row of data){
+   if(!buckets.has(row.agent))buckets.set(row.agent,[])
+   buckets.get(row.agent).push(row)
+  }
+  function split(names,ids,axis){
+   if(!names.length)return
+   if(names.length===1){
+    const rows=buckets.get(names[0]).sort((a,b)=>a.key.localeCompare(b.key))
+    ids.sort((a,b)=>a-b).forEach((id,i)=>positions.set(rows[i].key,id))
+    return
+   }
+   const mid=Math.floor(names.length/2),first=names.slice(0,mid)
+   const cut=first.reduce((n,name)=>n+buckets.get(name).length,0)
+   ids.sort((a,b)=>core[3*a+axis]-core[3*b+axis]||a-b)
+   split(first,ids.slice(0,cut),1-axis)
+   split(names.slice(mid),ids.slice(cut),1-axis)
+  }
+  split([...buckets.keys()].sort(),data.map((_,i)=>points[i%total]),0)
+  return positions
+ }
  function populate(data,groups,connections){
   const grouped=new Map()
   agents=groups.map((g,i)=>{
@@ -212,13 +235,21 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(!g.pool.length)g.pool.push(g.center)
    fieldsBySlot.set(g.i,{center:g.center,pool:g.pool})
   }
-  const positions=new Map()
-  data.slice().sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key)).forEach((row,i)=>positions.set(row.key,brainSlots()[i%total]))
+  const positions=territories(data)
   records=data.map((row,i)=>{
    const h=hash(row.key),group=grouped.get(row.agent)
    const pos=positions.get(row.key)
-   return {row,group,h,i,pos,dx:((h%277)/277-.5)*.058,dy:((h%311)/311-.5)*.056,dz:(h%303/303-.5)*.18}
+   return {row,group,h,i,pos,dx:((h%277)/277-.5)*.014,dy:((h%311)/311-.5)*.014,dz:(h%303/303-.5)*.18}
   })
+  const assigned=new Map(agents.map(g=>[g,[]]))
+  for(const item of records)assigned.get(item.group).push(item.pos)
+  for(const [g,ids] of assigned){
+   if(!ids.length)continue
+   const center=[0,1,2].map(k=>ids.reduce((sum,id)=>sum+core[id*3+k],0)/ids.length)
+   const distance=id=>center.reduce((s,v,k)=>s+(v-core[id*3+k])**2,0)
+   g.center=ids.reduce((a,b)=>distance(a)<distance(b)?a:b)
+   g.anchor=Array.from(core.slice(3*g.center,3*g.center+3));g.pool=ids
+  }
   indexByKey=new Map(records.map(r=>[r.row.key,r]))
   links=connections
   hover=null
@@ -450,7 +481,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(const g of agents)if((g.count||g.busy||role===g.id)&&(!role||role===g.id))glow(g.x,g.y,clamp(scale*.6,85,304),g.color,.088)
   for(const item of records){
    if(item.i>=limit)break
-   const {row,group,h,pos}=item,drift=.007*sin(h%257+time*.46)
+   const {row,group,h,pos}=item,drift=current==='brain'?0:.007*sin(h%257+time*.46)
    let [x,y,z]=project(pos,item.dx+drift,item.dy+drift*.7,item.dz)
    const hit=(!role||group.id===role)&&(!matching||matching.has(row.key))
    Object.assign(item,{x,y,z,hit})
@@ -569,7 +600,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    hoverSpeed+=((hover ? .14:1)-hoverSpeed)*step
    if(!drag&&zoom<1.38&&!selection&&current!=='picture'){
     const wave=sin(time*.19)*.018+sin(time*.41)*.011
-    yaw+=((current==='brain' ? .038:current==='body' ? .13:.093)+wave)*dt*hoverSpeed
+    yaw+=(current==='brain'?sin(time*.34)*.016:(current==='body'?.13:.093)+wave)*dt*hoverSpeed
    }
   }
   if(!drag){yaw+=velocity*dt;velocity*=Math.exp(-5*dt)}

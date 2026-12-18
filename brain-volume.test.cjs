@@ -10,7 +10,13 @@ test('Hersenen verdelen echte herinneringen over beide kanten',()=>{
  const geometry=s.slice(s.indexOf(' let seed='),s.indexOf(' const reduced='))+
   s.slice(s.indexOf(' const count=raw'),s.indexOf(' function forms'))+
   s.slice(s.indexOf(' const slots='),s.indexOf(' function populate'))
- const {points,core}=vm.runInNewContext('const tau=Math.PI*2,{sin,cos,min,max,sqrt,abs,pow}=Math;'+geometry+';({points:brainSlots(),core})',{raw})
+ const {points,core,territories}=vm.runInNewContext('const tau=Math.PI*2,{sin,cos,min,max,sqrt,abs,pow}=Math;'+geometry+';({points:brainSlots(),core,territories})',{raw})
+ const rows=Array.from({length:242},(_,i)=>({key:String(i),agent:i%3?'B':'A'}))
+ const map=territories(rows),reverse=territories(rows.slice().reverse())
+ assert.equal(new Set(map.values()).size,242)
+ for(const row of rows)assert.equal(map.get(row.key),reverse.get(row.key))
+ const xs=name=>rows.filter(r=>r.agent===name).map(r=>core[map.get(r.key)*3])
+ assert.ok(Math.max(...xs('A'))<=Math.min(...xs('B')))
  for(const size of [50,242,500]){
   const slots=points.slice(0,size)
   assert.equal(new Set(slots).size,size)
