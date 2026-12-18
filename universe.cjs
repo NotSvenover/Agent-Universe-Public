@@ -336,7 +336,7 @@ const server=http.createServer(async(req,res)=>{
   const tag='"'+generation+'-'+stateRevision+'-'+atlas.revision+'-'+legacy+'-'+running.size+'"'
   res.setHeader('ETag',tag)
   if(req.headers['if-none-match']===tag){res.statusCode=304;return res.end()}
-  return send({...projects.state(),atlasRevision:atlas.revision,crew:fleet.prefs.all(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
+  return send({...projects.state(),atlasRevision:atlas.revision,crew:fleet.prefs.all(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,standaloneReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
  }
  if(req.url===token+'/models'){
  try{let d=await(await fetch(local+'tags',{signal:AbortSignal.timeout(1500)})).json();models.splice(models.indexOf('Claude')+providers.names.length,Infinity,...d.models.map(m=>'Ollama · '+m.name))}catch{models.splice(models.indexOf('Claude')+providers.names.length)}
@@ -367,7 +367,7 @@ const server=http.createServer(async(req,res)=>{
  if(op==='fileAction')return send(projectFiles.action({id,key,items}))
  if(op==='atlas')return send(atlas.action(allJobs(),{id,key,task,memory}))
  if(op==='enqueue'&&Array.isArray(items)&&items.some(t=>typeof t==='string'&&require('./vault.cjs').scrub(t)!==t))throw Error('Verwijder de sleutel uit de wachtrijopdracht.')
- if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op)){
+ if(['newChat','create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op)){
   const result=projects.action({op,id,task,items,key,build,approved,selection,scope,interview,intent})
   stateRevision++;return send(result)
  }
@@ -392,7 +392,7 @@ const server=http.createServer(async(req,res)=>{
  if(op==='reserve')return send(await meter.set(limit))
  if(op==='rename'){
  const project=allJobs().find(t=>t.id===id&&!t.rootId)
- if(!project||typeof task!=='string'||!task.trim()||task.length>60)throw Error('Geef een projectnaam van maximaal 60 tekens.')
+ if(!project||typeof task!=='string'||!task.trim()||task.length>60)throw Error('Geef een naam van maximaal 60 tekens.')
  titles[id]=task.trim();fs.writeFileSync(titlesFile+'.tmp',JSON.stringify(titles));fs.renameSync(titlesFile+'.tmp',titlesFile);stateRevision++;return send(id)
  }
  if(['deviceStatus','deviceCode','devicePair','devicePause','deviceNow'].includes(op))return send(await devices.action(op,key))
@@ -416,7 +416,16 @@ const server=http.createServer(async(req,res)=>{
  meter.permit(next,codexOnce)
  const q=meter.get(next)
  const mode=routing.modeFor(next)
- next.approved=approved===true;next.interviewRequested=interview===true;next.explicitAsk=intent==='ask'
+ next.approved=approved===true;next.interviewRequested=interview===true;next.explicitAsk=next.standalone||intent==='ask'
+ if(next.standalone&&(selection?.length||scope))throw Error('Kies in een losse chat alleen bijlagen. Projectbestanden horen bij een project.')
+ const acceptMessage=()=>{
+  const root=jobs.find(t=>t.id===next.rootId)
+  if(next.standalone&&root&&!root.task&&!titles[root.id]&&!jobs.some(t=>t.rootId===root.id)){
+   const caption=require('./memory.cjs').clean(next.task).replace(/^\/(?:interview|canva)\s+/i,'').trim().split(/[\r\n]/)[0].replace(/\s+/g,' ')
+   root.title=Array.from(caption).slice(0,52).join('')||'Losse chat'
+  }
+  jobs.unshift(next);run(next);return send(next.id)
+ }
  if(selection?.length){if(!Array.isArray(selection)||selection.length>6||selection.some(n=>typeof n!=='string'))throw Error('Kies maximaal zes bestanden.');next.files=selection}
  if(scope){projectFiles.pathFor(next.rootId,scope);next.folder=scope}
  if(/^\/canva(?:\s|$)/i.test(next.task)){
@@ -430,13 +439,13 @@ const server=http.createServer(async(req,res)=>{
  if(!next.edit)next.team[0].model='gpt-6.1-terra'
  }
  if(running.has(id))throw Error('De vorige stap wordt nog afgesloten.')
- if(prepareTeam(next)){jobs.unshift(next);run(next);return send(next.id)}
+ if(prepareTeam(next))return acceptMessage()
  const alternatives=next.edit||next.canva?[]:answers.options(mode,!!geminiKey,next.media?.some(m=>!m.document),q.hold,task)
  if(alternatives.length){
- next.team[0].model=alternatives[0];next.localReason=q.hold?'Codex tijdelijk niet beschikbaar':'Projectvraag'
+ next.team[0].model=alternatives[0];next.localReason=q.hold?'Codex tijdelijk niet beschikbaar':next.standalone?'Losse chat':'Projectvraag'
  }else if(q.hold)throw Error(q.reason)
  if(!desktop.exe&&next.edit)next.team[0].model='gpt-6.1-sol'
- projects.prepare(next);jobs.unshift(next);run(next);return send(next.id)
+ projects.prepare(next);return acceptMessage()
  }
  if(op==='limit'&&j?.parallel&&Number.isInteger(limit)&&limit>=1&&limit<=5){
  j.limit=limit

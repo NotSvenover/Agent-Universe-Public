@@ -41,6 +41,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 #atlasRail .amLogo{justify-content:flex-start;padding:0 5px 0 4px;font-size:17px;font-weight:650;letter-spacing:-.6px;gap:10px;height:34px;margin-bottom:26px}
 #atlasRail .amLogo svg{width:29px;height:29px;color:#fff}
 #atlasRail .amNav{position:relative;font-size:14px;justify-content:flex-start;height:41px;min-height:35px;gap:13px;padding:0 9px;color:#dddde2;border-radius:4px}
+#atlasRail .amNav[data-am=projects]{font-size:12px;gap:9px;padding-inline:7px}
+#atlasRail .amNav[data-am=newChat]{color:#a7fadd}
 #atlasRail .amNav:hover{color:white;background:#ffffff0a}
 #atlasRail .amNav svg{display:none;color:var(--c)}
 #atlasRail .amNav b,#atlasShell .amDot{height:8px;width:8px;background:var(--c);display:inline-block;flex:none}
@@ -228,7 +230,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  const names={
   logo:'M2 7V2H7M17 2H22V7M22 17V22H17M7 22H2V17 M8 8h.1M11 7h.1M14 7h.1M17 9h.1M6.5 11h.1M9.5 11h.1M12.5 10h.1M15.5 12h.1M18 13h.1M7.5 14h.1M10.5 14h.1M13 13h.1M15 16h.1M11 17h.1',
   brain:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
-  projects:'M3 6V4H10L12 6H21V20H3Z M3 9H21',home:'M3 11L12 3 21 11 M6 10V21H18V10M10 21V15H14V21',
+  newConversation:'M3 4H21V17H9L4 21V17H3Z M12 7V14M8.5 10.5H15.5',projects:'M3 6V4H10L12 6H21V20H3Z M3 9H21',home:'M3 11L12 3 21 11 M6 10V21H18V10M10 21V15H14V21',
   agent:'M5 5H19V18H5Z M9 10V13M15 10V13M9 21H15 M12 2V5 M2 9V14 M22 9V14',
   search:'M18 10A8 8 0 1 1 2 10A8 8 0 0 1 18 10M16 16L22 22',
   add:'M12 4V20M4 12H20',minus:'M5 12H19',plus:'M4 12H20M12 4V20',
@@ -248,7 +250,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  const small=(act,label,n,attrs='')=>button(act,icon(n),'amIcon','title="'+label+'" aria-label="'+label+'" '+attrs)
  const nav=(act,label,n,c,aux='')=>`<button class="amNav ${aux}" data-am="${act}" style="--c:${c}" title="${label}" aria-label="${label}">${icon(n)}<b></b><span>${label}</span></button>`
  rail.innerHTML=`<button class="amLogo" data-am="brain" aria-label="Universe">${icon('logo')}<span>Universe</span></button>
- ${nav('projects','Projecten','projects','#91f3ea')}
+ ${nav('newChat','Nieuwe chat','newConversation','#91f3ea')}
+ ${nav('projects','Chats & projecten','projects','#91f3ea')}
  ${nav('brain','Brein','brain','#95f8dc')}
  ${nav('find','Geheugen','search','#a6cfff')}
  ${nav('agents','Agents','agent','#ffc2fa')}
@@ -467,12 +470,12 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   }
   scene.update(rows,groups,edges);scene.activity(liveNames)
   legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.label}</small></span><em>${g.work.length?'':fmt(g.count)}</em></button>`).join('')
-  Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
+  Q('#amScope span').textContent=scope?projectName(scope):'Alle gesprekken'
   Q('#amGrowthCount').textContent=fmt(groups.length)+' rollen · '+fmt(rows.length)+' kernpunten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
   Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · stippellijn = samen · lichtspoor = overdracht':'Elk punt opent één herinnering. Klik op een icoon voor de werknemer.'
   empty.hidden=rows.length>0||!!view||activeJobs.length>0
-  if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button(jobs.length?'add':'new',jobs.length?'Onthoud iets':'Nieuw project','isLight')}`
+  if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button('newChat','Nieuwe chat','isLight')} ${jobs.length?button('add','Onthoud iets'):button('new','Nieuw project')}`
   if(param&&view==='detail'&&!keys.has(param))close()
   else if(view==='find')results()
   else if(view&&!editing)renderCard(true)
@@ -751,7 +754,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    box.innerHTML=`<input type="search" id="amFind" placeholder="Zoek een woord, agent of project" aria-label="Zoeken" maxlength="160" autocomplete="off">
     <select id="amFilter" aria-label="Soort herinnering"><option value="">Alles</option><option value="notes">Eigen notities</option><option value="pins">Vastgezet</option><option value="used">Eerder gebruikt</option><option value="good">Goedgekeurd</option><option value="hidden">Verborgen</option></select>
     <div class="amRow">${button('add','+ Notitie')}${button('picture','+ Foto')}${button('test','Test geheugen')}</div>
-    <div style="margin-top:8px">${button('scope',esc(scope?excerpt(projectName(scope),25):'Alle projecten')+' ▾')}</div>
+    <div style="margin-top:8px">${button('scope',esc(scope?excerpt(projectName(scope),25):'Alle gesprekken')+' ▾')}</div>
     <div id="amResults" class="amSub"></div>`
    const f=Q('#amFind'),sel=Q('#amFilter')
    f.value=query;sel.value=filter
@@ -810,7 +813,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(view==='scope'){
    title.textContent='Projecten in beeld'
    box.innerHTML=`<p>Bekijk alles samen of focus op één project. De chat gebruikt alleen het geheugen van haar eigen project.</p>
-    <div class="amList"><button data-scope="all">Alle projecten ${!scope?'✓':''}</button>${roots().map((j,i)=>`<button data-scope="${i}">${esc(projectName(j.id))} ${scope===j.id?'✓':''}<div class="amTiny">${data.rows.filter(r=>!r.hidden&&r.root===j.id).length} herinneringen</div></button>`).join('')}</div>${button('projects','Projectbeheer')}`
+    <div class="amList"><button data-scope="all">Alle gesprekken ${!scope?'✓':''}</button>${roots().map((j,i)=>`<button data-scope="${i}">${esc(projectName(j.id))} ${scope===j.id?'✓':''}<div class="amTiny">${data.rows.filter(r=>!r.hidden&&r.root===j.id).length} herinneringen</div></button>`).join('')}</div>${button('projects','Projectbeheer')}`
   }
   if(view==='photo'){
    title.textContent='Jouw foto'
@@ -901,6 +904,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(d.form&&d.form!=='picture'){form(d.form);return}
   if(d.form==='picture'||op==='picture'){Q('#amPicture').click();return}
   if(!op)return
+  if(op==='newChat'){close();return newStandalone()}
   if(op==='projects')return drawer(!document.body.classList.contains('drawer'))
   if(op==='dock'){$('#panelSwitch').click();return}
   if(op==='brain'||op==='center'){if(growing)stopGrowth();close();if(op==='brain'&&mode!=='brain')form('brain');return}
@@ -934,7 +938,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(['levels','settings','agents','scope','find'].includes(op)){open(op);return}
   if(op==='shape')return asPoints(r?.key)
   if(op==='keepPhoto'||op==='add'||op==='edit'){
-   if(!jobs.length){close();choose('');return notify('Maak eerst een project aan via de chat.')}
+   if(!jobs.length){close();await newStandalone();if(!jobs.length)return}
    if(op!=='keepPhoto')temporaryPhoto=''
    open('form',op==='edit'?param:'');return
   }
