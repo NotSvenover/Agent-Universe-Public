@@ -67,6 +67,7 @@ test('Eerst interview, dan gezamenlijk antwoord zonder Codex en alleen het kernp
  const turn=await action({op:'chat',id,task:'fix dit',build:false})
  const pending=(await get('state')).jobs[0]
  assert.equal(pending.state,'Wacht op jou')
+ assert.ok(!pending.clock?.since)
  assert.equal((await get('totals')).total,0)
  assert.deepEqual((await get('atlas')).rows,[])
  await action({op:'respond',id:turn,items:{subject:'Logo'}},400)
@@ -75,6 +76,8 @@ test('Eerst interview, dan gezamenlijk antwoord zonder Codex en alleen het kernp
  for(let i=0;i<60&&(await get('state')).busy.length;i++)await new Promise(r=>setTimeout(r,20))
  const ready=(await get('state')).jobs[0]
  assert.equal(ready.state,'Klaar')
+ assert.equal(ready.clock.since,undefined)
+ assert.ok(ready.clock.active>=0)
  assert.equal(ready.team.length,2)
  assert.equal(ready.team.at(-1).sources.length,1)
  assert.deepEqual((await get('atlas')).rows.map(r=>r.text),['De standaardkleur voor dit logo is paars.'])
