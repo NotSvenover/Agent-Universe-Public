@@ -129,10 +129,18 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
 #dash .netGroupTitle small{margin-left:auto}
 #dash .netChecks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 #dash .netNote{font-size:13px;color:var(--nm);border-left:2px solid #50615d;padding-left:10px;margin-top:12px}
-#dash #netAccounts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px}
-#dash .netAccount{padding:16px;display:flex;gap:12px;align-items:center}
+#dash #netAccounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:20px}
+#dash .netAccount{padding:16px;display:flex;gap:8px;align-items:stretch;flex-direction:column}
+#dash .netAccount .netIdentity{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+#dash .netAccount .netIdentity div{min-width:0}
+#dash #netLinks .netAccount p{margin:0;flex:1}
+#dash .netAccount .netOptions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#dash .netAccount[data-ready] small{color:#8eebc5}
+#dash #netLinks #netSetupNote:not([hidden]){display:block;color:#a6f5dd;padding:11px 14px;border:1px solid #305851;background:#112826;border-radius:8px;margin:0 0 12px}
+#dash #netLinks #netSetupNote[data-error]:not([hidden]){color:#ffbba5;border-color:#824e41;background:#291b19}
 #dash .netAccount small{display:block}
-#dash .netAccount button{margin-left:auto;font-size:13px}
+#dash .netAccount button{margin:0;font-size:13px}
+#dash .netAccount button:first-child{color:#aff7e0;border-color:#385e55;background:#142b25}
 #dash #netLinks details{border:1px solid var(--nb);padding:0 17px;border-radius:9px;margin:10px 0!important;background:var(--np);font-size:14px}
 #dash #netLinks summary{padding:15px 0;font-weight:600}
 #dash #netLinks details[open]{padding-bottom:17px}
@@ -510,10 +518,55 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
  el('routerSave').onclick=()=>setRouter('save')
  el('routerCheck').onclick=()=>setRouter('check')
  el('routerRemove').onclick=()=>setRouter('remove')
+ let setupInfo,setupTimer,checkingSetup=false
+ async function providerSetup(key='status'){
+  if(checkingSetup)return
+  clearTimeout(setupTimer)
+  checkingSetup=true
+  const note=el('netSetupNote'),busy=setupInfo?.busy
+  if(key!=='status'){note.hidden=false;note.textContent='Even geduld…';note.removeAttribute('data-error')}
+  try{
+   setupInfo=await post({op:'providerSetup',key})
+   note.textContent=setupInfo.message||''
+   note.hidden=!note.textContent
+   note.toggleAttribute('data-error',setupInfo.ok===false)
+   if(busy&&!setupInfo.busy&&setupInfo.ok)refresh(true)
+  }catch(e){
+   note.hidden=false;note.toggleAttribute('data-error',true)
+   note.textContent=e.message||'Koppeling controleren mislukt. Vernieuw de meting.'
+  }finally{
+   checkingSetup=false
+   if(setupInfo?.busy&&dash.open&&panel==='links')setupTimer=setTimeout(()=>providerSetup(),1200)
+   if(dash.open&&panel==='links')renderLinks()
+  }
+ }
  function renderLinks(){
   routerSummary(snapshot?.free)
-  const list=families().map(f=>'<div class="netBlock netAccount">'+logo(f.id)+'<div><b>'+html(f.title)+'</b><small>'+html(f.status)+'</small></div><button data-provider="'+f.id+'">Details</button></div>').join('')
-  paint('netAccounts',list||'<div class="netEmpty">Diensten controleren…</div>')
+  const info=setupInfo,groups=families()
+  function account(id,name,detail,box){
+   const f=groups.find(g=>g.id===id),installed=info?.[id],ready=f?.enabled&&f.models.length
+   let status=f?.status||(snapshot?'Niet gekoppeld':'Controleren…'),action
+   if(box){
+    const text=box==='localDetails'?'Modellen instellen':f?.models.length?'Beheren':'Sleutel invoeren'
+    action='<button type="button" data-linkbox="'+box+'">'+text+'</button>'
+   }else{
+    const key=installed?'login-'+id:id==='pilot'?'install-extras':'install-codex'
+    if(installed===false){
+     status='Installatie nodig'
+     detail=info.npm?(id==='pilot'?'Installeer Copilot en de extra onderdelen voor lokale AI. Meld je daarna aan bij GitHub.':'Installeer Codex op deze pc. Meld je daarna aan met ChatGPT.'):'Installeer Node.js met npm en open Universe opnieuw.'
+    }
+    const label=info?.busy&&info.action===key?'Bezig…':!info?'Controleren…':!installed?'Installeren':ready?'Opnieuw aanmelden':'Aanmelden'
+    action='<button type="button" data-setup="'+key+'"'+(!info||info.busy||!installed&&!info.npm?' disabled':'')+'>'+label+'</button>'
+   }
+   return '<div class="netBlock netAccount"'+(ready?' data-ready':'')+'><div class="netIdentity">'+logo(id)+'<div><b>'+name+'</b><small>'+html(status)+'</small></div></div><p>'+detail+'</p><div class="netOptions">'+action+(f?.models.length?'<button type="button" data-provider="'+id+'">Details</button>':'')+'</div></div>'
+  }
+  paint('netAccounts',[
+   account('codex','Codex','Gebruik je ChatGPT-account. Je rondt de aanmelding af in je browser.'),
+   account('gemini','Google Gemini','Maak een gratis sleutel in Google AI Studio en plak die één keer hieronder.','gemDetails'),
+   account('pilot','GitHub Copilot','Meld je aan via GitHub. Universe gebruikt alleen de beschikbare gratis modellen.'),
+   account('router','OpenRouter','Koppel een sleutel om meerdere gratis modellen te gebruiken.','routerDetails'),
+   account('local','Op deze pc','Gebruik je eigen modellen via Ollama, zonder online account.','localDetails')
+  ].join(''))
  }
 
  function renderActivity(){
@@ -556,6 +609,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   for(const tab of tabs.querySelectorAll('[data-panel]'))tab.setAttribute('aria-current',tab.dataset.panel===panel)
   for(const section of dash.querySelectorAll('[data-view]'))section.hidden=section.dataset.view!==panel
   el('netScroll').scrollTop=0;render()
+  if(panel==='links')providerSetup()
  }
  async function refresh(fresh=false){
   if(loading)return
@@ -567,7 +621,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    snapshot=await (fresh?post({op:'fleet'}):get('fleet'))
    if(!snapshot?.families)throw Error('Geen meting')
    updated=Date.now();stale=false
-   el('netTime').textContent=clock(snapshot.at)
+   el('netTime').textContent=snapshot.at?clock(snapshot.at):'Bijgewerkt'
   }catch{
    stale=true;el('netTime').textContent='Offline'
    warn(snapshot?'Bijwerken mislukt. Je ziet de laatste meting.':'Geen verbinding met de lokale server. Controleer of Universe draait en vernieuw de meting.')
@@ -600,6 +654,15 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   if(!b)return
   const d=b.dataset
   if(d.panel||d.goto){service='';activate(d.panel||d.goto)}
+  else if(d.setup)providerSetup(d.setup)
+  else if(d.linkbox){
+   const box=el(d.linkbox)
+   box.open=true
+   box.scrollIntoView({block:'start'})
+   const field=box.querySelector('input[type=password]')||box.querySelector('button')
+   field?.focus({preventScroll:true})
+   field?.scrollIntoView({block:'nearest'})
+  }
   else if(d.provider){service=d.provider;activate('overview')}
   else if(d.family!==undefined){
    service=d.family;render()
@@ -625,7 +688,13 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   }
  })
  dash.addEventListener('close',()=>{warn('');el('routerKey').value='';el('routerAccept').checked=false;el('gemKey').value='';el('cloudShow').closest('details').open=false})
- el('netRefresh').onclick=()=>refresh(true)
+ el('netRefresh').onclick=()=>{if(panel==='links')providerSetup();refresh(true)}
+ el('netFindLocal').onclick=async()=>{
+  if(loading)return
+  el('netFoundLocal').textContent='Zoeken…'
+  await refresh(true)
+  el('netFoundLocal').textContent=stale?'Zoeken mislukt.':(families().find(f=>f.id==='local')?.models||[]).join(', ')||'Geen modellen gevonden. Staat Ollama aan?'
+ }
  close.onclick=()=>dash.close()
  window.openNetwork=(tab='overview',model='')=>{
   currentRoot=rootOf(job())||'default';target=currentRoot
