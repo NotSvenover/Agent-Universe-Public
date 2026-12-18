@@ -88,6 +88,14 @@ De kaart toont per afgerond eindantwoord maximaal drie korte kernpunten. Een lok
 
 Eigen notities, verkleinde afbeeldingen, beoordelingen en verwijzingen staan in `%LOCALAPPDATA%\AgentUniverse\brain-memory.json` op dit apparaat. Deze gegevens vallen buiten de optionele apparaatsynchronisatie. Deel dit bestand niet en bewaar hier geen geheimen. Een eigen notitie kun je verwijderen. **Uit het brein halen** verbergt een fragment en sluit het uit van de extra context. Het oorspronkelijke gesprek en de gewone recente chatgeschiedenis blijven bestaan. Terugzetten kan via **Geheugen → Verborgen**.
 
+### Zelf verbeteren
+
+Open **Brein → Verbeteren**, kies 1 tot 120 minuten en klik op **Start ronde**. Houd de server open. Universe behandelt maximaal vier openbare bronnen tegelijk, met voorrang voor Roblox, websites en apps. Ook games, geheugengebruik en systeemtechniek komen aan bod. De ronde stopt bij de tijdsgrens, na **Stoppen** of zodra de beschikbare bronnen zijn gecontroleerd. Dezelfde bron wordt maximaal eenmaal per dag bezocht.
+
+Geselecteerde Google-, Copilot-, OpenRouter- of lokale modellen kunnen de openbare fragmenten beoordelen. De instelling **Lokaal** beperkt de modelkeuze tot de pc. De documentatie wordt altijd online opgehaald. Zonder geldige modelbeoordeling werkt de lokale tekstfilter. De informatie blijft controleerbaar via de bronlink en kan onjuist zijn. Projecten met geheugen kunnen gedeelde kennis hergebruiken.
+
+Met **Zoekcode verbeteren en testen** maakt Universe lokaal specifieke zoekregels voor herkende begrippen. De generator gebruikt een vaste woordenlijst. De broninhoud wordt nooit uitgevoerd. Met **Vorige versie herstellen** draai je de nieuwste leerronde terug. Verberg onjuiste punten via het brein.
+
 ## Projectchat en bestanden
 
 In **AI-netwerk → Team** bepaal je per project of Universe bestanden mag wijzigen. Met **Altijd aanpassen** kan de uitvoerder bij een bewerkopdracht bestanden lezen, aanmaken en wijzigen in het project en in de werkmappen die je zelf koppelt. Kies **Eerst vragen** voor bevestiging per wijzigingsopdracht of **Alleen lezen** voor advies. Alleen de uitvoerder schrijft. De andere modellen werken met dezelfde selectie uit het project. Lokale bewerkingen bewaren eerdere versies onder `%LOCALAPPDATA%\AgentUniverse\local-backups`.

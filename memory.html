@@ -269,6 +269,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    <button class="amHeading" data-am="brain" title="Overzicht herstellen">${icon('brain')}<span>Brein</span></button>
    <div class="spacer"></div>
    ${small('agents','Agents en herinneringen','agent','id="amListAll"')}
+   ${tool('learning','Verbeteren','brain','id="amLearn"')}
    ${tool('grow','Bekijk groei','clock','id="amGrow" aria-pressed="false"')}
    ${tool('levels','Levels','levels')}
    ${small('settings','Instellingen','gear')}
@@ -419,7 +420,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  function update(){
   if(scope&&!rootJob(scope))scope=''
   if(growing)stopGrowth()
-  rows=data.rows.filter(r=>!r.hidden&&(!scope||r.root===scope))
+  rows=data.rows.filter(r=>!r.hidden&&(!scope||r.root===scope||r.type==='Bron'&&!data.disabled.includes(scope)))
   keys=new Map(data.rows.map(r=>[r.key,r]))
   const counts=new Map(),history=new Map()
   for(const j of jobs){
@@ -639,6 +640,10 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const level=r.type==='Resultaat',group=rows.filter(item=>item.turn&&item.turn===r.turn&&item.key!==r.key)
   const use=data.links.filter(l=>l.from.includes(r.key)).map(l=>rows.find(t=>t.turn===l.turn)).filter(Boolean)
   const sources=data.links.find(l=>l.turn===r.turn)?.from.map(k=>keys.get(k)).filter(Boolean)||[]
+  if(r.type==='Bron'){
+   box.innerHTML='<h3>'+esc(r.model)+'</h3><p>'+esc(r.text)+'</p><p>'+esc(r.agent)+' · '+esc(when(r.at))+'</p><a href="'+esc(r.link)+'" rel="noopener noreferrer" target="_blank">Documentatie openen ↗</a><div class="amRow">'+button('hide',r.hidden?'Terugzetten':'Uit het brein halen')+'</div>'
+   return
+  }
   box.innerHTML=`<div class="amMeta" style="--c:${palette(r.agent)[0]}"><i class="amDot"></i>${esc(r.agent)}${r.pinned?' ★':''}</div>
    <div class="amTiny">${esc(projectName(r.root))} · ${when(r.at)}</div>
    ${r.model?`<div class="amTiny">${esc(r.model)}</div>`:''}
@@ -656,6 +661,45 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  }
 
 
+ let learnTimer,learnSerial=0
+ function learningPanel(){
+  title.textContent='Universe verbeteren'
+  if(Q('#learnLive'))return
+  box.innerHTML='<p>Zoek in openbare documentatie voor Roblox, websites, apps en games. Elke ronde onderzoekt ook technieken voor Universe zelf.</p>'+
+   '<div id="learnSetup"><label>Maximale duur in minuten<input id="learnMinutes" type="number" min="1" max="120" step="1" value="10"></label>'+
+   '<label class="amCheck"><input id="learnImprove" type="checkbox" checked>Zoekcode verbeteren en testen</label>'+
+   '<p>Alleen de zoekregels veranderen. De kennis is beschikbaar in alle projecten met geheugen. Gekoppelde modellen kunnen openbare fragmenten beoordelen. Dat gebruikt hun tegoed. Codex blijft buiten deze rondes.</p></div>'+
+   '<div id="learnLive" role="status">Status ophalen…</div><div class="amRow">'+button('researchStart','Start ronde','isLight','disabled')+button('researchStop','Stoppen','','hidden')+button('researchUndo','Vorige versie herstellen','','hidden')+'</div><div id="learnEvents"></div>'
+  learningRequest('status')
+ }
+ async function learningRequest(key){
+  const serial=++learnSerial
+  clearTimeout(learnTimer)
+  const target=Q('#learnLive')
+  if(!target)return
+  const limit=Number(Q('#learnMinutes').value),auto=Q('#learnImprove').checked
+  const buttons=Array.from(box.querySelectorAll('[data-am^=research]'))
+  buttons.forEach(b=>b.disabled=true)
+  try{
+   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'learning',key,limit,auto})})
+   const d=await res.json()
+   if(serial!==learnSerial||view!=='learning'||!target.isConnected)return
+   if(!res.ok||!d?.phase)throw Error('Herstart Universe volledig om de verbeterstand te gebruiken.')
+   const left=Math.max(0,Math.ceil((d.end-Date.now())/1000))
+   Q('#learnSetup').hidden=d.running
+   buttons[0].hidden=d.running;buttons[1].hidden=!d.running;buttons[2].hidden=!d.undo||d.running
+   target.innerHTML='<h3>'+esc(d.phase)+(d.running?' · maximaal '+Math.floor(left/60)+'m '+left%60+'s':'')+'</h3>'+
+    '<p>'+d.checked+' gecontroleerd · '+d.added+' toegevoegd · '+d.failed+' onbruikbaar</p><p>'+d.total+' bronnen in geheugen · '+d.rules+' geteste regels · '+(d.reviews||0)+' beoordelingen</p>'
+   Q('#learnEvents').innerHTML='<p>'+Object.entries(d.counts).map(([field,n])=>esc(field)+' '+n).join(' · ')+'</p>'+
+    (d.active.length?'<h3>Bezig met beoordelen</h3>'+d.active.map(name=>'<p>'+esc(name)+'</p>').join(''):'')+
+    (d.current||[]).map(x=>'<div class="amTiny">'+esc(x)+'</div>').join('')+
+    d.events.map(x=>'<p>'+esc(x)+'</p>').join('')+
+    '<p>De ronde stopt eerder als alle bronnen aan bod kwamen. Herstellen draait de kennis en zoekregels van de laatste ronde terug.</p>'
+   if(d.running)learnTimer=setTimeout(()=>learningRequest('status'),1400)
+   if(key==='undo'||!d.running&&d.checked)await refresh(true)
+  }catch(e){target.textContent=e.message}
+  finally{buttons.forEach(b=>b.disabled=false)}
+ }
  function renderCard(keep=false){
   const scroll=keep?box.scrollTop:0
   role=['agent','level'].includes(view)?param:''
@@ -665,6 +709,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(selected||role)scene.focus(selected||role,!keep)
   else if(!keep){scene.focus('');scene.home()}
   Q('[data-am=back]').hidden=!historyStack.length
+  if(view==='learning')learningPanel()
   if(view==='detail')renderDetail()
   if(view==='settings')renderSettings()
   if(view==='form')renderForm()
@@ -831,6 +876,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(op==='meter')return $('#qbadge').click()
   if(op==='missions')return activate(false)
   if(op==='new'){close();choose('');return}
+  if(op==='learning'){open('learning');return}
+  if(op==='researchStart'){
+   if(!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
+   return learningRequest('start')
+  }
+  if(op==='researchStop')return learningRequest('stop')
+  if(op==='researchUndo')return learningRequest('undo')
   if(op==='grow')return growth(!growing)
   if(op==='playback'){
    const paused=b.textContent==='Pauze'

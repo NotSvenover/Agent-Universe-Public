@@ -949,7 +949,7 @@ let chatReady=false,tab='chat',focused='',sendingRoots=new Set(),messagesKey='',
 const rootOf=j=>j?.rootId||j?.id||''
 const threadJobs=r=>jobs.filter(j=>rootOf(j)===r)
 const rootJob=r=>jobs.find(j=>j.id===r)
-const projectName=r=>rootJob(r)?.title||rootJob(r)?.task.slice(0,45)||'Project'
+const projectName=r=>r==='@knowledge'?'Gedeelde kennis':rootJob(r)?.title||rootJob(r)?.task.slice(0,45)||'Project'
 const draftKey=r=>'universe-draft-'+r
 function groups(){
  const groups=new Map()
