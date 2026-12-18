@@ -109,7 +109,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 #amTip{position:absolute;pointer-events:none;z-index:5;width:min(254px,75%);background:#050609f2;border:1px solid #5b6068;border-left:2px solid var(--c);padding:10px 12px;font:12px/1.5 var(--am);overflow-wrap:anywhere;box-shadow:0 3px 24px #000b}
 #amTip b{display:block;margin-bottom:3px;color:var(--c);font-size:11px}
 #atlasShell #amEmpty{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);background:#050505d9;text-align:center;padding:20px;width:min(86%,360px);border:1px solid var(--amLine)}
-#atlasShell #amEmpty p{font-size:12px;color:#c6c7d0}
+#atlasShell #amEmpty p{font-size:13px;line-height:1.55;color:#c6c7d0}
 #amPlayback,#amFlash{position:absolute;z-index:8;bottom:84px;left:50%;transform:translateX(-50%);color:#efeff0;font-size:12px;width:max-content;max-width:76%;border:1px solid #454851;padding:10px 15px;background:#08090bf0}
 #amPlayback{display:grid;gap:6px;min-width:min(320px,74%)}
 #atlasShell #amPlayback input{appearance:auto;accent-color:var(--amHi);height:16px;width:100%;padding:0;cursor:pointer;background:transparent;border:0}
@@ -513,7 +513,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
   Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · stippellijn = samen · lichtspoor = overdracht':'Elk punt opent één herinnering. Klik op een icoon voor de werknemer.'
   empty.hidden=rows.length>0||!!view||activeJobs.length>0
-  if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button('newChat','Nieuwe chat','isLight')} ${jobs.length?button('add','Onthoud iets'):button('new','Nieuw project')}`
+  if(!empty.hidden&&!jobs.length)empty.innerHTML=`<b>Welkom bij Universe</b><p>Koppel je eerste AI. Zodra je iets bewaart, verschijnt hier je eerste kennispunt.</p>${button('connect','AI koppelen','isLight')} ${button('newChat','Nieuwe chat')}`
+  else if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button('newChat','Nieuwe chat','isLight')} ${button('add','Onthoud iets')}`
   if(param&&view==='detail'&&!keys.has(param))close()
   else if(view==='find')results()
   else if(view&&!editing)renderCard(true)
@@ -1009,6 +1010,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(op==='projects')return drawer(!document.body.classList.contains('drawer'))
   if(op==='dock'){$('#panelSwitch').click();return}
   if(op==='brain'||op==='center'){if(growing)stopGrowth();close();if(op==='brain'&&mode!=='brain')form('brain');return}
+  if(op==='connect')return window.openNetwork('links')
   if(op==='network')return $('#showNet').click()
   if(op==='talk')return $('#openTalk').click()
   if(op==='meter')return $('#qbadge').click()
