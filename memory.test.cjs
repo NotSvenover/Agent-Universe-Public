@@ -232,3 +232,13 @@ test('Een herzien projectgegeven vervangt de vorige waarde bij terughalen en laa
  assert.match(older,/paars/)
  assert.match(older,/geel/)
 })
+
+test('Belangrijke bevindingen blijven bij hun agent, maximaal twee, zonder herhaling of vraag',t=>{
+ const {m,jobs}=setup(t)
+ const j=turn('test','Hoe maak ik een film?','De video gebruikt een verticaal formaat.','r')
+ j.team.unshift(...['De oorzaak is een verkeerd ingesteld audiokanaal.','De oorzaak is een verkeerd ingesteld audiokanaal.','Misschien vereist deze camera een extra app.','Hoe maak ik een film?','De database vereist een unieke sleutel per video.','De oplossing is een extra cachelaag.'].map((result,i)=>({name:'Tester '+i,result,state:'Klaar'})))
+ jobs.unshift(j)
+ const rows=m.view(jobs).rows.filter(r=>r.intermediate)
+ assert.deepEqual(rows.map(r=>r.agent),['Tester 0','Tester 4'])
+ assert.ok(rows.every(r=>!r.text.includes('?')))
+})
