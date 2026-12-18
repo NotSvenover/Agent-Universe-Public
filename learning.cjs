@@ -198,6 +198,8 @@ function safeDesign(d){
 }
 function create(dir,{read=download,review,find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
  const previews=new Map()
+ const session=require('./learning-session.cjs').create(dir,now)
+ let round=null
  const file=path.join(dir,'learning.json'),bak=file+'.previous'
  let data={facts:[],rules:[],turn:0,seen:{}},engine=compile([]),ctrl=null
  let status={phase:'Klaar om te starten',checked:0,added:0,failed:0,events:[],active:[]}
@@ -214,6 +216,7 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
   fs.writeFileSync(tmp,JSON.stringify({...next,searchCode:candidate.code}),{mode:0o600})
   fs.renameSync(tmp,file)
   data=next;engine=candidate;changed()
+  if(ctrl&&!ctrl.signal.aborted)session.persist(round,status)
  }
  const rows=()=>data.facts.map(f=>{
   const r=lookup.get(f.key)
@@ -232,11 +235,12 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
   }
   return batch
  }
- async function inspectDesign(signal){
-  const [sites,apps]=await find(signal)
+ let designSources
+ async function inspectDesign(signal,more=false){
+  const [sites,apps]=designSources??=await find(signal)
   signal.throwIfAborted()
   const pending=list=>list.filter(s=>!data.seen[s.key]||now()-data.seen[s.key]>7*86400000)
-  const targets=pending(sites).slice(0,6),repos=pending(apps).slice(0,3)
+  const targets=pending(sites).slice(0,more?sites.length:6),repos=pending(apps).slice(0,more?apps.length:3)
   status.discovered=sites.length+apps.length
   if(!status.discovered)event('Geen projectlijsten bereikbaar')
   const tasks=[]
@@ -245,6 +249,8 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
    if(repos.length)tasks.push(repos.shift())
   }
   for(const src of tasks){
+   if(signal.aborted||now()>=status.end)return
+   if(more)await require('node:timers/promises').setTimeout(1200,null,{signal})
    if(signal.aborted||now()>=status.end)return
    const web=src.area==='Webdesign'
    status.phase=web?'Desktop en mobiel vergelijken':'Appstijl onderzoeken'
@@ -261,12 +267,15 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
     const {previews:images,...meta}=result
     const item={...src,...meta,at:now()}
     if(!safeDesign(item))continue
-    next.design=[...(next.design||[]).filter(d=>d.key!==src.key),item].slice(-150)
+    const existing=next.design?.find(d=>d.key===src.key)
+    next.design=[...(next.design||[]).filter(d=>d.key!==src.key),item]
     if(images){
      previews.set(src.key,images)
      if(previews.size>6)previews.delete(previews.keys().next().value)
     }
-    status.added++;event(src.title+' · stijl opgeslagen')
+    if(!existing)status.added++
+    else if(existing.text!==item.text)status.updated++
+    event(src.title+' · stijl opgeslagen')
    }else status.failed++
    save(next)
   }
@@ -278,7 +287,14 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
   }
   while(!signal.aborted&&now()<status.end){
    const batch=nextRound()
-   if(!batch.length){status.phase='Alle beschikbare bronnen zijn gecontroleerd';return}
+   if(!batch.length){
+    if(design&&!signal.aborted&&now()<status.end){
+     status.phase='Volgende websites en apps onderzoeken'
+     try{await inspectDesign(signal,true)}catch{event('Stijlonderzoek onderbroken')}
+    }
+    status.phase=status.checked?'Ronde voltooid · geen nieuwe bronnen meer in deze selectie':'Geen nieuwe bronnen in deze selectie'
+    return
+   }
    status.current=batch.map(s=>s.area+' · '+s.title)
    const inputs=await Promise.all(batch.map(async src=>{
     try{return {src,summary:passage(await read(src,signal))}}catch{return {src,summary:''}}
@@ -299,7 +315,9 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
     if(!existing||existing.text!==summary){
      const fact={key:src.key,at:now(),agent:opinions.find(x=>x.keep)?.role||'Onderzoeker',text:summary}
      if(existing)Object.assign(existing,fact);else next.facts.push(fact)
-     status.added++;event(src.area+' · '+src.term+' opgeslagen')
+     if(existing)status.updated++
+     else status.added++
+     event(src.area+' · '+src.term+' opgeslagen')
     }
     if(improve&&!next.rules.includes(src.key)&&!engine.match(src.term).includes(src.key))next.rules.push(src.key)
    }
@@ -309,23 +327,61 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
    await require('node:timers/promises').setTimeout(1200,null,{signal})
   }
  }
- function action({key,limit,auto,design}){
-  if(key==='status')return state()
-  if(key==='stop'){ctrl?.abort();return state()}
-  if(ctrl)throw Error('Er loopt al een leerronde.')
-  if(key==='undo'){previews.clear();save(load(bak));fs.unlinkSync(bak);status.phase='Laatste ronde teruggedraaid';delete status.invalid;return state()}
-  if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
-  fs.writeFileSync(bak,JSON.stringify(data),{mode:0o600})
-  status={phase:'Bronnen ophalen',checked:0,added:0,failed:0,events:[],active:[],end:now()+limit*60000}
-  ctrl=new AbortController()
-  const timer=setTimeout(()=>ctrl?.abort(),limit*60000)
-  run(ctrl.signal,auto===true,design===true).catch(()=>{if(!ctrl.signal.aborted)status.phase='Gestopt door een fout bij het verwerken.'}).finally(()=>{
+ function begin(next,resumed=false){
+  round=next;designSources=undefined
+  const {id,start,end,checked=0,added=0,failed=0,updated=0,reviews=0}=round
+  const remaining=end-now()
+  status={id,start,end,checked,added,updated,failed,reviews,phase:'Bronnen ophalen',events:[],active:[],resumed}
+  if(resumed)event('Ronde hervat tot de oorspronkelijke eindtijd.')
+  if(remaining<=0){status.phase='Eindtijd bereikt';session.persist(round,status,'timeout');return state()}
+  session.persist(round,status)
+  const controller=ctrl=new AbortController()
+  let reason='finished'
+  const timer=setTimeout(()=>controller.abort(),remaining)
+  run(controller.signal,round.auto,round.design).catch(()=>{
+   if(!controller.signal.aborted){reason='error';status.phase='Gestopt door een fout bij het verwerken.'}
+  }).finally(()=>{
    clearTimeout(timer)
-   if(ctrl.signal.aborted||now()>=status.end)status.phase='Gestopt'
-   status.active=[];status.current=[];ctrl=null
+   if(now()>=end){status.phase='Eindtijd bereikt';reason='timeout'}
+   else if(controller.signal.aborted){status.phase='Handmatig gestopt';reason='stopped'}
+   status.active=[];status.current=[];ctrl=null;designSources=undefined
+   try{session.persist(round,status,reason)}catch{event('De voortgang kon niet worden bewaard.')}
   })
   return state()
  }
- return {rows:()=>rows().concat(designs()),image:(key,n)=>previews.get(key)?.[n],action,state,match:q=>engine.match(q),busy:()=>!!ctrl}
+ function resume(){
+  if(ctrl||status.invalid)return
+  let stored
+  try{stored=session.read()}catch{event('Opgeslagen voortgang onleesbaar. De kennis is behouden.');return}
+  if(!stored)return
+  if(stored.reason==='active'&&stored.end>now()&&fs.existsSync(bak))return begin(stored,true)
+  const {id,start,end,checked,added,updated,failed,reviews}=stored
+  const done={finished:'Vorige ronde voltooid',stopped:'Handmatig gestopt',error:'Vorige ronde onderbroken',timeout:'Eindtijd bereikt',undone:'Laatste ronde teruggedraaid'}
+  Object.assign(status,{id,start,end,checked,added,updated,failed,reviews,phase:done[stored.reason]||(end<=now()?'Eindtijd bereikt':'Herstelpunt ontbreekt')})
+  if(stored.reason==='active')session.persist(stored,status,end<=now()?'timeout':'error')
+ }
+ function action({key,limit,auto,design}){
+  if(key==='status')return state()
+  if(key==='stop'){
+   if(ctrl){ctrl.abort();status.phase='Stoppen…';session.persist(round,status,'stopped')}
+   return state()
+  }
+  if(ctrl)throw Error('Er loopt al een leerronde.')
+  if(key==='undo'){
+   const previous=load(bak)
+   previews.clear();save(previous);fs.unlinkSync(bak)
+   status={phase:'Laatste ronde teruggedraaid',events:[],active:[],checked:0,added:0,updated:0,failed:0}
+   let stored=round
+   if(!stored)try{stored=session.read()}catch{}
+   if(stored)session.persist(stored,status,'undone')
+   return state()
+  }
+  if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
+  const next=session.make(limit,auto,design)
+  fs.writeFileSync(bak+'.tmp',JSON.stringify(data),{mode:0o600})
+  fs.renameSync(bak+'.tmp',bak)
+  return begin(next)
+ }
+ return {resume,rows:()=>rows().concat(designs()),image:(key,n)=>previews.get(key)?.[n],action,state,match:q=>engine.match(q),busy:()=>!!ctrl}
 }
 module.exports={create,compile,catalog,passage,download}
