@@ -1,7 +1,7 @@
 const fs=require('fs'),p=require('path'),cp=require('child_process')
 const files={'Qwen 3 4B':'qwen','Gemma 3 4B':'gemma','Qwen Coder 3B':'coder','Qwen Coder 7B':'coder7','Mistral 7B':'mistral','DeepSeek R1 7B':'deepseek'}
 const ready=name=>fs.existsSync(p.join(__dirname,'providers/models',files[name]+'.gguf'))
-let tail=Promise.resolve()
+const pool=require('./worker-pool.cjs').create()
 function generate(name,input,signal,plan=false,report=()=>{}){
  const key=files[name]
  if(!ready(name))throw Error('Model nog niet beschikbaar')
@@ -24,9 +24,11 @@ function generate(name,input,signal,plan=false,report=()=>{}){
    })
   })
  }
- const task=tail.then(()=>invoke(false)).catch(e=>{signal.throwIfAborted();return invoke(true)})
- tail=task.catch(()=>{})
- return task
+ return pool.submit(async lane=>{
+  if(lane===1)return invoke(true)
+  try{return await invoke(false)}
+  catch(e){signal.throwIfAborted();return invoke(true)}
+ },signal)
 }
 const counters=(dir,connected)=>require('./telemetry.cjs')(dir,files,ready,connected)
 function options(text){
@@ -44,4 +46,4 @@ async function converse(task,history,counters,signal){
  }
  throw Error('Geen lokaal model beschikbaar. Probeer het later opnieuw.')
 }
-module.exports={options,converse,generate,counters,files,ready}
+module.exports={stats:pool.stats,options,converse,generate,counters,files,ready}

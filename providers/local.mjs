@@ -12,15 +12,17 @@ if(!cpu)try{
 }catch{cpu=true}
 const llama=await getLlama({gpu:cpu?false:'vulkan',build:'never',logLevel:'error'})
 const model=await llama.loadModel({gpuLayers:cpu?0:gpuLayers,modelPath:fileURLToPath(new URL('./models/'+key+'.gguf',import.meta.url))})
-const context=await model.createContext({contextSize:8192,threads:5})
+const context=await model.createContext({contextSize:8192,threads:cpu?3:5})
 const seq=context.getSequence()
 const session=new LlamaChatSession({contextSequence:seq})
-const patch=plan==='patch'
-const grammar=patch?await llama.createGrammarForJsonSchema({type:'object',properties:{find:{type:'string'},replace:{type:'string'}}}):plan?await llama.createGrammarForJsonSchema({type:'object',properties:{research:{type:'boolean'},design:{type:'boolean'},complex:{type:'boolean'},critical:{type:'boolean'},reason:{type:'string'},plan:{type:'string'}}}):undefined
+const patch=plan==='patch',brief=plan==='brief',write=plan==='write',interview=plan==='interview'
+const structured=write||interview
+const schema=write?{type:'object',properties:{files:{type:'array',items:{type:'object',properties:{path:{type:'string'},find:{type:'string'},replace:{type:'string'}}}},summary:{type:'string'}}}:{type:'object',properties:{questions:{type:'array',items:{type:'string'}}}}
+const grammar=structured?await llama.createGrammarForJsonSchema(schema):brief?undefined:patch?await llama.createGrammarForJsonSchema({type:'object',properties:{find:{type:'string'},replace:{type:'string'}}}):plan?await llama.createGrammarForJsonSchema({type:'object',properties:{research:{type:'boolean'},design:{type:'boolean'},complex:{type:'boolean'},critical:{type:'boolean'},reason:{type:'string'},plan:{type:'string'}}}):undefined
 const request=!patch&&input.length>11500?input.slice(0,1750)+'\n[...]\n'+input.slice(-9600):input
-const hint=patch?'':plan?' Houd plan en reden elk onder 20 woorden.':' Geef een helder, inhoudelijk antwoord met concrete details waar relevant.'
-const result=await session.prompt(request+hint+(key==='qwen'?' /no_think':''),{grammar,maxTokens:patch?1800:plan?220:key==='deepseek'?1800:900,temperature:0.1})
-console.log(JSON.stringify({output:result.replace(/<think>[\s\S]*?<\/think>/g,'').trim(),gpu:llama.gpu,tokens:seq.tokenMeter.usedInputTokens+seq.tokenMeter.usedOutputTokens}))
+const hint=patch||structured||brief?'':plan?' Houd plan en reden elk onder 20 woorden.':' Geef een helder, inhoudelijk antwoord met concrete details waar relevant.'
+const result=await session.prompt(request+hint+(key==='qwen'?' /no_think':''),{grammar,budgets:brief?{thoughtTokens:40}:undefined,maxTokens:write?2900:brief?(key==='deepseek'?230:150):patch?1800:plan?220:key==='deepseek'?1800:900,temperature:0.1})
+console.log(JSON.stringify({output:result.replace(/<think>[\s\S]*?(?:<\/think>|$)/g,'').trim(),gpu:llama.gpu,tokens:seq.tokenMeter.usedInputTokens+seq.tokenMeter.usedOutputTokens}))
 await context.dispose()
 await model.dispose()
 await llama.dispose()

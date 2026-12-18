@@ -153,6 +153,35 @@ body.telemetry section:has(#map){background:radial-gradient(ellipse at 50% 49%,#
 #talk{width:min(92vw,510px);background:#091522;border:1px solid #396580;border-radius:20px;padding:24px;color:#edfbff}#talk::backdrop{background:#010916bb;backdrop-filter:blur(7px)}#talkLines{max-height:42dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}#talkLines p:nth-child(even),#talkStatus{color:#8cece7}#talkForm>div{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}#readOut{width:auto}#hangup{color:#ffb6ba}#openTalk{white-space:nowrap;font-size:12px;padding:7px 10px}@media(max-width:620px){header #openTalk{font-size:0}header #openTalk:before{content:'☏';font-size:19px}header{gap:5px}}
 </style>
 
+<style>
+#dayChoice{width:min(440px,calc(100vw - 28px));background:#131619;color:#f4f6fa;border:1px solid #3a4046;border-radius:17px;padding:24px;box-shadow:0 20px 80px #000b;font:14px/1.5 "Segoe UI",sans-serif}
+#dayChoice::backdrop{background:#05070abc}
+#dayChoice form{margin:0;display:grid;gap:12px}
+#dayChoice .dayHead{position:static;display:flex;align-items:center;justify-content:space-between;padding:0;border:0;background:none;height:auto}
+#dayChoice h2{margin:0;font:600 19px/1.2 "Segoe UI",sans-serif;letter-spacing:-.3px}
+#dayChoice p{margin:0;color:#c6cdd6;font:14px/1.55 "Segoe UI",sans-serif}
+#dayChoice small{color:#a7b2c2;line-height:1.55}
+#dayChoice b{font:600 14px "Segoe UI",sans-serif;color:#f7ce8a}
+#dayChoice progress{height:6px;width:100%;accent-color:#efb962;border:0;overflow:hidden;border-radius:4px}
+#dayChoice progress::-webkit-progress-bar{background:#383833}
+#dayChoice progress::-webkit-progress-value{background:#eebd75}
+#dayChoice button{font:600 14px "Segoe UI",sans-serif;border:1px solid #41464b;padding:12px 10px;border-radius:9px;color:#e8eef5;background:#202529;text-align:center}
+#dayChoice button[value=skip]{background:#aaeedb;color:#11241f}
+#dayChoice button[value=cancel]{background:transparent;border:none;padding:5px 9px;font-size:19px}
+#dayChoice button:hover{filter:brightness(1.14)}
+#dayChoice button:focus-visible{outline:2px solid #c9efeb;outline-offset:3px}
+</style>
+<dialog id="dayChoice" aria-labelledby="dayTitle" aria-describedby="dayInfo">
+ <form method="dialog">
+  <div class="dayHead"><h2 id="dayTitle">Codex voor deze opdracht?</h2><button value="cancel" aria-label="Annuleren">×</button></div>
+  <b id="dayValue"></b>
+  <progress id="dayMeter" aria-label="Dagbudget gebruikt" max="14"></progress>
+  <p id="dayInfo"></p>
+  <small>Geef je toestemming, dan mogen alle Codex-agenten op deze opdracht over het dagbudget heen. Je reserve blijft beschermd. Bij de volgende opdracht kies je opnieuw.</small>
+  <button value="skip" autofocus>Verder zonder Codex</button>
+  <button value="once">Alleen deze keer met Codex</button>
+ </form>
+</dialog>
 <dialog id="decision" aria-labelledby="question" aria-describedby="reason"><form method="dialog"><div id="symbol" style="justify-content:flex-start;margin:0"></div><h2 id="question"></h2><p id="reason"></p><div><button value="cancel" autofocus>Annuleren</button><button id="accept" value="ok"></button></div></form></dialog><dialog id="talk" aria-labelledby="talkTitle"><h2 id="talkTitle">Universe · lokaal gesprek</h2><p id="talkStatus" role="status"></p><div id="talkLines" role="log"></div><label><input id="ring" type="checkbox" style="width:auto"> Geef een belsignaal als een taak stopt door een fout of pauze</label><form id="talkForm"><input id="utterance" autocomplete="off" placeholder="Vraag iets aan je lokale AI" maxlength="4200" aria-label="Lokale vraag"><div><button type="button" id="listen">Praat</button><button id="talkGo" class="primary">Stuur</button><button type="button" id="hangup">Ophangen</button></div><label><input id="readOut" type="checkbox" checked> Antwoorden voorlezen</label></form></dialog><header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="openTalk" title="Lokaal spraakgesprek" aria-label="Lokaal spraakgesprek">☏ Gesprek</button><button id="qbadge" hidden></button><span id="live">Verbinden…</span><button id="panelSwitch" aria-controls="sidePanel" aria-expanded="false">Chat</button></header>
 <style>
 body header{height:54px;padding:0 16px;gap:12px;background:#050914}
@@ -194,7 +223,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
  html body.panelOpen main #sidePanel{position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0;border-radius:14px 14px 0 0}
 }
 </style><main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button style="width:auto;padding:0 10px;font-size:12px" id="agentsSwitch" aria-pressed="false">Agents</button><button id="viewSwitch" title="Wissel tussen brein, galaxy, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
-<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option value="Gemini">Gemini 3.1 Flash-Lite</option><option>Gemini 3.5 Flash-Lite</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
+<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Voorkeur voor één AI · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option value="Gemini">Gemini 3.1 Flash-Lite</option><option>Gemini 3.5 Flash-Lite</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
 <div id="windows"></div>
 <div id="allUsage" style="border-top:1px solid #ffffff20;margin-top:12px;padding-top:12px" hidden>
@@ -203,14 +232,14 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 <div id="qnotice"></div>
 <details><summary id="qsummary">Reserve instellen</summary>
 <label>Onderbreek bij<select id="reserve"><option>5</option><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option><option>40</option></select></label>
-<p>De kleinste resterende ruimte bepaalt de grens. Vijf procentpunten eerder starten geen nieuwe stappen. Bij de reserve of een ontbrekende meting worden actieve Codex-stappen onderbroken. Na een automatische pauze hervat Universe zodra beide vensters weer boven de startgrens zitten. Handmatige pauzes blijven staan. Een onderbroken stap begint opnieuw met de opgeslagen bestanden.</p>
+<p>De kleinste resterende ruimte bepaalt de grens. Vijf procentpunten eerder starten geen nieuwe stappen. Bij de reserve of een ontbrekende meting worden actieve Codex-stappen onderbroken. Na een automatische pauze hervat Universe zodra alle gemeten vensters weer boven de startgrens zitten. Handmatige pauzes blijven staan. Een onderbroken stap begint opnieuw met de opgeslagen bestanden.</p>
 <p>Accountbreed Codex-verbruik. Metingen kunnen vertraagd zijn. Alleen deze versie van Universe kan haar eigen stappen pauzeren.</p>
 <small id="reading"></small></details>
 </div>
 <div id="msg"></div><div id="edit">
 <label>Projectnaam<input id="blankName" maxlength="60" placeholder="Naam voor een lege projectchat"></label><button id="newBlank">＋ Project toevoegen</button><br><small>OF START MET EEN OPDRACHT</small><h2>Wat wil je maken?</h2>
 <textarea id="task" rows="4" maxlength="36000" placeholder="Bijv. Ontwerp een app voor mijn sportclub en schrijf de code voor de startpagina."></textarea>
-<div id="smartNote" class="policy"><b>Slimme modelkeuze</b><p>Luna voor lichte taken, 6.1 Sol voor code en 6.2 Sol voor moeilijkere code. Maximaal één specialist krijgt 6.3 Astra voor complex, essentieel werk.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">Bij starten krijgen de Codex-agents netwerktoegang en mogen ze in een nieuwe projectmap code uitvoeren, bestanden wijzigen en lokale pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen het kopje ‘Gedeeld met agents’ van deze missie wordt met de gekozen modellen gedeeld. Actieve agents maken hun stap af als je de limiet verlaagt.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een agent om zijn rol of model te wijzigen.</p>
+<div id="smartNote" class="policy"><b>AI-netwerk</b><p>De beschikbare modellen werken samen aan één resultaat.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">De gekozen diensten ontvangen je opdracht en relevante projectinhoud. Eén uitvoerder kan bestanden schrijven. Met Codex kan die ook tests uitvoeren en pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label hidden>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen de tekst onder ‘Gedeeld met agents’ wordt uit de Obsidian-notitie gelezen.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een agent om zijn rol of model te wijzigen.</p>
 <h3 id="agent"></h3>
 <div id="manual"><label>Naam<input id="name" maxlength="32"></label>
 
@@ -224,7 +253,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 <form id="renameBox" hidden><input aria-label="Projectnaam" maxlength="60" required id="projectName"><button>Opslaan</button> <button type="button" id="cancelName">Annuleren</button></form>
 <div id="pendingQueue"></div><div id="dialog" role="log" aria-label="Projectgesprek"></div>
 <form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v,.txt,.md,.csv,.tsv,.json,.jsonl,.yaml,.yml,.xml,.log,.js,.cjs,.mjs,.ts,.jsx,.tsx,.py,.java,.cs,.cpp,.lua,.html,.css,.sql,.sh,.ps1,.pdf,.docx,.xlsx,.pptx,.srt,.vtt,.toml,.go,.rs,.php,.ini,.c,.h,.rb" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
-<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option><option value="self">Universe verbeteren</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Hybride stuurt tekst naar Gemini of Copilot, beelden naar Gemini of Codex. Geen wachtwoorden meesturen.</p></details></form>
+<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option><option value="self">Universe verbeteren</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Geselecteerde diensten ontvangen de relevante tekst. Alleen modellen met beeldondersteuning krijgen afbeeldingen. Geen wachtwoorden meesturen.</p></details></form>
 </div>
 <div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
 <!-- FreeSurfer fsaverage5 pial surfaces, Nilearn, rounded millimetres. See README. -->
@@ -652,8 +681,11 @@ $('#queueMsg').onclick=async()=>{
  if(staged(r).length){$('#chatNotice').textContent='Stuur bijlagen zodra de huidige opdracht is afgerond.';return}
  cancelVoice();$('#queueMsg').disabled=true
  try{
- const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'enqueue',id:r,items:[task],build:wantsChanges(task)})})
+ const build=wantsChanges(task)
+ if(!await projectDesk.permission(r,build)||focused!==r)return
+ const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'enqueue',id:r,items:[task],build,approved:build,...projectDesk.selected(r)})})
  if(!res.ok)throw Error(await res.json())
+ projectDesk.reset(r)
  if(focused===r&&$('#message').value.trim()===task){$('#message').value='';sessionStorage.removeItem(draftKey(r))}
  await load()
  }catch(e){$('#msg').textContent=e.message}finally{$('#queueMsg').disabled=false}
@@ -721,7 +753,7 @@ function draw(){showRouting();
  wire.className='wire'+(s==='Bezig'?' path':back?' path incoming':'')
  wire.style.cssText='--c:'+color+';width:'+Math.hypot(dx,dy)+'px;transform:rotate('+Math.atan2(dy,dx)+'rad)'
  })
- $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':t.length+' modelaanroepen · '+new Set(t.map(a=>a.model)).size+' verschillende modellen'
+ $('#cost').textContent=automatic()?'Eén bijdrage per geselecteerd model · één gezamenlijk eindantwoord':t.length+' modelaanroepen · '+new Set(t.map(a=>a.model)).size+' verschillende modellen'
 }
 onresize=()=>{sky();if(team.length)draw()}
 function duration(ms){
@@ -729,25 +761,30 @@ function duration(ms){
  return (n>=3600?Math.floor(n/3600)+':':'')+z(Math.floor(n/60)%60)+':'+z(n%60)
 }
 function timing(j,now){
- const agents=j.team,done=agents.filter(a=>a.state==='Klaar').length
- const live=j.state==='Bezig',finished=['Klaar','Gestopt','Fout'].includes(j.state)
- const end=Math.max(j.created,...agents.map(a=>a.end||a.start||0))
- const elapsed=(finished?end:now)-j.created
- const ranges=agents.map(a=>{
- let history=jobs.filter(b=>b.id!==j.id&&!!b.project===!!j.project&&b.task.length>j.task.length/3&&b.task.length<j.task.length*3).flatMap(b=>b.team.filter(t=>t.name===a.name&&t.state==='Klaar'&&t.end>t.start).map(t=>(t.end-t.start)/60000)).sort((x,y)=>x-y)
- let pair=j.parallel?[[.25,2],[5,20],[3,12],[2,8],[1,6]][a.stage]:j.project?[[.25,2],[3,12],[8,30],[3,12],[1,5]][a.stage]||[2,10]:[.25,2]
- if(history.length>=3){let mid=history[Math.floor(history.length/2)];pair=[mid*.6,mid*1.7]}
- let spent=a.state==='Bezig'?(now-a.start)/60000:0
- return pair.map((m,i)=>Math.max(m-spent,m*(i?.35:.1)))
- })
- let left=[0,0]
- for(const stage of new Set(agents.map(a=>a.stage))){
- let r=ranges.filter((_,i)=>agents[i].stage===stage&&['Wacht','Bezig'].includes(agents[i].state))
- left=left.map((n,k)=>n+Math.max(0,...r.map(x=>x[k]),r.reduce((s,x)=>s+x[k],0)/(j.limit||Math.max(1,r.length))))
- }
- const range=r=>r[1]<1?'< 1 min':Math.max(1,Math.floor(r[0]))+'–'+Math.ceil(r[1])+' min'
- return {elapsed,done,ranges,range,live,rest:live?range(left):j.state==='Klaar'?'0 min':'—',total:live?range(left.map(n=>n+elapsed/60000)):j.state==='Klaar'?duration(elapsed):'—'}
+ return UniverseETA.estimate(j,jobs,now)
 }
+function progressClock(j){
+ if(j.state==='Klaar'&&j.clock?.active)return '<small class="workedFor">Afgerond in '+duration(j.clock.active)+'</small>'
+ if(j.state!=='Bezig')return ''
+ const estimate=timing(j,Date.now())
+ const fields=[['elapsed','Verstreken',duration(estimate.elapsed)],['rest','Nog ±',estimate.rest],['total','Totaal ±',estimate.total]]
+ return '<div class="workTime" data-eta-job="'+esc(j.id)+'">'+fields.map(([id,label,time])=>'<div><small>'+label+'</small><b data-time="'+id+'">'+esc(time)+'</b></div>').join('')+'<span data-time="note">'+esc(estimate.note)+'</span></div>'
+}
+function updateTimes(){
+ if(document.hidden)return
+ const now=Date.now(),cache=new Map()
+ for(const box of document.querySelectorAll('[data-eta-job]')){
+  const id=box.dataset.etaJob,j=jobs.find(x=>x.id===id)
+  if(j?.state!=='Bezig')continue
+  if(!cache.has(id))cache.set(id,timing(j,now))
+  const t=cache.get(id)
+  for(const field of box.querySelectorAll('[data-time]')){
+   const name=field.dataset.time,value=name==='elapsed'?duration(t.elapsed):t[name]
+   if(field.textContent!==value)field.textContent=value
+  }
+ }
+}
+setInterval(updateTimes,500)
 function tickMission(){
  const j=job(),box=$('#missionTime')
  if(!j||!box)return
@@ -763,19 +800,38 @@ function tickMission(){
 }
 function missionPanel(j){
  let m=timing(j,Date.now())
- return '<div class="clockbox" id="missionTime"><small>Missie · '+esc(j.state)+' &nbsp; / &nbsp; '+m.done+' van '+j.team.length+' agents klaar</small><div class="track">'+j.team.map(a=>'<i class="'+a.state+'"></i>').join('')+'</div><div class="times"><div><small>Verstreken</small><b id="elapsed"></b></div><div><small>Nog ±</small><b id="remain"></b></div><div><small>Totaal ±</small><b id="overall"></b></div></div><div class="timeline">'+j.team.map((a,i)=>'<button data-idx="'+i+'" class="'+(index===i?'current':'')+'"><b>'+esc(a.name)+'</b><span id="status'+i+'" class="'+a.state+'"></span>'+(a.why?'<small>'+esc(a.model)+'</small>':'')+(a.state==='Bezig'?'<small id="doing'+i+'"></small>':'')+'</button>').join('')+'</div><details><summary>Hoe betrouwbaar is de schatting?</summary><p>De tijden per fase zijn ruwe aannames. Vanaf drie vergelijkbare eerdere runs telt de mediane looptijd per rol mee. Parallel werk telt één keer. De raming schuift op als een stap uitloopt. Verstreken tijd omvat pauzes. Taaklabels beschrijven de toegewezen rol, geen afzonderlijke opdrachten. De balk telt afgeronde agents.</p></details></div>'
+ return '<div class="clockbox" id="missionTime"><small>Missie · '+esc(j.state)+' &nbsp; / &nbsp; '+m.done+' van '+j.team.length+' agents klaar</small><div class="track">'+j.team.map(a=>'<i class="'+a.state+'"></i>').join('')+'</div><div class="times"><div><small>Verstreken</small><b id="elapsed"></b></div><div><small>Nog ±</small><b id="remain"></b></div><div><small>Totaal ±</small><b id="overall"></b></div></div><div class="timeline">'+j.team.map((a,i)=>'<button data-idx="'+i+'" class="'+(index===i?'current':'')+'"><b>'+esc(a.name)+'</b><span id="status'+i+'" class="'+a.state+'"></span>'+(a.why?'<small>'+esc(a.model)+'</small>':'')+(a.state==='Bezig'?'<small id="doing'+i+'"></small>':'')+'</button>').join('')+'</div><details><summary>Hoe betrouwbaar is de schatting?</summary><p>Universe schat de tijd per model, taak, bijlage en beschikbare werkplek. Vanaf drie vergelijkbare metingen tellen echte looptijden mee. Parallel werk overlapt. Het samenvoegen, controleren en schrijven komt daarna. Pauzes en interviews tellen bij nieuwe opdrachten niet mee.</p></details></div>'
 }
 
 function limits(n){return [1,2,3,4,5].map(k=>'<option '+(k===n?'selected':'')+' value="'+k+'">'+k+' tegelijk</option>').join('')}
-function automatic(){return ready&&$('#access').value==='build'&&$('#mode').value==='auto'}
+function automatic(){return ready&&$('#mode').value==='auto'}
 let metering=false,currentQuota=null
+async function dailyChoice(root,{manual=false,force=false}={}){
+ const pref=window.projectDesk?.pref?.(root)||{}
+ const selected=pref.model||routeSettings.routes?.[root]||routeSettings.routing||'Hybride'
+ const codexOnly=pref.mode==='one'&&/^(gpt-|Codex$)/.test(selected)
+ if(!force&&(pref.mode==='offline'||pref.mode==='one'&&selected!=='Hybride'&&!codexOnly))return {}
+ if(codexOnly)manual=true
+ const q=await inspectQuota('refreshUsage')
+ if(!q?.dayOnly||!q.daily)return {}
+ const d=$('#dayChoice'),b=q.daily
+ if(d.open)return null
+ $('#dayValue').textContent='Vandaag '+b.used.toLocaleString('nl-NL')+'% gebruikt · dagbudget '+b.limit+'%'
+ $('#dayMeter').value=b.used
+ $('#dayInfo').textContent=(b.hard?'Je dagbudget is bereikt.':'Universe houdt het laatste procentpunt vrij omdat metingen kunnen achterlopen.')+' '+(manual?'Deze opdracht vereist Codex.':'De andere beschikbare AI’s kunnen doorgaan.')+' Om middernacht begint een nieuwe dag.'
+ d.querySelector('button[value=skip]').hidden=manual
+ d.querySelector('button[value=skip]').autofocus=!manual
+ d.returnValue='cancel'
+ d.showModal()
+ return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='once'?{codexOnce:b.day}:d.returnValue==='skip'&&!manual?{}:null),{once:true}))
+}
 function quotaUI(){
  if(!metering)return
- if(chatReady&&job())$('#sendChat').disabled=(!selfRequest($('#message').value)&&(busy.includes(id)||['Bezig','Gepauzeerd'].includes(job().state)))||sendingRoots.has(focused)
+ if(chatReady&&job())$('#sendChat').disabled=(!selfRequest($('#message').value)&&(busy.includes(id)||['Bezig','Gepauzeerd','Wacht op jou'].includes(job().state)))||sendingRoots.has(focused)
  const q=currentQuota
  const codex=automatic()||team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model))
- $('#start').disabled=codex&&(!q||q.hold)&&!selfRequest($('#task').value.trim())
- if($('#resume'))$('#resume').disabled=busy.includes(id)||((!q||q.hold)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
+ $('#start').disabled=!automatic()&&codex&&(!q||q.hold&&!q.dayOnly)&&!selfRequest($('#task').value.trim())
+ if($('#resume'))$('#resume').disabled=busy.includes(id)||(!job()?.council&&(!q||q.hold&&!q.dayOnly)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
 }
 async function inspectQuota(op){
  try{
@@ -794,14 +850,19 @@ async function inspectQuota(op){
  $('#byAI').innerHTML=d.rows.map((row,i)=>'<div class="qrow"><div><span style="color:'+colors[i%colors.length]+'">●</span> '+esc(row.name)+'<br><small>'+esc(row.status)+(row.tokens?' · '+row.tokens.toLocaleString('nl-NL')+' tokens':'')+(row.errors?' · '+row.errors+' mislukt':'')+'</small></div><b>'+row.calls+'</b></div>').join('')
  }).catch(()=>{})
  $('#budget').hidden=false;$('#qbadge').hidden=false
- $('#qbadge').textContent=q.windows.length?'Codex · '+q.remaining+'% over':'Codex · onbekend'
+ $('#qbadge').textContent=q.daily?'Codex · '+q.daily.used.toLocaleString('nl-NL')+'/'+q.daily.limit+'%':q.windows.length?'Codex · '+q.remaining+'% over':'Codex · onbekend'
+ $('#qbadge').title=q.reason||'Vandaag gebruikt van je weektegoed. Krapste venster nog '+q.remaining+'%.'
  $('#windows').innerHTML=q.windows.map(w=>'<div class="qrow"><div>'+(w.minutes===300?'5 uur':w.minutes===10080?'Week':w.minutes+' min')+' <small> · reset '+new Date(w.reset).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</small></div><strong>'+w.left+'%</strong></div><div class="qbar '+(w.left<=q.reserve+5?'warn':'')+'"><i style="width:'+w.left+'%"></i><em style="left:'+q.reserve+'%"></em></div>').join('')
- $('#qnotice').textContent=q.reason||''
+ if(q.daily){
+  const b=q.daily
+  $('#windows').insertAdjacentHTML('afterbegin','<div class="qrow"><div>Vandaag <small> · van weektegoed</small></div><strong>'+b.used.toLocaleString('nl-NL')+' / '+b.limit+'%</strong></div><div class="qbar '+(b.hold?'warn':'')+'"><i style="width:'+Math.min(100,b.used*100/b.limit)+'%"></i></div>')
+ }
+ $('#qnotice').textContent=q.reason||(q.daily?'Accountbreed · nieuwe dag om 00.00 uur.':'')
  $('#qsummary').textContent='Reserve '+q.reserve+'% · geen nieuwe stappen bij '+(q.reserve+5)+'%'
  $('#reading').textContent='Meting '+new Date(q.at).toLocaleTimeString('nl-NL')
  $('#reserve').value=String(q.reserve)
  }catch{currentQuota=null;$('#qnotice').textContent='Geen verbinding met de verbruiksmeter.';$('#qbadge').textContent='Codex · offline';$('#windows').innerHTML=''}
- quotaUI()
+ quotaUI();return currentQuota
 }
 $('#reserve').onchange=()=>inspectQuota('reserve')
 $('#refreshQuota').onclick=()=>inspectQuota('refreshUsage')
@@ -813,16 +874,19 @@ function enableMeter(){
 }
 
 function settings(){
- $('#automatic').hidden=!ready||$('#access').value!=='build'
- $('#pool').hidden=!automatic()
+ $('#automatic').hidden=!ready
+ $('#pool').hidden=!automatic()||$('#access').value!=='build'
  $('#permission').hidden=$('#access').value!=='build';$('#manual').hidden=automatic()
  $('#model').parentElement.hidden=automatic()
  $('#agent').hidden=automatic()
- $('#smartNote').hidden=!automatic();if(!models.includes('gpt-6.3-astra'))$('#smartNote p').textContent='Desktopmodellen niet beschikbaar. Luna, 6.1 Sol en 6 Astra worden gebruikt.'
+ $('#smartNote').hidden=!automatic()
+ const strategy=routeSettings.crew?.default?.mode||'all'
+ $('#smartNote b').textContent='AI-netwerk · '+({all:'Iedereen',offline:'Lokaal',auto:'Slim',one:'Eén AI'})[strategy]
+ $('#smartNote p').textContent=({all:'Alle beschikbare modellen leveren een bijdrage. Eén model verwerkt de resultaten.',offline:'Alleen modellen op deze computer werken mee.',auto:'De omvang van het team volgt uit de opdracht.',one:'Eén model verzorgt het resultaat.'})[strategy]
  $('#tip').hidden=automatic()
  $('#teamHead').hidden=automatic()
  $('#tip').textContent=automatic()?'De Commander kiest 2–5 specialisten. Kies een agent om het model te bekijken.':'Kies een ruimteschip om zijn rol of model te wijzigen.'
- $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':team.length+' modelaanroepen per missie'
+ $('#cost').textContent=automatic()?(strategy==='all'?'Iedereen gebruikt meer tijd en tegoed. Je kunt dit wijzigen in AI-netwerk.':'Kies je team in AI-netwerk.'):team.length+' modelaanroepen per missie'
 }
 function flow(j){
  if(j.legacy)return j.state==='Bezig'?'<p>Bedien de actieve missie vanuit het oorspronkelijke venster.</p>':''
@@ -909,7 +973,7 @@ function viewTab(){
  $('#thread').hidden=!active
  $('aside').classList.toggle('threadMode',show)
  $('#toAgent').classList.toggle('on',!show);$('#toChat').classList.toggle('on',show)
- $('#dialog').hidden=$('#composer').hidden=!show;$('#idleInfo').hidden=show
+ $('#dialog').hidden=!show;$('#composer').hidden=!show||job()?.state==='Wacht op jou';$('#idleInfo').hidden=show
  if(show&&messagesKey==='')$('#dialog').scrollTop=$('#dialog').scrollHeight
 }
 
@@ -920,9 +984,11 @@ function selfRequest(text){
 function wantsChanges(text){
  if($('#chatIntent').value==='ask')return false
  if($('#chatIntent').value==='edit')return true
- const t=text.trim().toLowerCase()
- if(!job()?.project||/^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|doe dit niet|do not change|don't change)\b/.test(t))return false
- return /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(t)||/^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren)[?.! ]*$/.test(t)
+ const t=text.trim().toLowerCase().replace(/^\/interview\b\s*/,'').replace(/^(?:(?:nou|oke|oké|ja|even|effe|hoi|hey|dus|graag|ehm|uhm|yo)[, ]+)+/,'').replace(/^ik wil (?:graag )?dat (?:je|jij) (?:even |effe )?/,'').replace(/\s+/g,' ')
+ if(!job()?.project||/^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet (?:aanpassen|wijzigen|bouwen|verwijderen|uitvoeren)|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|alleen advies|doe dit niet|do not change|don't change)\b/.test(t))return false
+ if(/\b(niet|nooit)\b/.test(t)&&!/(werkt|doet|gaat|lukt|kan) (?:nog steeds |nog |meer |het |weer )*niet/.test(t))return false
+ if(/\bik wil (?:graag )?dat (?:je|jij)\b/i.test(text)&&/\b(aanpast|maakt|fixt|toevoegt|verbetert|bouwt|verandert|herstelt|implementeert|schrijft|vervangt|ontwerpt|bijwerkt|opslaat|wijzigt|optimaliseert)\b[.!? ]*$/.test(t))return true
+ return /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(t)||/^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren|schrijven|vervangen|ontwerpen|bijwerken|opslaan|wijzigen|optimaliseren)[?.! ]*$/.test(t)
 }
 $('#chatIntent').onchange=()=>{hint();quotaUI()}
 $('#task').addEventListener('input',quotaUI)
@@ -1043,26 +1109,32 @@ function chatRender(){
  cancelVoice();hint()
  }
 
+ window.projectDesk?.controls(r)
  $('#threadName').textContent=projectName(r)
  $('#threadState').textContent=j.empty?'Nieuw':j.state
  $('#queueMsg').hidden=!j.project||(!busy.includes(j.id)&&!waiting.some(x=>x.root===r))
  $('#chatStop').hidden=j.legacy||j.state!=='Bezig'
- const list=threadJobs(r).filter(x=>!x.empty).reverse(),key=r+list.map(t=>t.id+t.state+t.team.map(a=>a.state).join()).join()
+ const list=threadJobs(r).filter(x=>!x.empty).reverse(),key=r+list.map(t=>t.id+t.state+(t.council?.phase||'')+t.team.map(a=>a.state+a.model).join()).join()
  if(key!==messagesKey){
  const d=$('#dialog'),atEnd=d.scrollHeight-d.scrollTop-d.clientHeight<60
  d.innerHTML=list.map(t=>{
  let time=new Date(t.created).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
  let answer=t.team.at(-1)?.result||t.team.find(a=>a.error)?.error||t.pauseReason||(t.state==='Bezig'?(t.team.filter(x=>x.state==='Bezig').map(x=>x.name).join(' + ')||'Agent')+' · bezig…'+(t.team.some(a=>a.state==='Klaar')?'\nAfgerond · '+t.team.filter(a=>a.state==='Klaar').map(a=>a.name).join(', '):''):t.state)
  let q=t.task.length>440?'<details><summary>Bekijk de opdracht</summary><p>'+esc(t.task)+'</p></details>':'<p>'+esc(t.task)+'</p>'
- return '<div class="turn mine" data-turn="'+t.id+'"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div><div class="turn" data-turn="'+t.id+'"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+t.team[0].model)+'</small><p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
+ const mine='<div class="turn mine" data-turn="'+t.id+'"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div>'
+ if(t.state==='Wacht op jou')return mine+(window.projectDesk?.intake(t)||'')
+ if(t.council&&t.state==='Bezig')answer=t.council.phase+'…'
+ return mine+'<div class="turn" data-turn="'+t.id+'"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+(t.team[0]?.model||'Universe'))+'</small>'+(window.projectDesk?.trace(t)||'')+progressClock(t)+'<p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
  }).join('')
+ window.projectDesk?.attach(j)
  if(!list.length)d.innerHTML='<h2>Waar wil je aan werken?</h2><p>Stel een vraag of beschrijf wat je wilt laten bouwen.</p>'
  d.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.previousElementSibling.innerText);b.textContent='Gekopieerd ✓'})
  messagesKey=key
- if(switched||atEnd||list.length===1)d.scrollTop=d.scrollHeight
+ if(switched||atEnd||list.length===1){d.scrollTop=d.scrollHeight;$('#intakeStep')?.scrollIntoView({block:'start'})}
  }
- const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd'].includes(j.state)
- $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.hold?'Codex gepauzeerd · tekstvragen via lokale AI. Gebruik ☏ Gesprek tijdens lopende taken.':currentQuota?.reason||''))
+ if(j.state==='Wacht op jou')$('#composer').hidden=true
+ const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd','Wacht op jou'].includes(j.state)
+ $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.dayOnly?'Codex-dagbudget beschermd. Kies bij je volgende bericht of Codex meedoet.':currentQuota?.hold?'Codex gepauzeerd · de andere beschikbare modellen kunnen verder.':currentQuota?.reason||''))
  mediaRow();$('#sendChat').disabled=(blocked&&!selfRequest($('#message').value))||sendingRoots.has(r)
 }
 $('#searchProjects').oninput=sidebar
@@ -1103,15 +1175,18 @@ $('#composer').onsubmit=async e=>{
   if(staged(r).length){seen.set(r,'Verwijder de bijlage voor een lokale wijziging.');return}
   return openWorkshop(task.replace(/^\/universe(?:\s+|$)/i,''),true)
  }
- if(build&&currentQuota?.hold&&!staged(r).length)return openWorkshop(task)
+ if(!await projectDesk.permission(r,build)||focused!==r||sendingRoots.has(r))return
  cancelVoice();sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
  try{
-  const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments})}),next=await res.json()
-  if(!res.ok){if(build&&(await (await fetch(url+"/usage")).json()).hold)return openWorkshop(task);throw Error(next)}
+  const exception=await dailyChoice(r,{manual:/^\/canva(?:\s|$)/i.test(task),force:/^\/canva(?:\s|$)/i.test(task)})
+  if(!exception||focused!==r||id!==old)return
+  const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments,approved:build,...exception,...projectDesk.selected(r)})}),next=await res.json()
+   if(!res.ok)throw Error(next)
+   projectDesk.reset(r)
   if(focused===r)$('#chatIntent').value='auto';pendingMedia.delete(r);if(sessionStorage.getItem(draftKey(r))?.trim()===task)sessionStorage.removeItem(draftKey(r))
   if(focused===r){if($('#message').value.trim()===task)$('#message').value='';$('#message').style.height='auto';hint()}
   await load()
-  if(focused===r&&jobs.some(t=>t.id===next)){id=next;index=0;tab='chat';render();$('#dialog').scrollTop=$('#dialog').scrollHeight}
+   if(focused===r&&jobs.some(t=>t.id===next)){id=next;index=0;tab='chat';render();$('#dialog').scrollTop=$('#dialog').scrollHeight;$('#intakeStep')?.scrollIntoView({block:'start'})}
  }catch(err){seen.set(r,err.message)}finally{preparing.delete(r);sendingRoots.delete(r);chatRender()}
 }
 
@@ -1138,10 +1213,19 @@ function render(){
  if(a.result)$('#download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a.result],{type:'text/plain'}));link.download='Universe-'+(index+1)+'.md';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)}
 }
 function choose(v){panel(true);document.body.classList.remove('drawer');idle=null;document.body.classList.remove('wide');tab='chat';messagesKey='';demoStart=0;$('#demo').textContent='▷ Voorbeeld';id=v;index=0;$('#history').value=v;$('#msg').textContent='';render();$('aside').scrollTop=0;window.dispatchEvent(new Event('universe:project'))}
+let stateTag='',latestLoad=0
 async function load(){
- let s=await(await fetch(url+'/state')).text()
- $('#live').textContent='● Verbonden'
- if(previous===s){if(id){draw();tickMission()}return}
+ const seq=++latestLoad
+ const response=await fetch(url+'/state',stateTag?{headers:{'If-None-Match':stateTag}}:{})
+ const s=response.status===304?previous:await response.text()
+ if(seq!==latestLoad)return
+ if(!response.ok&&response.status!==304)throw Error('Projectgegevens ophalen mislukt.')
+ if($('#live').textContent!=='● Verbonden')$('#live').textContent='● Verbonden'
+ if(previous===s){
+  if(response.status!==304)stateTag=response.headers.get('etag')||''
+  if(id){if(!document.body.classList.contains('atlasMode'))draw();if(job()?.state==='Bezig')tickMission()}
+  return
+ }
  let d=JSON.parse(s),before=job()?.state;checkAlerts(d.jobs||[])
  $('#providers').hidden=!d.routing
  routeSettings=d;showRouting()
@@ -1154,12 +1238,21 @@ async function load(){
  if(job()?.state==='Bezig'&&(!job().team[index]||before!=='Bezig'))index=Math.max(0,job().team.findIndex(a=>a.state==='Bezig'));if(job()?.state==='Klaar'&&before!=='Klaar')index=job().team.length-1
  if(job()?.state==='Fout'&&before!=='Fout')index=job().team.findIndex(a=>a.state==='Fout')
  if(chatReady)sidebar();if(id||!previous){let scroll=$('aside').scrollTop;render();if(previous)$('aside').scrollTop=scroll}
- previous=s
+ previous=s;stateTag=response.headers.get('etag')||''
  window.dispatchEvent(new Event('universe:state'))
 }
 async function action(d){
  if(sending)return;sending=true;$('#msg').textContent=''
- try{let r=await fetch(url+'/action',{method:'POST',body:JSON.stringify(d)}),v=await r.json();if(!r.ok){if(metering)inspectQuota();throw Error(v)}
+ try{
+ if(d.op==='start'||d.op==='resume'){
+  const manual=d.op==='start'?!d.auto:!job()?.council
+  if(!manual||(d.team||job()?.team||[]).some(a=>a.model.startsWith('gpt-'))||d.model?.startsWith('gpt-')){
+   const extra=await dailyChoice(d.op==='start'?'default':focused,{manual,force:manual})
+   if(!extra)return
+   Object.assign(d,extra)
+  }
+ }
+ let r=await fetch(url+'/action',{method:'POST',body:JSON.stringify(d)}),v=await r.json();if(!r.ok){if(metering)inspectQuota();throw Error(v)}
  await load();if(d.op==='create')choose(v);if(d.op==='start'){choose(v);$('#task').value=''}
  }catch(e){$('#msg').textContent=e.message}finally{sending=false}
 }
@@ -1168,7 +1261,16 @@ for(let k of ['name','role','model'])$('#'+k).oninput=e=>{team[index][k]=k==='mo
 $('#add').onclick=()=>{index=team.length-1;team.splice(index,0,{name:'Specialist',role:'Werk een eigen invalshoek uit.',model:models[0]});render()}
 $('#remove').onclick=()=>{team.splice(index,1);index=0;render()}
 $('#limit').innerHTML=limits(2);$('#mode').onchange=render;$('#access').onchange=()=>{$('#rights').hidden=$('#access').value!=='build';render()}
-$('#start').onclick=()=>selfRequest($('#task').value.trim())?openWorkshop($('#task').value.trim().replace(/^\/universe(?:\s+|$)/i,''),true):action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build:$('#access').value==='build',team,task:$('#task').value})
+$('#start').onclick=async()=>{
+ if(selfRequest($('#task').value.trim()))return openWorkshop($('#task').value.trim().replace(/^\/universe(?:\s+|$)/i,''),true)
+ const build=$('#access').value==='build'
+ if(!await projectDesk.permission('default',build))return
+ action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build,approved:build,team,task:$('#task').value})
+}
+window.projectDesk=window.projectDesk||{
+ permission:async()=>{alert('De vorige Universe-server draait nog. Sluit de Universe-tabbladen en start de update nadat de server is afgesloten. Je tekst blijft bewaard tot je de tab sluit.');return false},
+ controls(){},trace(){return ''},intake(){return ''},attach(){},selected(){return {}},reset(){}
+}
 let routeSettings={}
 function showRouting(){
  const mode=routeSettings.routes?.[rootOf(job())]||routeSettings.routing
@@ -1176,7 +1278,7 @@ function showRouting(){
 }
 $('#route').onchange=e=>action({op:'routing',id:rootOf(job())||'default',model:e.target.value})
 $('#refresh').onclick=async()=>{models=await(await fetch(url+'/models')).json();$('#found').textContent=(models.filter(m=>m.startsWith('Ollama · ')).length)+' lokale modellen gevonden';render()}
-async function poll(){try{await load()}catch{$('#live').textContent='Offline · laatste meting'}setTimeout(poll,1000)}
+async function poll(){try{await load()}catch{$('#live').textContent='Offline · laatste meting'}setTimeout(poll,document.hidden?6000:1000)}
 fetch(url+'/models').finally(poll)
 </script></html>
 

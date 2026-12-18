@@ -411,30 +411,31 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   for(const row of rows)counts.set(row.agent,(counts.get(row.agent)||0)+1)
   const activeJobs=jobs.filter(j=>j.state==='Bezig'&&(!scope||scope===rootOf(j)))
   liveNames=activeJobs.flatMap(j=>j.team.filter(a=>a.state==='Bezig').map(a=>a.name))
-  for(const id of liveNames)if(!counts.has(id))counts.set(id,0)
+  for(const j of activeJobs)for(const a of j.team)if(a.model!=='Universe'&&!counts.has(a.name))counts.set(a.name,0)
   const order=Object.keys(colours)
   groups=[...counts].map(([id,count])=>({id,count,color:palette(id)[0],subtitle:palette(id)[1]}))
    .sort((a,b)=>(order.indexOf(a.id)+1||100)-(order.indexOf(b.id)+1||100)||b.count-a.count)
   const targets=new Map()
-  for(const r of rows)if(r.type==='Vraag'&&!targets.has(r.turn))targets.set(r.turn,r.key)
+  for(const r of rows)if(r.type==='Resultaat'&&!targets.has(r.turn))targets.set(r.turn,r.key)
   const edges=data.links.map(l=>({from:l.from,to:targets.get(l.turn),live:activeJobs.some(j=>j.id===l.turn)})).filter(l=>l.to)
-  // Connect each active role to its own request and the preceding contributions.
+  // During a run, only reference actual prior memory keys and current handoffs.
   for(const j of activeJobs){
-   const source=targets.get(j.id)
-   const available=rows.filter(r=>r.turn===j.id&&r.type==='Resultaat')
+   const memories=data.links.find(l=>l.turn===j.id)?.from||[]
    for(const agent of j.team.filter(a=>a.state==='Bezig')){
-    const prior=new Map(available.filter(r=>j.team[r.slot]?.stage<agent.stage).map(r=>[r.source,r.key]))
-    const from=[source,...prior.values()].filter(Boolean)
-    if(from.length)edges.push({from,target:agent.name,live:true})
+    if(memories.length)edges.push({from:memories,target:agent.name,live:true})
+    const sources=j.team.filter(t=>t.state==='Klaar'&&t.result&&agent.sources?.includes(t.model)).map(t=>t.name)
+    for(const id of sources)if(!counts.has(id))counts.set(id,0)
+    if(sources.length)edges.push({from:[],roles:sources,target:agent.name,live:true})
    }
   }
+  for(const [id,count] of counts)if(!groups.some(g=>g.id===id))groups.push({id,count,color:palette(id)[0],subtitle:palette(id)[1]})
   scene.update(rows,groups,edges);scene.activity(liveNames)
   legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.subtitle}</small></span><em>${fmt(g.count)}</em></button>`).join('')
   Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
   Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · klik op een agent':'Groter bij vaker gebruik.'
-  empty.hidden=rows.length>0||!!view
-  if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Een vraag, een idee of een afspraak wordt een lichtpunt in je brein.</p>${button(jobs.length?'add':'new',jobs.length?'Onthoud iets':'Nieuw project','isLight')}`
+  empty.hidden=rows.length>0||!!view||activeJobs.length>0
+  if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button(jobs.length?'add':'new',jobs.length?'Onthoud iets':'Nieuw project','isLight')}`
   if(param&&view==='detail'&&!keys.has(param))close()
   else if(view==='find')results()
   else if(view&&!editing)renderCard(true)
@@ -561,9 +562,9 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   box.innerHTML=`<h3>Weergave</h3>${check('motion','Beweging',settings.motion)}${check('labels','Namen en labels',settings.labels)}${check('links','Verbindingen',settings.links)}
    <div class="amSub"><h3>Projectgeheugen</h3>
    ${jobs.length?projectSelect()+check('enabled','Oude context meegeven',true):'<p>Maak eerst een project.</p>'}
-   <p>Bij een nieuwe vraag zoekt Universe lokaal naar relevante eerdere passages in hetzelfde project. Geselecteerde tekst gaat mee naar het gekozen model. De gewone chatgeschiedenis blijft onderdeel van het gesprek.</p>
+   <p>Universe kiest lokaal maximaal drie kernpunten per eindantwoord. Je vragen komen niet in het brein. Voor een vervolgvraag mogen de gekozen modellen de laatste drie afgeronde berichten met hun antwoorden uit hetzelfde project kort teruglezen. Relevante oudere kernpunten gaan alleen mee als dit geheugen aanstaat.</p>
    <p>Een vastgezette notitie krijgt voorrang. Afbeeldingen in het geheugen blijven lokaal. Alleen hun beschrijving kan meegaan.</p></div>
-   <div class="amSub"><h3>Zo werkt het brein</h3><p>Elk helder punt opent een vraag, antwoordfragment of notitie. De fijne stoflaag tekent de vorm. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
+   <div class="amSub"><h3>Zo werkt het brein</h3><p>Elk helder punt opent een kernpunt uit een eindantwoord of je eigen notitie. Vragen en tussentijdse adviezen blijven buiten het geheugen. De fijne stoflaag tekent de vorm. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
    <p>Sleep om te draaien. Zoom met je muiswiel of met twee vingers. Na het inzoomen kun je het beeld verschuiven. Met Home ga je terug.</p>
    ${button('missions','Eerdere weergaven')}</div>`
   if(Q('#amFor')){
@@ -609,8 +610,6 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const level=r.type==='Resultaat',group=rows.filter(item=>item.turn&&item.turn===r.turn&&item.key!==r.key)
   const use=data.links.filter(l=>l.from.includes(r.key)).map(l=>rows.find(t=>t.turn===l.turn)).filter(Boolean)
   const sources=data.links.find(l=>l.turn===r.turn)?.from.map(k=>keys.get(k)).filter(Boolean)||[]
-  const turn=jobs.find(j=>j.id===r.turn)
-  const entire=level?turn?.team[r.slot]?.result:turn?.task
   box.innerHTML=`<div class="amMeta" style="--c:${palette(r.agent)[0]}"><i class="amDot"></i>${esc(r.agent)}${r.pinned?' ★':''}</div>
    <div class="amTiny">${esc(projectName(r.root))} · ${when(r.at)}</div>
    ${r.model?`<div class="amTiny">${esc(r.model)}</div>`:''}
@@ -621,8 +620,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
      ${level?`<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
      <div class="amRow">${button('good','Goedgekeurd','','aria-pressed="'+(r.review==='good')+'"')}${button('fix','Moet beter','','aria-pressed="'+(r.review==='fix')+'"')}</div>
      ${r.review?`<div class="amResultMark">${r.review==='good'?'Telt mee voor het level van deze agent.':'Deze bijdrage gaat niet mee in het extra geheugen.'}</div>`:''}</div>`:''}
-     ${entire?.length>r.text.length&&r.turn?`<details class="amSub"><summary>Volledige bijdrage</summary><div class="amProse">${esc(entire)}</div></details>`:''}
-     ${group.length?`<h3>Dezelfde opdracht</h3>${list(group,5)}`:''}
+     ${group.length?`<h3>Uit hetzelfde antwoord</h3>${list(group,5)}`:''}
      ${sources.length?`<h3>Meegegeven context</h3>${list(sources,4)}`:''}
      ${use.length?`<h3>Gebruikt bij ${use.length} ${use.length===1?'vraag':'vragen'}</h3>${list(use,6)}`:''}
      <div class="amSub">${r.note?button('delete','Notitie verwijderen','amDanger'):button('hide','Uit het brein halen')}<p>${r.note?'Verwijdert je eigen notitie van dit apparaat.':'Hiermee verberg je dit fragment en sluit je het uit van extra geheugen. Het gesprek blijft staan.'}</p></div>`}`

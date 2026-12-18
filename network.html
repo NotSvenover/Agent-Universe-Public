@@ -49,7 +49,36 @@ body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
 #skyNodes output:empty{display:none}
 @media(max-width:650px){#skyNodes output{font-size:10px;bottom:-12px}#skyNodes output div+div{display:none}#skyNodes .linked:after{font-size:9px}}
 </style>
-<dialog id="dash"><button class="exitNet" aria-label="Sluiten">×</button><h2>AI-netwerk</h2><details style="margin:12px 0"><summary>Pc en laptop · GitHub</summary>
+<dialog id="dash" aria-labelledby="netTitle"><div id="netHead">
+ <div class="netTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 5 11 12 19 19 11 12 5ZM5 11h14M12 5v14"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="11" r="2"/><circle cx="12" cy="20" r="2"/><circle cx="4" cy="11" r="2"/></svg><h2 id="netTitle">AI-netwerk</h2></div>
+ <span id="netTime" role="status">Metingen ophalen…</span>
+ <button id="netRefresh" aria-label="Verbindingen vernieuwen" title="Verbindingen vernieuwen"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 14.7-.7L20 11M4 13l.7 2.7A8 8 0 0 0 19.4 15"/></svg></button>
+ <button class="exitNet" id="netClose" aria-label="AI-netwerk sluiten"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+</div>
+<nav id="netTabs" aria-label="AI-netwerk">
+ <button data-panel="overview">Overzicht</button><button data-panel="team">Team</button><button data-panel="activity">Activiteit <span id="workCount"></span></button><button data-panel="links">Koppelingen</button>
+ <span id="netContext"></span>
+</nav>
+<div id="netScroll">
+ <div hidden id="netAlert" role="alert"></div>
+ <div data-view="overview">
+  <div class="netSplit">
+   <div id="netMapBox" class="netBlock">
+    <div class="mapStatus"><span id="netMode"></span><span id="netPulse"></span></div>
+    <div id="netMap"></div>
+    <div id="netHint">Selecteer een dienst om de modellen en limieten te bekijken.</div>
+   </div>
+   <div id="netQuotas" class="netBlock"></div>
+  </div>
+  <div id="netTotal" class="netBlock"></div>
+ </div>
+ <div hidden data-view="team" id="netTeam"></div>
+ <div hidden data-view="activity" id="netActivity"></div>
+ <div hidden data-view="links" id="netLinks">
+  <div class="netIntro"><div><h3>Koppelingen</h3><p>Beheer je diensten en synchronisatie op deze computer.</p></div></div>
+  <div id="netAccounts"></div>
+  <div id="netServices">
+<details style="margin:12px 0"><summary>Pc en laptop · GitHub</summary>
 <p>Haal de code van Clipverse op uit je privérepo. Sluit Clipverse eerst. Je hebt Git voor Windows en toegang tot NotSvenover/Clipverse nodig.</p>
 <button id="syncClip">Clipverse ophalen of bijwerken</button>
 <p id="syncResult" role="status"></p>
@@ -66,11 +95,28 @@ body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
 <p><small>Het tekstbestand kan persoonlijke gegevens bevatten. Bewaar het privé. Video’s, accounts en de wachtrij blijven lokaal.</small></p></details><details id="pluginsBox" style="margin:12px 0"><summary>Koppelingen en computerbediening</summary>
 <p>Start zonder extra CLI-goedkeuringsvragen een aparte Codex-sessie in je gekozen project. Deze gebruikt je Codex-tegoed en valt buiten de automatische stop van Universe. Sluit de sessie na gebruik. Geef aan welke site of app je wilt bedienen. Gebruik universe_browser voor een afzonderlijk Edge-profiel.</p>
 <button id="sessionGo">Open interactieve sessie</button> <button id="plugRefresh">Status vernieuwen</button>
-<p id="plugNote" role="status"></p><div id="plugList"></div></details><section style="margin:14px 0;padding:14px;background:#0e1e33;border-radius:12px"><small>GEMETEN TOKENS · DEZE MAAND</small><div id="netInfo" style="font-size:28px;font-weight:650;margin:6px 0"></div><small id="meterNote"></small>
-<details><summary>Wat telt mee?</summary><p id="desktopUsage">Lokale metingen ophalen…</p>Universe telt alle gemeten aanroepen op bij lokale Codex-sessies die deze maand zijn gestart. Oude onvolledige Codex-metingen zijn uitgesloten. Dit is geen factuur.</details></section>
-<h3>Beschikbaar per dienst</h3><div id="codexQuota"></div><p id="pilotUsage"></p><progress id="pilotBar" max="100" style="width:100%;accent-color:#7be6d1"></progress>
-<p id="gemUsage"></p><a id="studioLink" style="color:#7eeaff" href="https://aistudio.google.com/rate-limit?timeRange=last-28-days" target="_blank" rel="noreferrer">Google AI Studio · alle metingen ↗</a>
-<h3>Activiteit</h3><div id="streamNet"></div><p><small>Lokale modellen hebben geen maandquotum. Cloudlimieten zijn alleen zichtbaar als de dienst ze doorgeeft. Codex deelt zijn tijdvensters tussen modellen.</small></p><details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Hybride gebruikt Gemini voor vragen en bijlagen. Google ontvangt dan taaktekst en resultaten.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details></dialog>
+<p id="plugNote" role="status"></p><div id="plugList"></div></details>
+<details id="routerDetails">
+ <summary>OpenRouter · gratis modellen en Grok</summary>
+ <p id="routerStatus" role="status">Controleer of Grok en andere tekstmodellen gratis beschikbaar zijn.</p>
+ <button type="button" id="routerCheck">Gratis aanbod controleren</button>
+ <p>Alleen varianten met <b>:free</b> en prijs nul doen mee. Universe gebruikt maximaal 20 aanvragen per minuut en 50 per 24 uur op deze pc. Eén vraag kan meerdere modellen gebruiken. Betaalde varianten blijven uit.</p>
+ <p>Gebruik een <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">gratis OpenRouter-sleutel</a>. Die wordt via Windows versleuteld op deze pc.</p>
+ <label for="routerKey">API-sleutel</label><br><input type="password" id="routerKey" placeholder="sk-or-…" autocomplete="off" spellcheck="false">
+ <p><label><input id="routerAccept" type="checkbox" style="width:auto;margin:0 6px 0 0">OpenRouter en zijn modelaanbieders mogen bij geselecteerde modellen mijn opdracht, relevante projectinformatie en bijdragen van andere AI’s ontvangen.</label></p>
+ <button type="button" id="routerSave">Gratis modellen koppelen</button>
+ <button type="button" id="routerRemove" hidden>Loskoppelen</button>
+ <p id="routerNote" role="status"></p>
+</details>
+<details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Als Gemini meewerkt, ontvangt Google je opdracht en relevante bestanden of bijlagen.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details>
+</div>
+  <details id="netBranches"><summary>GitHub · wijzigingen en branches</summary>
+   <p>Wijzigingen gaan via een eigen branch naar development. Na controle gaat de versie naar main.</p>
+   <div class="netGit"><a href="https://github.com/NotSvenover/Agent-Universe/network" target="_blank" rel="noreferrer">Branchgrafiek ↗</a><a href="https://github.com/NotSvenover/Agent-Universe/branches" target="_blank" rel="noreferrer">Alle branches ↗</a><a href="https://github.com/NotSvenover/Agent-Universe/compare/main...development" target="_blank" rel="noreferrer">Vergelijk met main ↗</a><a href="https://github.com/NotSvenover/Agent-Universe/graphs/traffic" target="_blank" rel="noreferrer">Verkeer ↗</a></div>
+  </details>
+ </div>
+</div>
+</dialog>
 <dialog id="work"><button class="exitNet" aria-label="Sluiten">×</button><h2>Lokaal programmeren</h2>
 <p id="workTitle"></p><small>Alleen het gekozen fragment gaat naar lokale modellen. Een tweede model leest het voorstel na. Controleer de code zelf voor je opslaat.</small>
 <label>Bestand<select id="pickSource"></select></label><input id="newSource" hidden placeholder="Nieuw bestand, bijvoorbeeld app.js"><label>Vanaf regel · maximaal 8.400 tekens<input type="number" id="startLine" value="1" min="1"></label>
@@ -85,8 +131,8 @@ const openWorkshop=(()=>{
  sky.id='skyNodes';$('section').append(sky)
  $('header').insertAdjacentHTML('beforeend','<button id="showNet">AI-netwerk</button>')
  for(const b of document.querySelectorAll('.exitNet'))b.onclick=()=>b.closest('dialog').close()
- let inProgress=false,chosen='',data,stars='',wire='',root='',ticket='',version=0
- const fmt=n=>n.toLocaleString('nl-NL'),color=i=>'hsl('+((183+i*41)%360)+' 85% 72%)'
+ let inProgress=false,data,stars='',wire='',root='',ticket='',version=0
+ const color=i=>'hsl('+((183+i*41)%360)+' 85% 72%)'
  const status=t=>$('#patchStatus').textContent=t
  async function api(op,args){
  const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op,id:root,...args})})
@@ -94,7 +140,7 @@ const openWorkshop=(()=>{
  }
  async function connect(key){
  $('#gemKey').value=''
- try{$('#gemStatus').textContent=await api('gemini',{key})?'Gekoppeld':'Losgekoppeld'}catch(e){$('#gemStatus').textContent=e.message}
+ try{$('#gemStatus').textContent=await api('gemini',{key})?'Gekoppeld':'Losgekoppeld';window.updateNetwork?.()}catch(e){$('#gemStatus').textContent=e.message}
  }
  $('#gemConnect').onclick=()=>{if($('#gemKey').value.trim())connect($('#gemKey').value.trim())}
  $('#gemOff').onclick=()=>connect('')
@@ -228,23 +274,7 @@ const openWorkshop=(()=>{
  const key=ticket;clear()
  try{status((await api('apply',{key})).message)}catch(e){status(e.message)}
  }
- let desktopCount=null,measuredAt=0
- async function measure(){
-  if(Date.now()-measuredAt<180000)return
-  measuredAt=Date.now()
-  try{
-   const {desktop:d,copilot:p,project}=await (await fetch(url+'/limits')).json()
-   $('#desktopUsage').textContent=d?.count?'Codex · '+fmt(d.total)+' tokens in '+d.count+' lokale sessies gestart deze maand, inclusief '+fmt(d.cached)+' uit cache. Geen factuur of resterend tegoed.':'Geen lokale Codex-meting beschikbaar.'
-   desktopCount=d?.total??null
-   if(project)$('#studioLink').href='https://aistudio.google.com/rate-limit?timeRange=last-28-days&project='+encodeURIComponent(project)
-   const q=p?.chat
-   $('#pilotBar').hidden=!q
-   if(q)$('#pilotBar').value=q.remainingPercentage
-   drawNet()
-   $('#pilotUsage').textContent=q?'Copilot · '+q.remainingPercentage.toLocaleString('nl-NL')+'% chat over · '+q.usedRequests+' / '+q.entitlementRequests+' eenheden gebruikt · '+p.models.join(', ')+(q.resetDate?' · reset '+new Date(q.resetDate).toLocaleDateString('nl-NL'):''):'Copilot-limiet onbekend'
-  }catch{measuredAt=0;$('#desktopUsage').textContent='Accountmeting niet beschikbaar'}
- }
- function show(name=''){measure();chosen=name;if(!dash.open)dash.showModal();drawNet()}
+ function show(name=''){if(window.openNetwork)return window.openNetwork(name?'activity':'overview',name);if(!dash.open)dash.showModal();$('#netClose').onclick=()=>dash.close();$('#netTime').textContent='Start Universe opnieuw'}
  $('#showNet').onclick=()=>show()
  function drawNet(){
  if(!data?.monthly)return
@@ -252,6 +282,7 @@ const openWorkshop=(()=>{
  const current=active.find(e=>e.job===job()?.id)||active[0]
  $('#nowTask').textContent=current?[active.length>1?active.length+' actief':'',current.model,current.role,current.task?.slice(0,68)].filter(Boolean).join('   ·   '):''
  if(!$('#gemStatus').textContent)$('#gemStatus').textContent=data.gemini?'Gekoppeld':'Niet gekoppeld'
+ if(document.body.classList.contains('atlasMode')){if(dash.open)window.drawNetwork?.(data);return}
  const rows=[...monthly]
  for(const name of catalog)if(!rows.some(r=>r.name===name))rows.push({name,calls:0,status:name.startsWith('gpt-')?'Gedeeld Codex-quotum':'Limiet onbekend'})
  const coords=new Map(),nodes=rows.filter(r=>r.name!=='Codex (eerder)')
@@ -295,23 +326,12 @@ const openWorkshop=(()=>{
  }).join('')
  }
  sky.querySelector('output').innerHTML=live.slice(0,3).map(e=>'<div style="color:'+(e.error?'#ff808c':e.end?'#ffce87':'#87edff')+'">'+esc((e.end?e.model+' → Universe':(senders(e).join(' + ')||'Universe')+' → '+e.model)+' · '+(e.role||'Gesprek')+(e.error?' · fout':''))+'</div>').join('')
- if(!dash.open)return
- if(Date.now()-measuredAt>180000)measure()
- for(const r of rows)if(r.name==='Codex (eerder)'){r.tokens=0;r.measured=0;r.status='Historisch · onvolledig'}
- const total=rows.reduce((s,r)=>s+(r.tokens||0),0),calls=rows.reduce((s,r)=>s+r.calls,0)
- $('#netInfo').textContent=fmt(total+(desktopCount||0))
- $('#meterNote').textContent=fmt(calls)+' Universe-aanroepen · '+active.length+' actief'+(desktopCount===null?' · lokale meting ontbreekt':' · inclusief cache')
- const g=data.geminiUsage||[]
- $('#gemUsage').textContent='Gemini Flash-Lite · hoogste lokale belasting per limiet (3.1 en 3.5) · '+Math.max(0,...g.map(m=>m.rpm))+'/15 aanvragen per minuut · '+fmt(Math.max(0,...g.map(m=>m.tpm)))+'/250.000 invoertokens per minuut · '+Math.max(0,...g.map(m=>m.rpd))+'/500 aanvragen per dag. Alleen gemeten in Universe sinds de update.'
- const relevant=events.filter(e=>!chosen||e.model===chosen||senders(e).includes(chosen))
- $('#streamNet').innerHTML=(chosen?'<b>'+esc(chosen)+'</b><br>':'')+(relevant.slice(0,12).map(e=>'<div>'+new Date(e.start).toLocaleTimeString('nl-NL')+' · '+esc((senders(e).length?senders(e).join(' + ')+' → ':'')+e.model)+' · '+(e.error?'Fout':e.end?'Klaar':'Bezig')+' · '+esc(e.role||'Gesprek')+' '+esc(e.task||'')+'</div>').join('')||'Geen activiteit sinds de serverstart.')
- const quota=(currentQuota?.windows||[]).map(w=>(w.minutes===300?'5 u':w.minutes===10080?'Week':w.minutes+' min')+' '+w.left+'% over').join(' · ')
- $('#codexQuota').textContent='Codex · '+(quota||'Geen meting')
+ if(dash.open)window.drawNetwork?.(data)
  }
  async function refreshNet(){
  try{if(!document.hidden){data=await(await fetch(url+'/totals')).json();drawNet()
  if(work.open&&data.active?.some(e=>e.job===root&&e.from&&e.role==='Codecontrole'))status('Codecontrole door '+data.active.find(e=>e.job===root&&e.role==='Codecontrole').model+'…')
- }}catch{if(dash.open)$('#netInfo').textContent='Geen verbinding'}finally{setTimeout(refreshNet,data?.active?.length?900:1600)}
+ }}catch{if(dash.open)$('#netTime').textContent='Geen verbinding'}finally{setTimeout(refreshNet,data?.active?.length?900:1600)}
  }
  refreshNet();return open
 })()
