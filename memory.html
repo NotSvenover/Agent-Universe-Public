@@ -411,7 +411,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   for(const row of rows)counts.set(row.agent,(counts.get(row.agent)||0)+1)
   const activeJobs=jobs.filter(j=>j.state==='Bezig'&&(!scope||scope===rootOf(j)))
   liveNames=activeJobs.flatMap(j=>j.team.filter(a=>a.state==='Bezig').map(a=>a.name))
-  for(const id of liveNames)if(!counts.has(id))counts.set(id,0)
+  for(const j of activeJobs)for(const a of j.team)if(a.model!=='Universe'&&!counts.has(a.name))counts.set(a.name,0)
   const order=Object.keys(colours)
   groups=[...counts].map(([id,count])=>({id,count,color:palette(id)[0],subtitle:palette(id)[1]}))
    .sort((a,b)=>(order.indexOf(a.id)+1||100)-(order.indexOf(b.id)+1||100)||b.count-a.count)

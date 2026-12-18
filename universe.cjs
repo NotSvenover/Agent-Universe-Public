@@ -21,11 +21,13 @@ const titlesFile=p.join(dir,'project-names.json')
 const titles=fs.existsSync(titlesFile)?JSON.parse(fs.readFileSync(titlesFile)):{}
 const allJobs=()=>projects.visible()
 const parallel=require('./parallel.cjs')
+const generation=uuid()
+let stateRevision=0
 const previousJobs=fs.existsSync(file)?fs.readFileSync(file,'utf8'):'[]'
 const cleanJobs=geminiKey?previousJobs.split(geminiKey).join('[sleutel verwijderd]'):previousJobs
 let jobs=JSON.parse(cleanJobs),running=new Map()
 if(previousJobs!==cleanJobs){fs.writeFileSync(file+'.redacted',cleanJobs);fs.renameSync(file+'.redacted',file)}
-function save(){fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
+function save(){stateRevision++;fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
 for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
 async function generate(model,input,signal,project,review=false,images=[],retry=true){
  if(model==='Gemini'||model==='Gemini 3.5 Flash-Lite'){
@@ -283,10 +285,16 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url===token+'/fleet')return send(await fleet.status())
  if(req.url===token+'/totals')return send({...counters.report(),catalog:models,gemini:!!geminiKey})
  if(req.url===token+'/usage')return send(meter.get().windows.length?meter.get():await meter.check(3000))
- if(req.url===token+'/state')return send({...projects.state(),atlasRevision:atlas.revision,crew:fleet.prefs.all(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
+ if(req.url===token+'/state'){
+  const legacy=process.env.UNIVERSE_DATA?0:fs.statSync(p.join(dir,'missions.json'),{throwIfNoEntry:false})?.mtimeMs||0
+  const tag='"'+generation+'-'+stateRevision+'-'+atlas.revision+'-'+legacy+'-'+running.size+'"'
+  res.setHeader('ETag',tag)
+  if(req.headers['if-none-match']===tag){res.statusCode=304;return res.end()}
+  return send({...projects.state(),atlasRevision:atlas.revision,crew:fleet.prefs.all(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
+ }
  if(req.url===token+'/models'){
  try{let d=await(await fetch(local+'tags',{signal:AbortSignal.timeout(1500)})).json();models.splice(models.indexOf('Claude')+providers.names.length,Infinity,...d.models.map(m=>'Ollama · '+m.name))}catch{models.splice(models.indexOf('Claude')+providers.names.length)}
- return send(models)}
+ stateRevision++;return send(models)}
  if(req.method==='POST'&&req.headers.origin===url.origin&&req.url===token+'/attachment'){
  const owner=req.headers['x-project']
  if(!allJobs().some(t=>t.id===owner&&!t.rootId))throw Error('Project niet gevonden')
@@ -304,13 +312,17 @@ const server=http.createServer(async(req,res)=>{
  }
  if(op==='fleet')return send(await fleet.status(true))
  if(op==='strategy'){
+  stateRevision++
   if(id!=='default'&&!allJobs().some(row=>!row.rootId&&row.id===id))throw Error('Project niet gevonden.')
   return send(fleet.prefs.set(id,items))
  }
  if(op==='fileAction')return send(projectFiles.action({id,key,items}))
  if(op==='atlas')return send(atlas.action(allJobs(),{id,key,task,memory}))
  if(op==='enqueue'&&Array.isArray(items)&&items.some(t=>typeof t==='string'&&require('./vault.cjs').scrub(t)!==t))throw Error('Verwijder de sleutel uit de wachtrijopdracht.')
- if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op))return send(projects.action({op,id,task,items,key,build,approved,selection,scope,interview,intent}))
+ if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op)){
+  const result=projects.action({op,id,task,items,key,build,approved,selection,scope,interview,intent})
+  stateRevision++;return send(result)
+ }
  if(['sources','propose','apply'].includes(op))return send(await workshop({op,id,task,model,key,items}))
  if(op==='gemini'){
  if(key===''){vault.write('gemini','');geminiKey='';fleet.invalidate();return send(false)}
@@ -319,13 +331,14 @@ const server=http.createServer(async(req,res)=>{
  if(!r.ok)throw Error('Google kon deze sleutel niet bevestigen. HTTP '+r.status)
  vault.write('gemini',key);geminiKey=key;fleet.invalidate();return send(true)
  }
- if(op==='routing'){routing.set(model,id);return send(routing.modeFor({id}))}
+ if(op==='routing'){
+  stateRevision++;routing.set(model,id);return send(routing.modeFor({id}))}
  if(op==='refreshUsage')return send(await meter.check(2000))
  if(op==='reserve')return send(await meter.set(limit))
  if(op==='rename'){
  const project=allJobs().find(t=>t.id===id&&!t.rootId)
  if(!project||typeof task!=='string'||!task.trim()||task.length>60)throw Error('Geef een projectnaam van maximaal 60 tekens.')
- titles[id]=task.trim();fs.writeFileSync(titlesFile+'.tmp',JSON.stringify(titles));fs.renameSync(titlesFile+'.tmp',titlesFile);return send(id)
+ titles[id]=task.trim();fs.writeFileSync(titlesFile+'.tmp',JSON.stringify(titles));fs.renameSync(titlesFile+'.tmp',titlesFile);stateRevision++;return send(id)
  }
  if(['deviceStatus','deviceCode','devicePair','devicePause','deviceNow'].includes(op))return send(await devices.action(op,key))
  if(op==='syncClipverse'&&devices.state().busy)throw Error('Synchronisatie bezig.')

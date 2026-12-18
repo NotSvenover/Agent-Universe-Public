@@ -99,11 +99,13 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   Assistent:'M-7 0L-2 -2 0 -7 2 -2 7 0 2 2 0 7 -2 2Z'
  }
  const anchors=[[-.48,-.41,.4],[.68,.3,.49],[-.76,.03,.39],[.21,-.57,.45],[.25,.29,.55],[-.35,.35,.47],[.77,-.32,.42],[-.02,-.04,.7],[.49,.62,.18],[.02,.72,.28],[-.94,-.26,.32],[-.69,-.61,.12]]
+ const fieldsBySlot=new Map()
+ let paletteKey='',modal=false,hoverSpeed=1
  function populate(data,groups,connections){
-  const before=agents.map(g=>g.id+g.color).join()
   const grouped=new Map()
   agents=groups.map((g,i)=>{
-   const a=anchors[i%anchors.length],idx=i%anchors.length
+   const idx=i%anchors.length,angle=(i-anchors.length)*2.39996323
+   const a=i<anchors.length?anchors[i]:[.86*cos(angle),.61*sin(angle)-.1,(i%3)*.35-.46]
    const ag={...g,rgb:rgb(g.color),i,icon:new Path2D(glyph[g.id]||glyph.Assistent),anchor:a,
     center:0,best:Infinity,pool:[],pref:[-1,1,-1,1,1,-1,1,-1,1,-1,-1,1][idx]}
    grouped.set(g.id,ag)
@@ -111,7 +113,9 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   })
   // Palette is independent of task count so rotations and incoming jobs stay stable.
   const palette=agents.length>2?agents:anchors.map((a,i)=>({anchor:a,rgb:rgb(['#bcdbff','#c6a9ff','#ccaef4','#78f7d8','#92cdff','#ffa1b2','#dbf27e','#f3bef2','#fef1ac','#73e2ee','#CFC8FF','#ffbb75'][i])}))
-  if(before!==agents.map(g=>g.id+g.color).join()||!sprites.size){
+  const key=palette.map(g=>g.rgb.join(',')).join('|')
+  if(paletteKey!==key){
+   paletteKey=key
    seed=33
    for(let i=0;i<total;i++){
     const k=3*i,x=core[k],y=core[k+1],z=core[k+2]
@@ -133,6 +137,8 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    updateGL()
   }
   for(const g of agents){
+   const cached=fieldsBySlot.get(g.i)
+   if(cached){g.center=cached.center;g.pool=cached.pool;continue}
    const [x,y,z]=g.anchor
    for(let i=0;i<total;i++){
     const d=(core[i*3]-x)**2+(core[i*3+1]-y)**2+.38*(core[i*3+2]-z)**2
@@ -143,6 +149,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
     const d=(core[i*3]-x)**2+(core[i*3+1]-y)**2+.38*(core[i*3+2]-z)**2
     if(d<radius)g.pool.push(i)
    }
+   fieldsBySlot.set(g.i,{center:g.center,pool:g.pool})
   }
   records=data.map((row,i)=>{
    const h=hash(row.key),group=grouped.get(row.agent)
@@ -214,7 +221,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    gl.uniformMatrix3fv(u.rotation,false,matrix);gl.uniform2f(u.size,width,height)
    gl.uniform2f(u.center,originX,originY);gl.uniform1f(u.scale,scale)
    gl.uniform1f(u.phase,t);gl.uniform1f(u.pixel,ratio);gl.uniform1f(u.alpha,alpha*1.57)
-   gl.drawArrays(gl.POINTS,0,n)
+   gl.drawArrays(gl.POINTS,0,detail<.68?Math.max(total,Math.floor(n*.72)):n)
   }else{
    const c=fallback
    c.setTransform(ratio,0,0,ratio,0,0);c.globalAlpha=1;c.fillStyle='#000';c.fillRect(0,0,width,height)
@@ -411,7 +418,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  }
  function paint(now){
   raf=0
-  if(!visible||document.hidden)return
+  if(!visible||document.hidden||modal)return
   const moving=abs(velocity)>.0001||abs(zoom-target)>.0005||abs(panX-toX)+abs(panY-toY)>.3||transition<1
   if(!moving&&!dirty&&(!growth||growth.paused)&&!opt.motion)return
   if(!dirty&&now-previous<(opt.motion&&gl&&detail>.7||moving?14:30)){queue();return}
@@ -426,14 +433,20 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    dirty=false
   }
-  if(now-previous<160){cost+=now-previous;frames++}
-  if(frames>=60){detail=cost/frames>30 ? .53:1;frames=cost=0}
+  if(previous&&now-previous<160){cost+=now-previous;frames++}
+  if(frames>=60){
+   const budget=cost/frames
+   if(detail>.7&&budget>31)detail=.53
+   else if(detail<.7&&budget<37)detail=1
+   frames=cost=0
+  }
   previous=now
-  if(opt.motion&&!drag&&!hover&&!growth){
+  if(opt.motion&&!growth){
    time+=dt
-   if(zoom<1.38&&!selection&&current!=='picture'){
+   hoverSpeed+=((hover ? .14:1)-hoverSpeed)*step
+   if(!drag&&zoom<1.38&&!selection&&current!=='picture'){
     const wave=sin(time*.19)*.018+sin(time*.41)*.011
-    yaw+=((current==='brain' ? .038:current==='body' ? .13:.093)+wave)*dt
+    yaw+=((current==='brain' ? .038:current==='body' ? .13:.093)+wave)*dt*hoverSpeed
    }
   }
   if(!drag){yaw+=velocity*dt;velocity*=Math.exp(-5*dt)}
@@ -471,11 +484,18 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   dust();renderItems()
   queue()
  }
- function queue(){if(!raf&&visible&&!document.hidden)raf=requestAnimationFrame(paint)}
+ function queue(){if(!raf&&visible&&!document.hidden&&!modal)raf=requestAnimationFrame(paint)}
  const invalidate=()=>{dirty=true;queue()}
  const observe=new ResizeObserver(invalidate)
  observe.observe(overlay)
  document.addEventListener('visibilitychange',invalidate)
+ const dialogs=new MutationObserver(()=>{
+  const open=!!document.querySelector('dialog[open]')
+  if(modal===open)return
+  modal=open
+  if(!open){previous=0;invalidate()}
+ })
+ dialogs.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
  window.addEventListener('resize',invalidate)
  const at=(x,y)=>{
   const area=hud.find(r=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)
