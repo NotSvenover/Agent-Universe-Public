@@ -174,8 +174,8 @@ function create(dir){
   if(op==='preview'){
    if(typeof task!=='string'||!task.trim()||task.length>1600)throw Error('Stel eerst een korte vraag.')
    const j={id:'preview',rootId:id,created:Date.now(),task}
-   const {goal,delivery,history}=require('./chat.cjs').recent(list,j,true)
-   return candidates(list,j,[goal,delivery,history].join('\n'),true).map(r=>({key:r.key,text:excerpt(r.text,task,330)}))
+   const {history}=require('./chat.cjs').recent(list,j,true)
+   return candidates(list,j,history,true).map(r=>({key:r.key,text:excerpt(r.text,task,330)}))
   }
   if(op==='enable'){
    const disabled=state.disabled.filter(r=>r!==id)
@@ -247,4 +247,4 @@ function create(dir){
  }
  return {get revision(){return revision},view,image,action,recall}
 }
-module.exports={create,terms,passages,relevant}
+module.exports={create,terms,passages,relevant,clean}

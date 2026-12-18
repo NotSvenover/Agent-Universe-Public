@@ -108,9 +108,9 @@ function memoryFor(j,input){
  const cached=prepared.get(j)
  let extra=cached?.text
  if(!cached||cached.revision!==atlas.revision){
-  const list=allJobs(),compact=!!j.localReason||j.coordinated||j.quickTeam
-  const {goal,delivery,history}=chat.recent(list,j,compact)
-  extra=atlas.recall(list,j,[goal,delivery,history].join('\n'),compact)
+  const list=allJobs(),compact=!!(j.council||j.localReason||j.coordinated||j.quickTeam)
+  const {history}=chat.recent(list,j,compact)
+  extra=atlas.recall(list,j,history,compact)
   prepared.set(j,{text:extra,revision:atlas.revision})
  }
  if(!extra)return input

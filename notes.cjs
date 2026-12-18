@@ -20,9 +20,13 @@ function sync(jobs){
  index.push('- [[Agent Universe/Missies/'+j.id+'|'+title+']] · '+j.state+' · '+day)
  let lines=['[[Missieoverzicht]]','# '+title,'**'+j.state+'** · gestart op '+day,'[Open projectmap]('+pathToFileURL(j.project).href+')','','| Agent | Status | Duur |','| --- | --- | --- |']
  for(let a of j.team)lines.push('| '+a.name.replace(/[^\p{L}\p{N} -]/gu,'')+' | '+a.state+' | '+(a.end&&a.start?Math.round((a.end-a.start)/1000)+' s':'—')+' |')
- if(j.parallel){
+ if(j.parallel||j.council){
  lines.push('','## Overdracht','Deel alleen projectinformatie onder **Gedeeld met agents**. De volgende agent leest maximaal 4000 tekens als delen aanstaat.','Delen staat '+(j.memory?'aan.':'uit.'))
- for(let a of j.team)if(a.message||a.result)lines.push('- '+a.name.replace(/[^a-zA-Z0-9 ]/g,'')+' · '+(a.message||a.result).slice(0,320).replace(/[\r\n<>!#*\[\]|`]/g,' '))
+ const last=j.team.at(-1)
+ if(j.state==='Klaar'&&last?.state==='Klaar'){
+  const {insights}=require('./insights.cjs'),{clean}=require('./memory.cjs')
+  for(const point of insights(clean(last.result),j.task))lines.push('- '+point.replace(/[\r\n<>!#*\[\]|`]/g,' '))
+ }
  }
  if(fs.existsSync(j.project))for(let f of fs.readdirSync(j.project).filter(n=>/^[\w .-]+\.md$/i.test(n)))lines.push('\n['+f+']('+pathToFileURL(p.join(j.project,f)).href+')')
  update('Missies/'+j.id,lines.join('\n'))

@@ -562,7 +562,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   box.innerHTML=`<h3>Weergave</h3>${check('motion','Beweging',settings.motion)}${check('labels','Namen en labels',settings.labels)}${check('links','Verbindingen',settings.links)}
    <div class="amSub"><h3>Projectgeheugen</h3>
    ${jobs.length?projectSelect()+check('enabled','Oude context meegeven',true):'<p>Maak eerst een project.</p>'}
-   <p>Bij een nieuwe vraag zoekt Universe lokaal naar relevante eerdere passages in hetzelfde project. Geselecteerde tekst gaat mee naar het gekozen model. De gewone chatgeschiedenis blijft onderdeel van het gesprek.</p>
+   <p>Universe kiest lokaal maximaal drie kernpunten per eindantwoord. Je vragen komen niet in het brein. Voor een vervolgvraag mogen de gekozen modellen de laatste drie afgeronde berichten met hun antwoorden uit hetzelfde project kort teruglezen. Relevante oudere kernpunten gaan alleen mee als dit geheugen aanstaat.</p>
    <p>Een vastgezette notitie krijgt voorrang. Afbeeldingen in het geheugen blijven lokaal. Alleen hun beschrijving kan meegaan.</p></div>
    <div class="amSub"><h3>Zo werkt het brein</h3><p>Elk helder punt opent een kernpunt uit een eindantwoord of je eigen notitie. Vragen en tussentijdse adviezen blijven buiten het geheugen. De fijne stoflaag tekent de vorm. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
    <p>Sleep om te draaien. Zoom met je muiswiel of met twee vingers. Na het inzoomen kun je het beeld verschuiven. Met Home ga je terug.</p>
@@ -610,8 +610,6 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const level=r.type==='Resultaat',group=rows.filter(item=>item.turn&&item.turn===r.turn&&item.key!==r.key)
   const use=data.links.filter(l=>l.from.includes(r.key)).map(l=>rows.find(t=>t.turn===l.turn)).filter(Boolean)
   const sources=data.links.find(l=>l.turn===r.turn)?.from.map(k=>keys.get(k)).filter(Boolean)||[]
-  const turn=jobs.find(j=>j.id===r.turn)
-  const entire=level?turn?.team[r.slot]?.result:turn?.task
   box.innerHTML=`<div class="amMeta" style="--c:${palette(r.agent)[0]}"><i class="amDot"></i>${esc(r.agent)}${r.pinned?' ★':''}</div>
    <div class="amTiny">${esc(projectName(r.root))} · ${when(r.at)}</div>
    ${r.model?`<div class="amTiny">${esc(r.model)}</div>`:''}
@@ -622,8 +620,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
      ${level?`<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
      <div class="amRow">${button('good','Goedgekeurd','','aria-pressed="'+(r.review==='good')+'"')}${button('fix','Moet beter','','aria-pressed="'+(r.review==='fix')+'"')}</div>
      ${r.review?`<div class="amResultMark">${r.review==='good'?'Telt mee voor het level van deze agent.':'Deze bijdrage gaat niet mee in het extra geheugen.'}</div>`:''}</div>`:''}
-     ${entire?.length>r.text.length&&r.turn?`<details class="amSub"><summary>Volledige bijdrage</summary><div class="amProse">${esc(entire)}</div></details>`:''}
-     ${group.length?`<h3>Dezelfde opdracht</h3>${list(group,5)}`:''}
+     ${group.length?`<h3>Uit hetzelfde antwoord</h3>${list(group,5)}`:''}
      ${sources.length?`<h3>Meegegeven context</h3>${list(sources,4)}`:''}
      ${use.length?`<h3>Gebruikt bij ${use.length} ${use.length===1?'vraag':'vragen'}</h3>${list(use,6)}`:''}
      <div class="amSub">${r.note?button('delete','Notitie verwijderen','amDanger'):button('hide','Uit het brein halen')}<p>${r.note?'Verwijdert je eigen notitie van dit apparaat.':'Hiermee verberg je dit fragment en sluit je het uit van extra geheugen. Het gesprek blijft staan.'}</p></div>`}`
