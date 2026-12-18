@@ -277,7 +277,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
  }
  function groupName(m){
   if(/^gpt-|^Codex/.test(m))return 'codex'
-  if(/^Gemini/.test(m))return 'gemini'
+  if(/^Gemini/.test(m)||m?.endsWith('· Google'))return 'gemini'
   if(/Copilot/.test(m))return 'pilot'
   if(/^(Ollama · |Qwen |Gemma |DeepSeek |Mistral )/.test(m))return 'local'
   return 'other'
@@ -293,7 +293,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
  function activeIn(f){return live().filter(a=>groupName(a.model)===f.id)}
  function available(f){
   const one=setting().mode==='one'?modeFor(currentRoot):'Hybride'
-  return !f.enabled||localOnly()&&f.id!=='local'?[]:f.models.filter(m=>!setting().excluded.includes(m)&&(one==='Hybride'||(one==='Codex'?f.id==='codex':one===m)))
+  return !f.enabled||localOnly()&&f.id!=='local'?[]:f.models.filter(m=>!f.paused?.includes(m)&&!setting().excluded.includes(m)&&(one==='Hybride'||(one==='Codex'?f.id==='codex':one===m)))
  }
  async function post(data){
   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify(data)})
@@ -360,7 +360,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   switch(f.id){
    case 'codex':return [q.daily?fmt(q.daily.used)+' / 14% vandaag':fmt(q.remaining)+'% over',q.dayOnly?'Dagbudget beschermd · per opdracht beslissen':q.hold?'Reserve actief · andere diensten kunnen verder':q.windows.map(w=>(w.minutes===10080?'Week':w.minutes===300?'5 uur':w.minutes+' min')+' '+fmt(w.left)+'%').join('  ·  ')+'  ·  Reserve '+q.reserve+'%',q.daily?Math.min(100,q.daily.used/q.daily.limit*100):q.remaining]
    case 'pilot':return p?.unlimited?['Onbeperkt','Chat is beschikbaar']:[Number.isFinite(p?.left)?fmt(p.left)+'% over':'Gekoppeld',Number.isFinite(p?.max)?fmt(p.used)+' van '+fmt(p.max)+' chatverzoeken gebruikt':'Geen limiet ontvangen',p?.left]
-   case 'gemini':return [f.models.length+' gekoppeld',g.length?'Vandaag '+g.map(x=>fmt(x.rpd)).join(' en ')+' van 500 per model':'Daglimiet per model']
+   case 'gemini':return [f.models.length-(f.paused?.length||0)+' beschikbaar',g.length?fmt(g.reduce((t,x)=>t+x.rpd,0))+' aanvragen vandaag · limieten per model':'Daglimiet per model']
    default:return [f.models.length+' lokaal','Geen cloudtegoed nodig']
   }
  }
@@ -394,10 +394,10 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    }else body+='<small>Open Aanmelden Copilot.cmd in je Universe-map en vernieuw de verbindingen.</small>'
    body+='<a href="https://github.com/settings/billing" target="_blank" rel="noreferrer">Verbruik bij GitHub ↗</a>'
   }else if(f.id==='gemini'){
-   const gu=totals?.geminiUsage||[]
-   if(gu.length&&f.enabled)body+=gu.map(x=>'<div><strong>'+html(modelName(x.model))+'</strong>'+metric('Verzoeken per minuut',fmt(x.rpm)+' / 15')+
-    metric('Invoertokens per minuut',fmt(x.tpm)+' / 250.000')+metric('Verzoeken vandaag',fmt(x.rpd)+' / 500')+'</div>').join('')
-   body+='<small>Universe telt zijn eigen aanvragen op deze pc. De maxima komen uit je AI Studio-overzicht. Andere apps en wijzigingen bij Google kunnen verschil geven.</small>'+
+   const gu=(totals?.geminiUsage||[]).filter(x=>f.models.includes(x.model))
+   if(gu.length)body+=gu.map(x=>'<div><strong>'+html(modelName(x.model))+'</strong>'+(x.reason?'<small>'+html(x.reason)+'</small>':'')+metric('Verzoeken per minuut',fmt(x.rpm)+' / '+fmt(x.maxRpm))+
+    metric('Invoertokens per minuut',fmt(x.tpm)+' / '+fmt(x.maxTpm))+metric('Verzoeken vandaag',fmt(x.rpd)+' / '+fmt(x.maxRpd))+'</div>').join('')
+   body+='<small>Universe telt zijn eigen aanvragen op deze pc. De maxima volgen het ingestelde AI Studio-profiel. De daglimiet vernieuwt om middernacht in Californië. Andere apps en wijzigingen bij Google kunnen verschil geven.</small>'+
     '<a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days'+(limits?.project?'&amp;project='+encodeURIComponent(limits.project):'')+'" target="_blank" rel="noreferrer">Alle metingen in Google AI Studio ↗</a>'
   }else{
    body+=metric('Geïnstalleerd',f.models.length+' modellen')+
@@ -412,7 +412,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   if(!totals?.monthly)return
   const rows=totals.monthly.filter(r=>r.name!=='Codex (eerder)'),d=limits?.desktop
   const callCount=rows.reduce((n,r)=>n+(r.calls||0),0),counted=rows.reduce((n,r)=>n+(r.measured||0),0)
-  const items=[['codex','Codex'],['gemini','Gemini'],['pilot','Copilot'],['local','Lokaal'],['other','Overig']].map(([key,title])=>{
+  const items=[['codex','Codex'],['gemini','Google'],['pilot','Copilot'],['local','Lokaal'],['other','Overig']].map(([key,title])=>{
    const part=rows.filter(r=>groupName(r.name)===key)
    return {key,title,tokens:part.reduce((n,r)=>n+(r.tokens||0),0),used:part.some(r=>r.calls),measured:part.some(r=>r.measured)}
   }).filter(x=>x.used||x.measured||x.key!=='other')
