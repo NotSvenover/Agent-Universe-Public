@@ -2,7 +2,7 @@
 
 [Versiegeschiedenis en eerdere downloads](VERSIES.md)
 
-Agent Universe is een Windows-app waarin je per project kunt chatten, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. Je start de app op je eigen pc en bedient hem in je browser.
+Agent Universe is een Windows-app waarin je losse gesprekken of projectchats voert, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. Je start de app op je eigen pc en bedient hem in je browser.
 
 **[Download de nieuwste versie voor Windows (ZIP)](https://github.com/NotSvenover/Agent-Universe-Public/archive/refs/heads/main.zip)** · [Bestaande installatie bijwerken](#bijwerken-op-windows) · [Hulp bij problemen](#hulp-bij-problemen)
 
@@ -24,33 +24,33 @@ Dubbelklik op **Start Universe.cmd**. Laat het geminimaliseerde venster open. De
 
 ### 4. Kies één AI om te beginnen
 
-Het scherm kan zonder account openen. Voor een antwoord heb je minstens één werkend model nodig. De download bevat geen persoonlijke sleutels, accounts of lokale modelbestanden.
+Klik in het welkomstscherm op **AI koppelen**, of ga naar **AI-netwerk → Koppelingen**. Eén werkend model volstaat. Kies een van deze routes.
 
-**Eenvoudige route met Google Gemini**
+| Dienst | Wat je in Universe doet |
+| --- | --- |
+| Codex | Klik zo nodig op **Installeren**, daarna op **Aanmelden**. Rond de [ChatGPT-aanmelding](https://learn.chatgpt.com/docs/cli/reference) af in je browser. Je hebt een account met toegang tot Codex nodig. |
+| Google Gemini | Klik op **Sleutel invoeren** en open [Google AI Studio](https://aistudio.google.com/apikey). Gebruik een eigen project met gratis toegang zonder betaalde facturering. Plak de sleutel in het beveiligde veld en klik op **Koppelen**. |
+| GitHub Copilot | Klik zo nodig op **Installeren**. Wacht tot de knop **Aanmelden** verschijnt en volg de [GitHub-aanmelding](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) in de browser. |
+| OpenRouter | Klik op **Sleutel invoeren**. Lees welke gegevens worden gedeeld en koppel je eigen sleutel voor de gratis modellen. |
+| Op deze pc | Klik op **Modellen instellen**. Kies een model in Ollama, laat het programma open en klik op **Modellen zoeken**. |
 
-1. Maak bij [Google AI Studio](https://aistudio.google.com/apikey) een eigen API-sleutel voor een project zonder betaalde facturering. Controleer of je project gratis toegang heeft.
-2. Open **AI-netwerk → Koppelingen → Google Gemini koppelen**. Plak de sleutel in het sleutelveld en klik op **Koppelen**. Deel je sleutel nooit in een chat of op GitHub.
-3. Controleer bij **Overzicht** of Google beschikbaar is. Bij gebruik van Google kunnen je vraag, relevante projectcontext en geselecteerde bestanden naar Google gaan.
-
-Liever een andere dienst? Zie [Modellen koppelen](#modellen-koppelen). Je kunt ook lokale modellen gebruiken. Voor documenten, lokale GGUF-modellen of GitHub Copilot volg je eerst de extra stap hieronder.
+Controleer bij **Overzicht** of je model beschikbaar is. Bij online modellen kunnen je vraag, relevante herinneringen, projectcontext en geselecteerde bestanden naar de gekozen dienst gaan. Houd je sleutels privé. De download bevat geen persoonlijke accounts of modellen.
 
 ### 5. Stel je eerste vraag
 
-Klik op **Nieuw project**. Vul bij **Projectnaam** bijvoorbeeld **Mijn eerste project** in en klik op **Project toevoegen**. Open de chat en vraag bijvoorbeeld welke drie onderdelen een eenvoudige website nodig heeft. Onder **AI-netwerk → Activiteit** zie je wie antwoordt.
+Klik op **Nieuwe chat** en vraag bijvoorbeeld welke drie onderdelen een eenvoudige website nodig heeft. Losse chats blijven bewaard op deze pc en maken geen projectmap aan. Je vindt ze terug via het gesprekkenoverzicht. Onder **AI-netwerk → Activiteit** zie je wie antwoordt.
+
+Wil je bestanden laten aanpassen? Kies dan **Nieuw project**, geef het een naam en klik op **Project toevoegen**.
 
 Kies onder **AI-netwerk → Team** je voorkeur. **Iedereen** kan meerdere modellen tegelijk gebruiken en verbruikt daardoor sneller tegoed. Voor korte vragen is **Slim** een goed begin. Kies **Alleen lezen** als je voorlopig alleen advies wilt. Met **Altijd aanpassen** kan een bewerkopdracht bestanden in je project en gekoppelde werkmappen veranderen.
 
 ### Extra onderdelen installeren
 
-Open in Verkenner de map met **Start Universe.cmd**. Typ `cmd` in de adresbalk van Verkenner en druk op Enter. Kopieer deze opdracht naar het geopende venster en druk op Enter.
-
-```bat
-npm ci --prefix providers
-```
-
-Wacht tot de opdracht klaar is. Voor GitHub Copilot dubbelklik je daarna op **Aanmelden Copilot.cmd** en volg je de aanmelding. Voor lokale GGUF-modellen moet je nog [modelbestanden toevoegen](#modellen-koppelen). Herstart Universe na de installatie.
+Ga naar **AI-netwerk → Koppelingen** en klik bij **GitHub Copilot** op **Installeren**. Die bundel bevat ook de onderdelen voor documenten, websitevergelijkingen en lokale GGUF-modellen. Aanmelden bij GitHub is alleen nodig voor Copilot zelf. Voeg voor GGUF de [modelbestanden](#modellen-koppelen) apart toe. De installatie kan enkele minuten duren. Laat Universe open.
 
 ## Bijwerken op Windows
+
+**Eenmalig voor oudere ZIP-installaties** — Krijg je ‘Onverwacht bestand’ bij `.github` of `providers/codex`? Vervang alleen [Bijwerken.cmd](https://raw.githubusercontent.com/NotSvenover/Agent-Universe-Public/main/Bijwerken.cmd) in de programmamap door de nieuwste versie en probeer het opnieuw.
 
 1. Laat taken afronden en sluit de toepassing, inclusief het bijbehorende servervenster.
 2. Dubbelklik op **Bijwerken.cmd** in de programmamap. Ontbreekt het bestand bij een oude installatie? [Sla Bijwerken.cmd op](https://raw.githubusercontent.com/NotSvenover/Agent-Universe-Public/main/Bijwerken.cmd) naast `Start Universe.cmd` via **Link opslaan als**. Controleer dat de naam niet eindigt op .txt.
@@ -67,7 +67,7 @@ De updater vereist Node.js 24+ en internet. Hij gebruikt de openbare main-versie
 | Het zwarte venster verdwijnt meteen | Open de uitgepakte map, typ `cmd` in de adresbalk en druk op Enter. Voer `node -v` uit. Installeer bij een ontbrekende of te oude versie Node.js 24 of hoger. Open daarna een nieuw venster. |
 | De browser opent niet | Voer vanuit de programmamap `node universe.cjs` uit in een opdrachtprompt. Als een lokaal adres verschijnt, open dat op dezelfde pc. Laat dit venster open. |
 | Universe opent, maar geeft geen antwoord | Open **AI-netwerk → Overzicht**. Controleer of een dienst beschikbaar is en of je onder **Team** een passend model hebt geselecteerd. In **Lokaal** moet een model op de pc staan. |
-| Copilot kan het opgegeven pad niet vinden | Controleer of de map **providers** naast het startbestand staat en voer daar vanuit de programmamap `npm ci --prefix providers` uit. Probeer daarna de aanmelding opnieuw. |
+| Copilot kan het opgegeven pad niet vinden | Controleer of de uitgepakte map **providers** naast het startbestand staat. Kies onder **Koppelingen** bij GitHub Copilot eerst **Installeren** en daarna **Aanmelden**. |
 | De updater stopt bij eigen wijzigingen | Bewaar je wijzigingen en maak eerst een kopie. Bij een Git-installatie werkt de updater alleen op de hoofdbranch `main` wanneer deze zonder conflicten kan worden bijgewerkt. |
 | Op een tweede pc ontbreken mijn projecten | Meld de gewenste diensten daar apart aan. Lees [Werken op twee apparaten](#werken-op-twee-apparaten) voor de beschikbare synchronisatie. |
 
@@ -78,7 +78,11 @@ De visuele breinweergave gebruikt afgeronde coördinaten van de FreeSurfer fsave
 
 ## Brein en projectgeheugen
 
-**Brein** opent de interactieve kaart. Sleep om te draaien en zoom met het muiswiel, de plus en min of twee vingers. Klik op een agent om zijn bijdragen te zien. Klik op een lichtpunt om het tekstfragment en de bron te openen. De fijnere stoflaag tekent de vorm. Kies **Bekijk groei** om de tijdlijn af te spelen, te pauzeren of terug te schuiven. Met **Missies** open je de eerdere weergaven.
+Sleep in **Brein** om te draaien en zoom met het muiswiel, de plus en min of twee vingers. Ieder lichtpunt opent een echte herinnering. Klik op een agent om zijn bijdragen te zien. Je kunt tussen vijf 3D-vormen wisselen. **Bekijk groei** speelt de tijdlijn af.
+
+Nieuwe herinneringen lichten kort op. Klik op de melding of kies **Geheugen → Nieuw sinds openen**. De teller begint bij het openen van de pagina. Bij **Instellingen → Puntdikte** staat de standaard op 82%. De schuifregelaar onthoudt je keuze in de browser.
+
+Een lokale Roblox-collectie verschijnt als eigen filter met bronvermelding. De verzameling uit [LihFolk Vault V2](https://github.com/lihfolk-cy/v2-vault) wordt apart bewaard in `%LOCALAPPDATA%\AgentUniverse\roblox-vault.json` en is niet inbegrepen bij de download. Bij een relevante vraag kan een kort fragment als context meegaan.
 
 - **Geheugen** (Ctrl+K) doorzoekt de getoonde projecten. Met **Test geheugen** bekijk je lokaal welke extra context een korte vraag krijgt. De test verstuurt geen AI-aanvraag.
 - **Onthouden** bewaart een feit, voorkeur, idee of afspraak. Je kunt in de projectchat ook `/onthoud De ondertiteling is wit met gele accenten` typen. Vastzetten geeft een fragment prioriteit.
@@ -98,9 +102,14 @@ De metingen gaan over de zichtbare pagina met scripts uit. Externe lettertypen e
 
 ### Zelf verbeteren
 
-Open **Brein → Verbeteren**, kies 1 tot 120 minuten en klik op **Start ronde**. Houd de server open. Universe behandelt maximaal vier openbare bronnen tegelijk, met voorrang voor Roblox, websites en apps. Ook games, geheugengebruik en systeemtechniek komen aan bod. De ronde stopt bij de tijdsgrens, na **Stoppen** of zodra de beschikbare bronnen zijn gecontroleerd. Dezelfde bron wordt maximaal eenmaal per dag bezocht.
+1. Ga naar **Brein → Verbeteren**. Laat **Onderwerpen** leeg voor een brede ronde, of vul maximaal zes onderwerpen in, gescheiden door komma’s. Bijvoorbeeld `Roblox pathfinding, CSS Grid, React Native knoppen`.
+2. Gebruik alleen openbare trefwoorden. Universe vergelijkt ze met documentatie en openbare indexen van Roblox, MDN en React Native. Voor een algemeen onderwerp zonder passende documentatie kan de zoekterm naar Wikipedia gaan. Laat privégegevens en sleutels weg.
+3. Kies 1 tot 120 minuten. Klik op **Start ronde** en daarna op **Volg in brein**. Bekijk de gecontroleerde, nieuwe en bijgewerkte bronnen. Een wijziging aan een bestaande bron telt niet als extra punt.
+4. Met F5 open je dezelfde ronde opnieuw. Na volledig afsluiten hervat Universe bij de volgende start tot de oorspronkelijke eindtijd. Tijd dat de pc uitstaat telt mee. Met **Stoppen** beëindig je de ronde definitief. De ronde kan eerder klaar zijn als er geen nieuwe passende bronnen meer zijn.
 
-Geselecteerde Google-, Copilot-, OpenRouter- of lokale modellen kunnen de openbare fragmenten beoordelen. De instelling **Lokaal** beperkt de modelkeuze tot de pc. De documentatie wordt altijd online opgehaald. Zonder geldige modelbeoordeling werkt de lokale tekstfilter. De informatie blijft controleerbaar via de bronlink en kan onjuist zijn. Projecten met geheugen kunnen gedeelde kennis hergebruiken.
+De beschikbare AI’s beoordelen openbare fragmenten binnen hun limieten. Modellen van dezelfde aanbieder wisselen per groep af. In **Lokaal** gebeurt de beoordeling op de pc. De documentatie wordt online opgehaald. Zonder geldige beoordeling werkt de lokale tekstfilter. Controleer belangrijke feiten via de bronlink.
+
+Het [dagbudget van Codex](#dagbudget-voor-codex) geldt ook hier. Met **Start zonder Codex** kunnen andere modellen doorgaan. **Start ronde met extra Codex** of **Extra Codex voor deze ronde** geeft eenmalig ruimte boven het dagbudget. De keuze blijft bij F5 behouden en vervalt bij het einde van de ronde, een volledige herstart of de dagwisseling. De accountreserve en de limieten van aanbieders blijven gelden.
 
 Met **Zoekcode verbeteren en testen** maakt Universe lokaal specifieke zoekregels voor herkende begrippen. De generator gebruikt een vaste woordenlijst. De broninhoud wordt nooit uitgevoerd. Met **Vorige versie herstellen** draai je de nieuwste leerronde terug. Verberg onjuiste punten via het brein.
 
@@ -110,7 +119,7 @@ In **AI-netwerk → Team** bepaal je per project of Universe bestanden mag wijzi
 
 Bij een onduidelijke opdracht stelt Universe maximaal drie gerichte vragen tegelijk. Met **Interview** kun je hier zelf om vragen. Voor een vervolgvraag kan het team de laatste drie gespreksrondes uit dat project tijdelijk teruglezen. Het brein selecteert kernpunten uit eindantwoorden en maximaal twee concrete bevindingen uit afgeronde tussenstappen. Een bevinding kan onjuist zijn. Controleer de bron of verwijder het punt. Gebruik **Onthouden** voor een belangrijke afspraak uit je vraag. Het zoekt ook op verwante termen, samengestelde woorden en kleine typefouten en geeft de nieuwste instelling voorrang. Alle deelnemers delen die selectie.
 
-Gebruik + of sleep tekst, broncode, PDF, DOCX, XLSX of PPTX in de chat. Documenten vereisen npm ci --prefix providers. De lezer verwerkt maximaal 16 MB en 100.000 tekens per document. Hij leest tekst, voert geen macro’s uit en gebruikt geen OCR. Stuur geen geheimen mee. De uitgelezen tekst blijft lokaal bij je bijlage. Het antwoord kan via de gekoppelde synchronisatie worden gedeeld tussen je eigen apparaten.
+Gebruik + of sleep tekst, broncode, PDF, DOCX, XLSX of PPTX in de chat. Installeer voor documenten eerst de [extra onderdelen](#extra-onderdelen-installeren). De lezer verwerkt maximaal 16 MB en 100.000 tekens per document. Hij leest tekst, voert geen macro’s uit en gebruikt geen OCR. Stuur geen geheimen mee. De uitgelezen tekst blijft lokaal bij je bijlage. Het antwoord kan via de gekoppelde synchronisatie worden gedeeld tussen je eigen apparaten.
 
 Interactieve CLI-sessies gebruiken workspace-write en never voor goedkeuringsvragen binnen die omgeving. Als een actie buiten de beschikbare rechten valt kan die mislukken. Windows en externe diensten bepalen hun eigen machtigingen.
 

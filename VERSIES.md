@@ -4,6 +4,14 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.41.0
+
+- **Nieuwe chat** werkt zonder project. AI’s koppel je via **AI-netwerk → Koppelingen**.
+- **Verbeteren** kan gericht aan maximaal zes onderwerpen werken. Verversen houdt de ronde actief. Na een herstart gebruikt Universe de oorspronkelijke eindtijd.
+- Ook bij onderzoek geldt het Codex-dagbudget. Geef desgewenst per ronde toestemming voor extra verbruik.
+- Nieuwe herinneringen verschijnen live en kunnen meteen mee in een antwoord. Het brein herkent een lokale Roblox-collectie en start op 82% puntdikte.
+- De ZIP-updater ondersteunt nu de nieuwe GitHub-sjablonen en de pakketbestanden van Codex. Zie [bijwerken op Windows](README.md#bijwerken-op-windows).
+
 ## v0.40.0
 
 De punten in alle vijf de 3D-weergaven staan tien procent dichter bij elkaar. Een agent beweegt binnen zijn eigen kleurgebied, ook na een vormwisseling. Rollen zonder kennispunten blijven in de agentenlijst. Op GitHub staan nieuwe formulieren voor meldingen en richtlijnen voor bijdragen, veiligheid en toegankelijkheid.
