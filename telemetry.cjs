@@ -1,4 +1,5 @@
 const fs=require('fs'),p=require('path')
+const google=require('./google-models.cjs')
 const family=m=>m.startsWith('gpt-')?'Codex':m
 function month(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 module.exports=function(dir,files,ready,connected=()=>false){
@@ -22,14 +23,24 @@ module.exports=function(dir,files,ready,connected=()=>false){
   return bucket
  }
  function beginGemini(model){
+  const entry=geminiUsage().find(x=>x.model===model)
+  if(!entry||entry.reason)throw Error('Google HTTP 429 · '+(entry?.reason||'Onbekend model'))
   const time=Date.now(),bucket=windowFor(model,time),req={time,input:0}
   bucket.count++;bucket.requests.push(req);save()
   return n=>{if(Number.isSafeInteger(n)&&n>=0){req.input=n;save()}}
  }
+ function cooldown(model,status,retry){
+  if(![429,503,404,403,401].includes(status))return
+  const b=windowFor(model,Date.now())
+  const wait=Number(retry)>0?Number(retry):status===429||status===503?60:180
+  b.until=Date.now()+1000*Math.min(3600,Math.max(1,wait));b.error=status;save()
+ }
  function geminiUsage(){
-  return ['Gemini','Gemini 3.5 Flash-Lite'].map(model=>{
+  return google.profiles.map(({model,maxRpm,maxTpm,maxRpd})=>{
    const b=windowFor(model,Date.now())
-   return {model,rpm:b.requests.length,tpm:b.requests.reduce((v,r)=>v+r.input,0),rpd:b.count}
+   const row={model,maxRpm,maxTpm,maxRpd,rpm:b.requests.length,tpm:b.requests.reduce((v,r)=>v+r.input,0),rpd:b.count}
+   row.reason=google.reason(row)||(b.until>Date.now()?'Even gepauzeerd · HTTP '+b.error:'')
+   return row
   })
  }
  function tokens(model,n){
@@ -44,12 +55,12 @@ module.exports=function(dir,files,ready,connected=()=>false){
  }
  function report(){
   const m=period()
-  const status=name=>files[name]?(ready(name)?'Lokaal · onbeperkt':'Niet geladen'):family(name)==='Codex'?'Gedeeld Codex-quotum':name.startsWith('Gemini')&&!connected()?'API-sleutel ontbreekt':'Limiet onbekend'
+  const status=name=>files[name]?(ready(name)?'Lokaal · onbeperkt':'Niet geladen'):family(name)==='Codex'?'Gedeeld Codex-quotum':google.variants.has(name)&&!connected()?'API-sleutel ontbreekt':'Limiet onbekend'
   const list=(d,names)=>[...new Set([...names,...Object.keys(d.rows)])].map(name=>({name,...(d.rows[name]||{calls:0,errors:0}),status:status(name)}))
   const names=['GitHub Copilot','Gemini',...Object.keys(files)]
   const rows=list(db,['Codex',...names])
   return {geminiUsage:geminiUsage(),start:db.start,rows,tokens:rows.reduce((n,r)=>n+(r.tokens||0),0),measured:rows.reduce((n,r)=>n+(r.measured||0),0),total:rows.reduce((n,r)=>n+r.calls,0),month:month(),since:m.start,monthly:list(m,names),active:[...active],recent}
  }
  function applied(model,name){recent.unshift({model,role:'Opgeslagen',task:name,start:Date.now(),end:Date.now()});recent.splice(50)}
- return {beginGemini,tokens,record,report,applied}
+ return {beginGemini,geminiUsage,cooldown,tokens,record,report,applied}
 }

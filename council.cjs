@@ -38,7 +38,7 @@ const askRoles=[
  ['Nauwkeurigheid','Controleer definities, details, eenheden en getallen.'],
  ['Samenvatting','Formuleer het kleinst mogelijke volledige antwoord.']
 ]
-const cloudGem=m=>m==='Gemini'||m.startsWith('Gemini ')
+const cloudGem=require('./google-models.cjs').vision
 const isLocal=m=>Object.hasOwn(local.files,m)||m.startsWith('Ollama · ')
 const row=(name,role,model,stage)=>({name,role,model,stage,readOnly:stage===1,state:'Wacht'})
 function organize(j,inventory,prefs,vision=false){
@@ -47,7 +47,7 @@ function organize(j,inventory,prefs,vision=false){
   (prefs.mode!=='offline'||isLocal(m))&&(!vision||cloudGem(m)||codex(m)))
  if(!options.length)throw Error(vision?'Geen beschikbaar model met beeldondersteuning. Controleer Gemini of Codex.':'Geen inzetbare modellen. Controleer AI-netwerk en je teamkeuze.')
  const complex=j.task.length>800||/\b(architectuur|migratie|multiplayer|refactor|physics|complex|beveiliging)\b/i.test(j.task)
- const choice=[...(complex?['gpt-6.3-astra']:[]),j.edit?'gpt-6.2-sol':'gpt-6.1-sol','gpt-6.1-sol','gpt-6-luna',...options.filter(codex),'Gemini','Gemini 3.5 Flash-Lite',pilot,...(j.edit?['Qwen Coder 7B','Qwen Coder 3B']:[]),'Qwen 3 4B','Gemma 3 4B',...options]
+ const choice=[...(complex?['gpt-6.3-astra']:[]),j.edit?'gpt-6.2-sol':'gpt-6.1-sol','gpt-6.1-sol','gpt-6-luna',...options.filter(codex),...(complex||j.edit?['Gemini 4 Hydrogen','Gemini 3.8 Flash','Gemini 3.6 Flash']:[]),'Gemini 3.5 Flash-Lite','Gemini',pilot,...(j.edit?['Qwen Coder 7B','Qwen Coder 3B']:[]),'Qwen 3 4B','Gemma 3 4B',...options]
  const leaders=[...new Set(choice)].filter(m=>options.includes(m))
  if(prefs.mode==='one'){
   const target=j.preferred==='Codex'?leaders.find(codex):j.preferred==='Hybride'||!j.preferred?j.edit?leaders[0]:leaders.find(m=>!codex(m)):j.preferred
