@@ -37,19 +37,26 @@ function parse(result,reserve){
  const hold=hard||remaining<=reserve+5
  return {windows,reserve,remaining,hard,hold,at:Date.now(),reason:blocked?'Codex meldt een limiet.':hold?'Reserve beschermd · nog '+remaining+'% in het krapste venster.':''}
 }
+const day=require('./daily-budget.cjs')
 function create(dir,notify,read=account){
+ const ledger=day.create(dir)
  const file=p.join(dir,'reserve.json')
  let reserve=5,flight,last
  try{const n=JSON.parse(fs.readFileSync(file));if([5,10,15,20,25,30,40].includes(n))reserve=n}catch{}
  const unknown=()=>({reserve,at:Date.now(),windows:[],hold:true,hard:true,reason:'Geen actuele Codex-meting. Uit voorzorg gepauzeerd.'})
  function get(){
-  if(!last||Date.now()-last.at>90000||last.windows.some(w=>w.reset<=Date.now()))return unknown()
+  if(!last||Date.now()>=last.daily?.reset||Date.now()-last.at>90000||last.windows.some(w=>w.reset<=Date.now()))return unknown()
   return last
  }
  function check(age=0){
   if(flight)return flight
-  if(last&&Date.now()-last.at<age&&last.reserve===reserve&&last.windows.every(w=>w.reset>Date.now()))return Promise.resolve(last)
-  flight=Promise.resolve().then(read).then(d=>parse(d,reserve)).catch(unknown).then(v=>{last=v;notify(v);return v}).finally(()=>flight=null)
+  if(last&&Date.now()<last.daily?.reset&&Date.now()-last.at<age&&last.reserve===reserve&&last.windows.every(w=>w.reset>Date.now()))return Promise.resolve(last)
+  flight=Promise.resolve().then(read).then(d=>parse(d,reserve)).then(q=>{
+   const week=q.windows.find(w=>w.minutes===day.weekMinutes)
+   if(!week)return {...q,hold:true,hard:true,reason:'Weekmeting ontbreekt. Andere AI’s kunnen verder.'}
+   try{return day.combine(q,ledger.read(week,q.at))}
+   catch{return {...q,hold:true,hard:true,reason:'Dagmeting niet beschikbaar. Controleer de pc-klok en de lokale opslag.'}}
+  }).catch(unknown).then(v=>{last=v;notify(v);return v}).finally(()=>flight=null)
   return flight
  }
  function set(n){

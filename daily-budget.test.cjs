@@ -1,0 +1,74 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const day=require('./daily-budget.cjs'),usage=require('./usage.cjs')
+const at=new Date(2026,11,18,19,30).getTime(),week=604800000,hr=3600000
+const w=(n,reset=at-hr+week)=>({minutes:10080,left:100-n,reset})
+function temp(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'budget-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ return dir
+}
+test('Begin van de accountweek vandaag, afgeronde metingen, gedeeltelijke dag en marge',()=>{
+ let s=day.advance(null,w(7),at)
+ assert.equal(day.describe(s).used,7)
+ assert.equal(day.describe(s).partial,false)
+ for(const n of [7,6,7,9,13])s=day.advance(s,w(n),at+100)
+ assert.equal(s.spent,13)
+ const q=day.combine({hold:false,hard:false},day.describe(s))
+ assert.ok(q.hold&&q.dayOnly&&!q.hard)
+ const a=day.advance(s,w(14),at+200)
+ assert.ok(day.describe(a).hard)
+ assert.equal(day.describe(day.advance(a,w(17),at+400)).left,0)
+ const unknown=day.advance(null,w(74,at+hr),at)
+ assert.ok(day.describe(unknown).partial)
+ assert.equal(unknown.spent,0)
+})
+test('Een reset van het weekvenster ververst het dagbudget niet',()=>{
+ let s=day.advance(null,w(80,at+hr),at)
+ s=day.advance(s,w(89,at+hr+1000),at+1000)
+ assert.equal(s.spent,9)
+ s=day.advance(s,w(2,at+hr+week+1000),at+hr+2000)
+ assert.equal(s.spent,11)
+ s=day.advance(s,w(5,at+hr+week+1000),at+hr+3000)
+ assert.equal(s.spent,14)
+ assert.throws(()=>day.advance(s,w(1),at))
+})
+test('Alleen lokale middernacht vernieuwt het budget, ook op een dag met klokverzet',()=>{
+ const end=day.bounds(at).reset
+ let s=day.advance(null,w(16),end-20000)
+ s=day.advance(s,w(17),end+30000)
+ assert.equal(s.spent,1)
+ assert.equal(s.day,'2026-12-19')
+ assert.equal(day.describe(s).hold,false)
+ for(const date of [new Date(2026,2,29,11),new Date(2026,9,25,11)]){
+  const next=new Date(day.bounds(+date).reset)
+  assert.equal(next.getHours(),0)
+  assert.equal(next.getDate(),date.getDate()+1)
+ }
+})
+test('Herstart bewaart het tegoed, ongeldige gegevens of ontbrekende weekmeter blokkeren Codex',async t=>{
+ const dir=temp(t)
+ day.create(dir).read(w(8),at)
+ assert.equal(day.create(dir).read(w(14),at+100).used,14)
+ fs.writeFileSync(path.join(dir,'codex-day.json'),'{')
+ const read=async()=>({rateLimits:{primary:{usedPercent:4,windowDurationMins:10080,resetsAt:Math.round(Date.now()/1000)+3600}}})
+ const meter=usage.create(dir,()=>{},read)
+ for(let i=0;i<2;i++)assert.equal((await meter.check()).hard,true)
+ const short=usage.create(temp(t),()=>{},async()=>{const p=await read();p.rateLimits.primary.windowDurationMins=300;return p})
+ assert.equal((await short.check()).hard,true)
+})
+test('Parallelle aanvragen delen één accountmeting. De gewone 5% reserve blijft leidend',async t=>{
+ let n=0,used=30
+ const meter=usage.create(temp(t),()=>{},async()=>{
+  ++n
+  return {rateLimits:{primary:{usedPercent:used,windowDurationMins:10080,resetsAt:Math.floor(Date.now()/1000)+3600}}}
+ })
+ await Promise.all(Array.from({length:15},()=>meter.check()))
+ assert.equal(n,1)
+ used+=14
+ const q=await meter.check()
+ assert.ok(q.dayOnly&&q.hard)
+ used=95
+ const blocked=await meter.check()
+ assert.ok(!blocked.dayOnly&&blocked.hard&&blocked.hold)
+})
