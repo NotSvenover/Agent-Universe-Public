@@ -15,6 +15,7 @@ function history(){
  try{return JSON.parse(fs.readFileSync(p.join(dir,'missions.json'))).map(j=>({...j,legacy:true}))}catch{return []}
 }
 const media=require('./media-chat.cjs')
+const atlas=require('./memory.cjs').create(dir)
 const chat=require('./chat.cjs'),base=process.env.UNIVERSE_DATA||__dirname
 const titlesFile=p.join(dir,'project-names.json')
 const titles=fs.existsSync(titlesFile)?JSON.parse(fs.readFileSync(titlesFile)):{}
@@ -95,12 +96,29 @@ function protect(j,q){
 const meter=require('./usage.cjs').create(dir,q=>{
  if(q.hold)for(const j of jobs)if(j.team.some(a=>codexModel(a.model)))protect(j,q)
 })
+// Short hand-offs, alternate providers and normal chats all pass through this boundary.
+const prepared=new WeakMap()
+function memoryFor(j,input){
+ if(!j.rootId||j.canva)return input
+ const cached=prepared.get(j)
+ let extra=cached?.text
+ if(!cached||cached.revision!==atlas.revision){
+  const list=allJobs(),compact=!!j.localReason||j.coordinated||j.quickTeam
+  const {goal,delivery,history}=chat.recent(list,j,compact)
+  extra=atlas.recall(list,j,[goal,delivery,history].join('\n'),compact)
+  prepared.set(j,{text:extra,revision:atlas.revision})
+ }
+ if(!extra)return input
+ const split=input.lastIndexOf('\nLaatste gebruikersvraag:\n')
+ if(split>=0)return input.slice(0,split)+'\n'+extra+input.slice(split)
+ return input+'\n'+extra
+}
 function checked(j){
  return async(model,input,signal,project,review,plan=false,actor)=>{
   if(!j.canva&&j.rootId&&!j.edit&&!j.coordinated&&j.team.length===1){
    const images=(j.media||[]).flatMap(media.frames)
    const models=answers.options(routing.modeFor(j),!!geminiKey,images.length,meter.get().hold,j.task)
-   if(models.length)return answers.answer({j,input,signal,generate,counters,save,images,models})
+   if(models.length)return answers.answer({j,input:memoryFor(j,input),signal,generate,counters,save,images,models})
   }
   if(codexModel(model)){
    const q=await meter.check(2000)
@@ -110,6 +128,7 @@ function checked(j){
    }
   }
   if(signal.aborted)throw Error('Onderbroken')
+  input=memoryFor(j,input)
   try{return await counters.record(model,()=>localAI.files[model]?localAI.generate(model,input,signal,plan,counters.tokens):generate(model,input,signal,project,review,(j.media||[]).flatMap(media.frames)),{role:actor?.name||j.team.find(a=>a.state==='Bezig'&&a.model===model)?.name||'Project',task:(actor?.role||j.task).slice(0,125),job:j.id,sources:[...new Set(j.team.filter(a=>a.result&&(input.includes(a.result.slice(0,80))||a.stage===0&&j.contract&&input.includes(j.contract))).map(a=>a.model))]})}
   catch(e){
    if(codexModel(model)&&/usage limit|rate.limit.exceeded|quota.exceeded|spend.limit/i.test(e.message)){
@@ -197,15 +216,24 @@ async function run(j){
  if(j.team.every(a=>a.state==='Klaar'))j.state='Klaar'
  }finally{running.delete(j.id);save()}
 }
-let token='/'+uuid(),url,last=Date.now()
+let token='/'+uuid(),url,last=Date.now(),resumePort=0
 const instance=p.join(dir,'universe-instance.json')
 if(!process.env.UNIVERSE_DATA){
  try{
  const active=JSON.parse(fs.readFileSync(instance))
  if(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f-]{36}$/.test(active.url)){
- process.kill(active.pid,0)
+ try{process.kill(active.pid,0)}
+ catch(e){
+  // A just-stopped, verified idle instance can retain its loopback origin and browser drafts.
+  if(e.code!=='ESRCH'||!process.argv.includes('--resume-window='+active.pid))throw e
+  const here=new URL(active.url)
+  if(Number(here.port)<1024)throw e
+  resumePort=Number(here.port);token=here.pathname
+ }
+ if(!resumePort){
  spawn('explorer.exe',[active.url],{windowsHide:false,detached:true,stdio:'ignore'}).unref()
  process.exit(0)
+ }
  }
  }catch{}
 }
@@ -215,10 +243,17 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
  function send(d){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(d))}
  try{
+ if(req.url==='/favicon.ico'&&req.method==='GET'){res.statusCode=204;return res.end()}
  if(req.headers.host!==url.host||!req.url.startsWith(token))throw Error('Geen toegang')
  last=Date.now()
- if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>fs.readFileSync(p.join(__dirname,'network.html'),'utf8')+'</html>'))}
+ if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('</html>',()=>['network.html','constellation.html','memory.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
 
+ if(req.method==='GET'&&req.url===token+'/atlas')return send(atlas.view(allJobs()))
+ if(req.method==='GET'&&req.url.startsWith(token+'/atlas/image/')){
+  const img=atlas.image(allJobs(),req.url.slice((token+'/atlas/image/').length))
+  res.setHeader('Content-Type','image/jpeg');res.setHeader('X-Content-Type-Options','nosniff')
+  return res.end(img)
+ }
  if(req.url===token+'/limits'){
  let project=''
  try{const id=fs.readFileSync(p.join(dir,'studio-project.txt'),'utf8').trim();if(/^[a-z][a-z0-9-]{4,29}$/.test(id))project=id}catch{}
@@ -226,7 +261,7 @@ const server=http.createServer(async(req,res)=>{
  }
  if(req.url===token+'/totals')return send({...counters.report(),catalog:models,gemini:!!geminiKey})
  if(req.url===token+'/usage')return send(meter.get().windows.length?meter.get():await meter.check(3000))
- if(req.url===token+'/state')return send({...projects.state(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
+ if(req.url===token+'/state')return send({...projects.state(),atlasRevision:atlas.revision,routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
  if(req.url===token+'/models'){
  try{let d=await(await fetch(local+'tags',{signal:AbortSignal.timeout(1500)})).json();models.splice(models.indexOf('Claude')+providers.names.length,Infinity,...d.models.map(m=>'Ollama · '+m.name))}catch{models.splice(models.indexOf('Claude')+providers.names.length)}
  return send(models)}
@@ -239,6 +274,7 @@ const server=http.createServer(async(req,res)=>{
  let body='';req.setEncoding('utf8');for await(const s of req){body+=s;if(body.length>400000)throw Error('Te lang')}
  let {op,id,team,task,model,build,auto,limit,memory,attachments=[],items,key}=JSON.parse(body),j=jobs.find(x=>x.id===id)||(op==='open'?history().find(x=>x.id===id):null)
  if(typeof task==='string'&&op!=='gemini'&&require('./vault.cjs').scrub(task)!==task)throw Error('Gebruik de koppeling in AI-netwerk voor sleutels. Verwijder de sleutel uit je bericht.')
+ if(op==='atlas')return send(atlas.action(allJobs(),{id,key,task,memory}))
  if(op==='enqueue'&&Array.isArray(items)&&items.some(t=>typeof t==='string'&&require('./vault.cjs').scrub(t)!==t))throw Error('Verwijder de sleutel uit de wachtrijopdracht.')
  if(['create','trash','restore','enqueue','dequeue','holdQueue','continueQueue'].includes(op))return send(projects.action({op,id,task,items,key,build}))
  if(['sources','propose','apply'].includes(op))return send(await workshop({op,id,task,model,key,items}))
@@ -263,7 +299,7 @@ const server=http.createServer(async(req,res)=>{
  if(op==='connectorList')return send(await require('./connectors.cjs').list())
  if(op==='connectorLaunch'){
  const root=allJobs().find(x=>x.id===id&&!x.rootId)
- if(key==='session'&&(await meter.check(2000)).hold)throw Error('Codex is gepauzeerd. Gebruik Code voor een lokaal voorstel.')
+ if(key==='session'&&(await meter.check(2000)).hold)throw Error('Codex is gepauzeerd. Vraag in de chat om een lokaal voorstel.')
  if(key==='session'&&allJobs().some(x=>chat.rootId(x)===id&&(x.state==='Bezig'||running.has(x.id))))throw Error('Wacht tot de projecttaak is afgerond.')
  return send(await require('./connectors.cjs').launch(key,root))
  }
@@ -334,13 +370,13 @@ const server=http.createServer(async(req,res)=>{
  }else throw Error('Ververs de pagina en probeer opnieuw')
  save();send(j.id)
  }catch(e){res.statusCode=400;send(e.message)}
-}).listen(0,'127.0.0.1',()=>{
+}).listen(resumePort,'127.0.0.1',()=>{
  if(!process.env.UNIVERSE_DATA)devices.start()
  quotaTimer();url=new URL('http://127.0.0.1:'+server.address().port+token);console.log(url.href)
  if(!process.env.UNIVERSE_DATA){
  fs.writeFileSync(instance,JSON.stringify({pid:process.pid,url:url.href}))
  process.on('exit',()=>{try{if(JSON.parse(fs.readFileSync(instance)).pid===process.pid)fs.unlinkSync(instance)}catch{}})
- spawn('explorer.exe',[url.href],{windowsHide:false})
+ if(!resumePort)spawn('explorer.exe',[url.href],{windowsHide:false})
  }
  setInterval(()=>{if(!running.size&&!projects.hasWork()&&!pendingReset()&&Date.now()-last>900000)process.exit()},30000)
 })

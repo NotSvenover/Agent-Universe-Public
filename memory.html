@@ -1,0 +1,891 @@
+<style>
+/* The atlas owns the left viewport. The project dock stays in its own grid column. */
+:root{--am:ui-monospace,"Cascadia Mono",Consolas,monospace;--amLine:#292b31;--amDim:#a2a3ad;--amHi:#95f8dc}
+body.atlasMode{--rail:clamp(162px,12.7vw,209px);background:#010102!important;color:#f5f5f7;overflow:hidden}
+body.atlasMode>header,body:not(.atlasMode) :is(#atlasShell,#atlasRail){display:none!important}
+html body.atlasMode main,html body.atlasMode.projects main{height:100dvh!important;margin-left:var(--rail);min-width:0}
+html body.atlasMode main>section{background:#000!important;min-width:0;position:relative!important;overflow:hidden}
+html body.atlasMode main>section>:not(#atlasShell){display:none!important;visibility:hidden!important}
+html body.atlasMode main>section::before,html body.atlasMode main>section::after{display:none!important}
+html body.atlasMode main #sidePanel,html body.atlasMode main #projects:not([hidden]){background:#08090b;border:1px solid var(--amLine);box-shadow:none;border-radius:0}
+html body.atlasMode main #sidePanel{margin:0;border-width:0 0 0 1px;padding:18px 16px 14px}
+html body.atlasMode main #sidePanel.threadMode:not(.showQuota) #thread{min-height:0}
+body.atlasMode :is(#sidePanel,#projects) :is(button,input,textarea,select,details,#composer){background:#0e1014;border-color:#32343c;border-radius:5px;color:#dddfe3}
+body.atlasMode :is(#sidePanel,#projects) :is(button:hover,button.on,button.chosen){border-color:#677078;color:#fff;background:#1a1d21}
+body.atlasMode #sidePanel #threadName{font:600 16px var(--am);letter-spacing:-.3px}
+body.atlasMode #sidePanel #dialog .mine{background:#16191e;border-radius:12px 12px 3px 12px}
+body.atlasMode #sidePanel #dialog>div:not(.mine){background:none}
+body.atlasMode #sidePanel #dialog .memoryMark{outline:1px solid var(--amHi);outline-offset:-1px}
+body.atlasMode #sidePanel #dialog .amRecall{display:block;color:var(--amHi);padding:4px 8px;font:11px var(--am);margin-top:5px}
+body.atlasMode #sidePanel #composer{border-radius:11px;box-shadow:none}
+body.atlasMode #sidePanel #composer #message{background:transparent;font:15px/1.45 "Segoe UI",sans-serif}
+body.atlasMode #sidePanel #composer #sendChat{background:#edefef;color:#0a0a0a}
+body.atlasMode #sidePanel :is(#threadState,p,small){color:#b4bac2}
+body.atlasMode #sidePanel #dialog p{color:#e0e1e6}
+body.atlasMode #sidePanel #tabs button{padding:7px 8px}
+body.atlasMode #sidePanel #tabs button.on{color:var(--amHi);border-color:#87dbbf70}
+body.atlasMode #sidePanel #tabs{gap:5px}
+body.atlasMode #budget{background:#101116}
+body.atlasMode #sidePanel #providers{background:#101216!important;border:1px solid #25272d!important;border-radius:6px!important}
+body.atlasMode #sidePanel #providers summary{font-family:var(--am);color:#cfd2da}
+body.atlasMode #sidePanel #providers summary b{color:var(--amHi)}
+body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;top:8px;border-radius:8px!important;z-index:60}
+#atlasShell,#atlasRail{font:13px/1.4 var(--am);letter-spacing:0;color:#ededf2;--c:var(--amHi);scrollbar-width:thin;scrollbar-color:#393c42 transparent}
+#atlasShell [hidden],#atlasRail [hidden]{display:none!important}
+:is(#atlasShell,#atlasRail) button{font:inherit;line-height:1.35;color:inherit;background:transparent;border:0;border-radius:0;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;white-space:nowrap;letter-spacing:0;transition:background .15s,color .15s,border-color .15s}
+:is(#atlasShell,#atlasRail) button:hover{color:#fff;background:#ffffff0b}
+:is(#atlasShell,#atlasRail) :is(input,textarea,select){border-radius:2px;box-shadow:none;background:#050607;border:1px solid #393a41;font:13px var(--am);color:#fafafa;min-width:0;outline-offset:3px;padding:10px;display:block;margin:0}
+:is(#atlasShell,#atlasRail) :is(input,textarea,select):focus{outline:1px solid var(--amHi);outline-offset:-1px}
+:is(#atlasShell,#atlasRail) svg{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#atlasRail{position:fixed;z-index:28;top:0;bottom:0;left:0;width:var(--rail);display:flex;flex-direction:column;align-items:stretch;gap:3px;border-right:1px solid #212227;background:#030304;padding:20px 14px 14px;overflow:auto;scrollbar-width:none}
+#atlasRail .amLogo{justify-content:flex-start;padding:0 5px 0 4px;font-size:17px;font-weight:650;letter-spacing:-.6px;gap:10px;height:34px;margin-bottom:26px}
+#atlasRail .amLogo svg{width:29px;height:29px;color:#fff}
+#atlasRail .amNav{position:relative;font-size:14px;justify-content:flex-start;height:41px;min-height:35px;gap:13px;padding:0 9px;color:#dddde2;border-radius:4px}
+#atlasRail .amNav:hover{color:white;background:#ffffff0a}
+#atlasRail .amNav svg{display:none;color:var(--c)}
+#atlasRail .amNav b,#atlasShell .amDot{height:8px;width:8px;background:var(--c);display:inline-block;flex:none}
+#atlasRail .amNav[aria-current] span{font-weight:bold;text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:1px;color:#fff}
+#atlasRail .amNav[aria-current] b{box-shadow:0 0 11px color-mix(in srgb,var(--c) 32%,transparent)}
+#atlasRail .amDivider{height:1px;background:#232429;margin:17px 9px}
+#atlasRail .amNav.amAux{font-size:12px;color:#a6a7af}
+#atlasRail .amAux b{background:transparent;border:1px solid #90929c}
+#atlasRail .growSpace{flex:1}
+#atlasRail #amStatus{display:flex;gap:7px;align-items:center;color:#8f929c;padding:8px;margin-top:8px;font-size:11px}
+#amStatus i{width:6px;height:6px;background:#82f9d1;border-radius:50%;box-shadow:0 0 9px #57d8b655}
+#amStatus.offline i{background:#ff9288}
+#atlasRail .amMeter{font-size:11px;padding:12px 7px;justify-content:flex-start;flex-wrap:wrap;color:#bdc0c6}
+#atlasRail .amMeter em{font-style:normal;text-overflow:ellipsis;overflow:hidden}
+#atlasRail .amMeter svg{color:#a7afbd}
+#atlasShell{position:absolute;inset:0;isolation:isolate;overflow:hidden;container-type:size;--edge:clamp(16px,2.1vw,36px);background:#000}
+#atlasShell :is(#amInk,#amField){position:absolute!important;inset:0;width:100%!important;height:100%!important;display:block!important;visibility:visible!important;opacity:1!important;mask-image:none;filter:none;background:transparent}
+#atlasShell #amInk{pointer-events:auto!important;cursor:grab;touch-action:none;outline-offset:-2px}
+#atlasShell .amBar,#atlasShell .amFloor{position:absolute;left:var(--edge);right:var(--edge);display:flex;align-items:center;gap:8px;pointer-events:none}
+#atlasShell :is(.amBar,.amFloor)>*{pointer-events:auto}
+#atlasShell .amBar{top:22px;z-index:6}
+#atlasShell .amHeading{font:bold clamp(18px,2.1cqw,26px) var(--am);display:flex;gap:11px;align-items:center;letter-spacing:-.9px;padding:0 2px 0 0}
+#atlasShell .amHeading svg{width:22px;height:22px;color:#ececf2;stroke-width:1.35}
+#atlasShell .spacer{flex:1;pointer-events:none}
+#atlasShell button.amBtn{min-height:33px;padding:7px 11px;border:1px solid #424349;background:#060608dd;font-size:12px;font-weight:500;gap:7px}
+#atlasShell button.amBtn:is(:hover,[aria-pressed=true],[aria-expanded=true]){color:white;border-color:#97999e;background:#17181b}
+#atlasShell button.amBtn[aria-pressed=true]{color:var(--amHi)}
+#atlasShell button.amBtn.isLight{background:#f3f4f4;color:#08090b;border-color:#fff;font-weight:bold}
+#atlasShell button.amBtn.isLight:hover{background:#bff7e7}
+#atlasShell button.amIcon{width:32px;height:32px;min-height:0;padding:0}
+#atlasShell .amBtn svg{width:15px;height:15px}
+#atlasShell .amTiny{font-size:11px;line-height:1.5;color:var(--amDim)}
+#atlasShell .amAccent{color:var(--amHi)}
+#atlasShell .amLegend{position:absolute;top:79px;left:var(--edge);width:clamp(153px,17cqw,213px);max-height:calc(100% - 170px);overflow:auto;scrollbar-width:none;z-index:4;padding-bottom:8px;background:linear-gradient(90deg,#000d,#0000)}
+#atlasShell button.amScope{width:100%;justify-content:space-between;font-size:11px;color:#ccced4;padding:0 2px 10px 0;margin-bottom:7px;border-bottom:1px solid var(--amLine)}
+#amScope span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#atlasShell .amAgent{display:grid;grid-template-columns:9px minmax(0,1fr) max-content;gap:10px;width:100%;justify-content:start;padding:clamp(4px,.95cqh,11px) 2px;text-align:left;background:transparent;color:#f4f4fa}
+#atlasShell .amAgent i{width:8px;height:8px;background:var(--c);font-style:normal}
+#atlasShell .amAgent span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:600;line-height:1.38}
+#atlasShell .amAgent small{font-size:10.8px;display:block;color:#a6a7af;font-weight:400;text-overflow:ellipsis;overflow:hidden}
+#atlasShell .amAgent em{font-size:12px;font-style:normal;color:#d4d7df}
+#atlasShell .amAgent:hover span,#atlasShell .amAgent[aria-pressed=true] span{color:var(--c)}
+#atlasShell .amAgent.busy i{box-shadow:0 0 12px 2px var(--c)}
+#atlasShell .amAgent[aria-pressed=false]:has(~[aria-pressed=true]),#atlasShell [aria-pressed=true]~.amAgent{opacity:.62}
+#atlasShell .amLegendFoot{border-top:1px solid var(--amLine);padding:12px 0 0;margin-top:9px}
+#amCount{color:#dfe0e5;font-size:12px}
+#atlasShell .amFloor{bottom:22px;min-height:38px;z-index:4;justify-content:space-between}
+#atlasShell .amForms,#atlasShell .amAsk,#atlasShell .amTools{display:flex;gap:clamp(14px,2.1cqw,36px);align-items:center}
+#atlasShell .amForms button{padding:10px 0;color:#adaeb5;background:transparent;font-size:13px;position:relative}
+#atlasShell .amForms button[aria-pressed=true]{color:#fff;font-weight:650}
+#atlasShell .amForms button[aria-pressed=true]:after{content:"";position:absolute;bottom:1px;left:0;right:0;height:2px;background:#fff}
+#atlasShell .amForms button:hover{color:white}
+#atlasShell .amAsk{gap:6px}
+#atlasShell .amAsk input{width:clamp(168px,21cqw,348px);height:36px;border-color:#3e4047;background:#050506e8;font-size:12px}
+#atlasShell .amAsk .amBtn{width:36px;height:36px}
+#atlasShell .amTools{position:absolute;right:var(--edge);bottom:84px;gap:0;flex-direction:column;z-index:3}
+#atlasShell .amTools .amBtn{width:29px;height:29px;border:1px solid #34353a;color:#c1c3ca;margin-top:-1px;background:#030305a8}
+#atlasShell .amTools #amHome{margin-top:8px}
+#atlasShell .amTools #amFactor{font-size:10px;padding-bottom:6px;color:#bdc0c6}
+#amTip{position:absolute;pointer-events:none;z-index:5;width:min(254px,75%);background:#050609f2;border:1px solid #5b6068;border-left:2px solid var(--c);padding:10px 12px;font:12px/1.5 var(--am);overflow-wrap:anywhere;box-shadow:0 3px 24px #000b}
+#amTip b{display:block;margin-bottom:3px;color:var(--c);font-size:11px}
+#atlasShell #amEmpty{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);background:#050505d9;text-align:center;padding:20px;width:min(86%,360px);border:1px solid var(--amLine)}
+#atlasShell #amEmpty p{font-size:12px;color:#c6c7d0}
+#amPlayback,#amFlash{position:absolute;z-index:8;bottom:84px;left:50%;transform:translateX(-50%);color:#efeff0;font-size:12px;width:max-content;max-width:76%;border:1px solid #454851;padding:10px 15px;background:#08090bf0}
+#amPlayback{display:grid;gap:6px;min-width:min(320px,74%)}
+#atlasShell #amPlayback input{appearance:auto;accent-color:var(--amHi);height:16px;width:100%;padding:0;cursor:pointer;background:transparent;border:0}
+#amPlayback .amRow{justify-content:space-between}#atlasShell #amPlayback button{color:var(--amHi);font-size:11px}
+#amFlash{z-index:14}
+
+#atlasShell .amPanel{position:absolute;z-index:11;right:var(--edge);top:73px;bottom:76px;width:min(385px,calc(100% - var(--edge)*2));display:flex;flex-direction:column;background:#07080af7;border:1px solid #363940;box-shadow:0 10px 50px #000b}
+#amPanelTitle{font-size:15px;letter-spacing:-.3px;font-weight:bold;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#atlasShell .amPanelTop{border-bottom:1px solid var(--amLine);display:flex;align-items:center;padding:11px 15px;gap:8px}
+#atlasShell .amPanelTop button{width:26px;height:26px}
+#atlasShell #amContent{min-height:0;overflow:auto;overscroll-behavior:contain;padding:15px;overflow-wrap:anywhere;scrollbar-width:thin}
+#atlasShell #amContent p{margin:8px 0 15px;line-height:1.55;color:#b1b5bf;font-size:12px}
+#atlasShell #amContent h3{margin:16px 0 8px;color:#e3e5e9;font-size:13px;font-weight:600;letter-spacing:0}
+#atlasShell #amContent h3:first-child{margin-top:0}
+#atlasShell .amRow{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#atlasShell .amRow+.amRow{margin-top:10px}
+#atlasShell #amContent :is(textarea,input:not([type=checkbox]),select){width:100%;margin:7px 0 12px}
+#atlasShell #amContent textarea{resize:vertical;min-height:88px;font:14px/1.5 "Segoe UI",sans-serif}
+#atlasShell .amSub{border-top:1px solid var(--amLine);margin:15px 0;padding-top:14px}
+#atlasShell .amList{display:grid;grid-template-columns:100%;margin:10px 0;gap:0}
+#atlasShell .amList button{width:100%;display:block;white-space:normal;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid #25272d;padding:12px 4px}
+#atlasShell .amList button:hover{background:#121418}
+#atlasShell .amList b,#atlasShell .amMeta{color:var(--c);display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:5px}
+#atlasShell .amList b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#atlasShell .amList b i{font-style:normal;color:#91949e;font-size:11px;font-weight:400;white-space:nowrap;margin-left:auto}
+#atlasShell .amList .amExcerpt{font:13px/1.48 "Segoe UI",sans-serif;color:#d9dadf;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#atlasShell .amProse{font:15px/1.55 "Segoe UI",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0;padding:0 0 14px;border-bottom:1px solid var(--amLine)}
+#atlasShell .amCheck{display:flex;color:#e2e4e9;align-items:center;gap:10px;justify-content:flex-start;padding:11px 0;font:13px var(--am);cursor:pointer}
+#atlasShell .amCheck input{accent-color:var(--amHi);margin:0;width:15px;height:15px}
+#atlasShell .amPhoto{position:static;display:block;width:100%;max-height:37cqh;object-fit:contain;margin:8px 0}
+#atlasShell .amReview{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--amLine);margin:10px 0 16px}
+#atlasShell .amReview div{padding:10px;border:1px solid #17191e;min-width:0;font:11px/1.4 var(--am);color:var(--amDim)}
+#atlasShell .amReview b{color:#f7f7fa;font-size:22px;display:block;margin-bottom:4px;line-height:1.2;font-weight:500}
+#atlasShell .amSearchList{position:absolute;bottom:68px;right:var(--edge);width:min(380px,94%);max-height:51%;overflow:auto;background:#08090bf7;border:1px solid #393b42;padding:8px 12px;z-index:12}
+#atlasShell .amSearchList .amList{margin:0}
+#atlasShell #amListAll{display:none}
+#atlasShell .amLink{color:#b4bdc6;text-decoration:underline;text-underline-offset:3px;font-size:12px;padding:4px 0}
+#atlasShell .amError{color:#ffb1b1}
+#atlasShell .amDanger{color:#ff9e9e!important}
+#atlasShell .amKicker{font-size:10px;color:#9da1aa;text-transform:uppercase;letter-spacing:1.2px;margin:17px 0 4px}
+#atlasShell .amKicker:first-child{margin-top:0}
+#atlasShell .amBadge{font:11px var(--am);border:1px solid var(--amLine);padding:4px 6px;margin-left:auto;color:var(--amHi)}
+#atlasShell .amLevel{background:#22262a;height:3px;display:block;margin:10px 0 0}
+#atlasShell .amLevel i{height:100%;background:var(--c);display:block}
+#atlasShell .amResultMark{padding:6px 0;color:#b3b8c2;font-size:11px}
+@media(max-width:1260px){
+ body.atlasMode{--rail:58px}
+ #atlasRail{padding:14px 9px}
+ #atlasRail :is(.amLogo span,.amNav span,.amNav b,#amStatus span,.amMeter em){display:none}
+ #atlasRail .amNav svg{display:block;width:18px;height:18px}
+ #atlasRail .amNav[aria-current]{background:#17191b}
+ #atlasRail :is(.amNav,.amLogo,#amStatus,.amMeter){justify-content:center}
+}
+@media(max-width:900px){
+ html body.atlasMode.panelOpen main{grid-template-rows:40% 60%!important}
+ html body.atlasMode.panelOpen main #sidePanel{border-width:1px 0 0;border-radius:0;padding:9px}
+ html body.atlasMode.panelOpen:has(#amCard:not([hidden])) main{grid-template-rows:minmax(0,1fr) 0!important}
+ html body.atlasMode.panelOpen:has(#amCard:not([hidden])) main #sidePanel{visibility:hidden}
+}
+@media(max-width:560px){
+ body.atlasMode{--rail:0px}
+ #atlasRail{width:100%;height:48px;bottom:auto;flex-direction:row;align-items:center;border:0;border-bottom:1px solid var(--amLine);padding:2px 6px;gap:1px;overflow-x:auto}
+ #atlasRail .amLogo{margin:0 3px 0 0}
+ #atlasRail .amLogo svg{width:23px}
+ #atlasRail .amNav{padding:0 8px;height:35px}
+ #atlasRail :is(.amDivider,#amStatus,.growSpace,.amMeter em){display:none}
+ html body.atlasMode main,html body.atlasMode.projects main{margin-top:48px;height:calc(100dvh - 48px)!important}
+ html body.atlasMode.panelOpen main{grid-template-rows:clamp(148px,31dvh,320px) minmax(0,1fr)!important}
+ html body.atlasMode.panelOpen main #sidePanel.threadMode:not(.showQuota) #thread{min-height:320px}
+ html body.atlasMode #sidePanel #tabs button{padding:5px;font-size:10px}
+ html body.atlasMode #sidePanel #composer #message{min-height:32px;height:38px}
+}
+@container (max-width:1060px){
+ #atlasShell:has(#amCard:not([hidden])) .amLegend{display:none}
+}
+@container (max-width:980px){
+ #atlasShell{--edge:17px}
+ #atlasShell .amLegend{width:150px}
+ #atlasShell .amForms{gap:15px}
+ #atlasShell .amForms button{font-size:12px}
+ #atlasShell .amAgent{gap:7px}
+ #atlasShell .amAgent span{font-size:12px}
+ #atlasShell .amAgent small{font-size:10px}
+ #atlasShell .amAsk input{width:156px}
+}
+@container (max-width:750px) or (max-height:460px){
+ #atlasShell .amLegend{display:none}
+ #atlasShell .amBar{top:12px;gap:5px}
+ #atlasShell .amFloor{bottom:12px;justify-content:center}
+ #atlasShell .amAsk{display:none}
+ #atlasShell #amListAll{display:inline-flex}
+ #atlasShell .amBtn span{display:none}
+ #atlasShell .amBar button.amBtn{min-width:31px;height:31px;min-height:0;padding:6px}
+ #atlasShell .amPanel{top:55px;bottom:55px}
+ #atlasShell .amTools{bottom:58px}
+ #atlasShell .amHeading{font-size:17px;gap:6px}
+}
+@container (max-width:460px){
+ #atlasShell{--edge:9px}
+ #atlasShell .amHeading svg{display:none}
+ #atlasShell .amForms{gap:10px;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+ #atlasShell .amForms button{font-size:11px}
+ #atlasShell .amBar{gap:4px}
+ #atlasShell .amBar button.amBtn{min-width:29px;height:29px;min-height:0;padding:5px}
+ #atlasShell .amTools{right:7px}
+ #atlasShell .amPanel{right:9px;width:calc(100% - 18px);top:50px;bottom:52px}
+}
+@container (max-height:370px){
+ #atlasShell .amTools,#atlasShell .amFloor{display:none}
+ #atlasShell .amBar{top:7px}
+ #atlasShell .amPanel{top:44px;bottom:5px}
+ #atlasShell #amEmpty{padding:10px;top:60%}
+ #amPlayback{bottom:5px}
+}
+</style>
+
+<script>
+;(()=>{
+ const rail=document.createElement('div'),shell=document.createElement('div')
+ rail.id='atlasRail';rail.setAttribute('role','navigation');rail.setAttribute('aria-label','Universe')
+ shell.id='atlasShell';shell.setAttribute('aria-label','Interactief projectgeheugen')
+ const names={
+  logo:'M2 7V2H7M17 2H22V7M22 17V22H17M7 22H2V17 M8 8h.1M11 7h.1M14 7h.1M17 9h.1M6.5 11h.1M9.5 11h.1M12.5 10h.1M15.5 12h.1M18 13h.1M7.5 14h.1M10.5 14h.1M13 13h.1M15 16h.1M11 17h.1',
+  brain:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
+  projects:'M3 6V4H10L12 6H21V20H3Z M3 9H21',home:'M3 11L12 3 21 11 M6 10V21H18V10M10 21V15H14V21',
+  agent:'M5 5H19V18H5Z M9 10V13M15 10V13M9 21H15 M12 2V5 M2 9V14 M22 9V14',
+  search:'M18 10A8 8 0 1 1 2 10A8 8 0 0 1 18 10M16 16L22 22',
+  add:'M12 4V20M4 12H20',minus:'M5 12H19',plus:'M4 12H20M12 4V20',
+  levels:'M4 20V14H7V20ZM11 20V9H14V20ZM18 20V4H21V20Z',
+  mic:'M9 5A3 3 0 0 1 15 5V11A3 3 0 0 1 9 11ZM5 11A7 7 0 0 0 19 11M12 18V22',
+  network:'M5 8A3 3 0 1 0 5 2A3 3 0 0 0 5 8M19 11A3 3 0 1 0 19 5A3 3 0 0 0 19 11M9 22A3 3 0 1 0 9 16A3 3 0 0 0 9 22M8 6L16 8 M17 11L11 17 M6 8L8 16',
+  gear:'M3 6H7 M11 6H21 M3 12H15 M19 12H21 M3 18H9 M13 18H21 M7 4V8H11V4Z M15 10V14H19V10Z M9 16V20H13V16Z',
+  clock:'M12 2A10 10 0 1 0 22 12 M12 6V12L16 14 M17 2L22 5 17 8Z',
+  chat:'M3 4H21V17H10L4 21V17H3ZM8 9H16 M8 12H13',
+  cross:'M5 5L19 19M5 19L19 5',back:'M19 12H4 M10 5L3 12 10 19',
+  center:'M3 12H7 M17 12H21 M12 3V7 M12 17V21 M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12',
+  up:'M5 12L12 5 19 12 M12 5V20',down:'M6 9L12 15 18 9',meter:'M3 17A9 9 0 1 1 21 17M12 14L17 9M6 19H18'
+ }
+ const icon=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${names[n]}"/></svg>`
+ const button=(act,txt,cls='',attrs='')=>`<button type="button" class="amBtn ${cls}" data-am="${act}" ${attrs}>${txt}</button>`
+ const tool=(act,label,n,attrs='')=>button(act,icon(n)+'<span>'+label+'</span>','','title="'+label+'" aria-label="'+label+'" '+attrs)
+ const small=(act,label,n,attrs='')=>button(act,icon(n),'amIcon','title="'+label+'" aria-label="'+label+'" '+attrs)
+ const nav=(act,label,n,c,aux='')=>`<button class="amNav ${aux}" data-am="${act}" style="--c:${c}" title="${label}" aria-label="${label}">${icon(n)}<b></b><span>${label}</span></button>`
+ rail.innerHTML=`<button class="amLogo" data-am="brain" aria-label="Universe">${icon('logo')}<span>Universe</span></button>
+ ${nav('projects','Projecten','projects','#91f3ea')}
+ ${nav('brain','Brein','brain','#95f8dc')}
+ ${nav('find','Geheugen','search','#a6cfff')}
+ ${nav('agents','Agents','agent','#ffc2fa')}
+ ${nav('levels','Levels','levels','#eb9dff')}
+ ${nav('missions','Missies','home','#f9e580')}
+ <div class="amDivider"></div>
+ ${nav('add','Onthouden','add','#cfd2d9','amAux')}
+ ${nav('network','AI-netwerk','network','#cfd2d9','amAux')}
+ ${nav('talk','Gesprek','mic','#cfd2d9','amAux')}
+ <div class="growSpace"></div>
+ <button class="amMeter" data-am="meter" aria-label="Verbruik" title="Verbruik">${icon('meter')}<em id="amMeterText">Verbruik</em></button>
+ <div id="amStatus"><i></i><span>Verbinden…</span></div>`
+ const forms={brain:'brein',planet:'planeet',body:'lichaam',hole:'zwart gat',galaxy:'galaxy',picture:'+ foto'}
+ shell.innerHTML=`
+  <canvas id="amField" aria-hidden="true"></canvas>
+  <canvas id="amInk" tabindex="0" role="img" aria-label="Geheugen in 3D. Sleep om te draaien, scrol om in te zoomen. Gebruik de pijltjes, plus, min of Home. Alle punten zijn ook beschikbaar onder Geheugen."></canvas>
+  <div class="amBar">
+   <button class="amHeading" data-am="brain" title="Overzicht herstellen">${icon('brain')}<span>Brein</span></button>
+   <div class="spacer"></div>
+   ${small('agents','Agents en herinneringen','agent','id="amListAll"')}
+   ${tool('grow','Bekijk groei','clock','id="amGrow" aria-pressed="false"')}
+   ${tool('levels','Levels','levels')}
+   ${small('settings','Instellingen','gear')}
+   ${tool('dock','Chat','chat','id="amDock" aria-controls="sidePanel"')}
+  </div>
+  <div class="amLegend">
+   <button class="amScope" id="amScope" data-am="scope"><span>Alle projecten</span>${icon('down')}</button>
+   <div id="amAgents"></div>
+   <div class="amLegendFoot amTiny"><div id="amCount"></div><div id="amHint">Groter bij vaker gebruik.</div></div>
+  </div>
+  <div class="amTools">
+   <div id="amFactor" hidden></div>
+   ${small('plus','Inzoomen','plus')}${small('minus','Uitzoomen','minus')}${small('center','Centreren','center','id="amHome"')}
+  </div>
+  <div class="amFloor">
+   <div class="amForms" aria-label="Vorm">${Object.entries(forms).map(([id,name])=>`<button data-form="${id}" aria-pressed="${id==='brain'}">${name}</button>`).join('')}</div>
+   <form class="amAsk" id="amAsk"><input type="search" autocomplete="off" maxlength="160" placeholder="Zoek in je geheugen…" aria-label="Zoek in je geheugen" id="amQuick"><button class="amBtn amIcon" title="Zoeken" aria-label="Zoeken">${icon('search')}</button></form>
+  </div>
+  <div id="amPlayback" hidden><div class="amRow"><span></span><button data-am="playback" id="amPause">Pauze</button></div><input type="range" min="0" max="1000" value="0" aria-label="Groeimoment"></div>
+  <div id="amEmpty" hidden></div><div id="amTip" hidden></div>
+  <div id="amFlash" hidden role="status"></div>
+  <div class="amSearchList" id="amMatches" hidden></div>
+  <div id="amCard" class="amPanel" hidden role="region" aria-labelledby="amPanelTitle">
+   <div class="amPanelTop"><button data-am="back" title="Terug" aria-label="Terug">${icon('back')}</button><div id="amPanelTitle"></div><button data-am="close" title="Sluiten" aria-label="Sluiten">${icon('cross')}</button></div>
+   <div id="amContent"></div>
+  </div>
+  <input id="amPicture" type="file" accept="image/png,image/jpeg,image/webp" hidden>`
+ document.body.append(rail)
+ $('main>section').append(shell)
+ $('header').insertAdjacentHTML('beforeend','<button id="amReturn">Brein</button>')
+ const Q=s=>shell.querySelector(s),all=s=>[...shell.querySelectorAll(s)]
+ const title=Q('#amPanelTitle'),card=Q('#amCard'),box=Q('#amContent'),quick=Q('#amQuick'),matches=Q('#amMatches')
+ const tooltip=Q('#amTip'),empty=Q('#amEmpty'),legend=Q('#amAgents'),play=Q('#amPlayback')
+ const colours={
+  Jij:['#85f8d4','Persoonlijk'],Developer:['#83b9ff','Ontwikkeling'],Designer:['#ffa3ea','Vormgeving'],
+  Commander:['#85f7b4','Planning'],Manager:['#ff9b94','Oplevering'],Tester:['#ffd989','Controles'],
+  Analist:['#e6fa86','Onderzoek'],Assistent:['#be9eff','Gesprekken'],Reviewer:['#82e3fb','Beoordeling']
+ }
+ const palette=name=>Object.hasOwn(colours,name)?colours[name]:['#a8c9ec','Specialist']
+ const fmt=n=>n.toLocaleString('nl-NL')
+ const date=t=>new Date(t).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'2-digit'})
+ const when=t=>new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
+ const confKey='universe.atlas.preferences'
+ let displayReady=false
+ let data={rows:[],links:[],disabled:[]},version=0,universe=true,revision='',view='',param='',historyStack=[]
+ let selected='',scope='',role='',rows=[],groups=[],keys=new Map(),mode='brain',growing=false,filter='',pageSize=40
+ let temporaryPhoto='',flashTimer,liveNames=[],error='',query='',editing=false
+ const settings={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,links:true}
+ try{Object.assign(settings,JSON.parse(localStorage.getItem(confKey)||'{}'))}catch{}
+ const scene=createAtlasScene({
+  field:Q('#amField'),overlay:Q('#amInk'),pick:item=>{
+   if(growing)stopGrowth()
+   if(!item){if(view)close();else reset();return}
+   if(item.row)open('detail',item.row.key)
+   else open('agent',item.id)
+  },
+  tip(row,x,y){
+   tooltip.hidden=!row||!card.hidden||growing
+   if(tooltip.hidden)return
+   tooltip.style.setProperty('--c',palette(row.agent)[0])
+   tooltip.innerHTML=`<b>${esc(row.agent)} · ${esc(row.type)} · ${date(row.at)}</b>${esc(excerpt(row.text,110))}`
+   tooltip.style.left=Math.max(8,Math.min(x+15,shell.clientWidth-tooltip.offsetWidth-12))+'px'
+   tooltip.style.top=Math.max(8,Math.min(y+16,shell.clientHeight-tooltip.offsetHeight-12))+'px'
+  },
+  progress(row,count,v,paused){
+   if(row&&play.dataset.count!==String(count))play.querySelector('span').textContent=when(row.at)+'  ·  '+fmt(count)+' / '+fmt(rows.length)
+   play.dataset.count=count;play.querySelector('input').value=Math.round(v*1000)
+   if(v===1&&!paused)stopGrowth()
+  },
+  zoomChanged(v){Q('#amFactor').hidden=v===1;Q('#amFactor').textContent=v.toFixed(1)+'×'}
+ })
+ scene.configure(settings)
+ const excerpt=(s,max=109)=>{let t=s.replace(/[#*_\r\n]+/g,' ').replace(/\s+/g,' ').trim();return t.length>max?t.slice(0,max-1)+'…':t}
+ const root=()=>rootOf(job())
+ function notify(text){
+  const el=Q('#amFlash')
+  clearTimeout(flashTimer);el.textContent=text;el.hidden=false
+  flashTimer=setTimeout(()=>el.hidden=true,3700)
+ }
+ function updateDock(){
+  const open=document.body.classList.contains('panelOpen'),d=Q('#amDock'),s=open?'Inklappen':'Chat'
+  d.setAttribute('aria-expanded',open);d.title=s;d.setAttribute('aria-label',s);d.querySelector('span').textContent=s
+ }
+ async function saveDisplay(name,value){
+  try{
+   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'atlas',memory:{action:'display',name,value}})})
+   if(!res.ok)throw Error()
+  }catch{notify('Weergave alleen voor dit venster aangepast.')}
+ }
+ $('#panelSwitch').addEventListener('click',()=>saveDisplay('dock',document.body.classList.contains('panelOpen')))
+ function status(){
+  const l=$('#live').textContent.replace('● ','')
+  const s=$('#amStatus')
+  s.classList.toggle('offline',l.startsWith('Offline'));s.lastChild.textContent=l
+  const label=$('#qbadge').textContent||'Verbruik'
+  $('#amMeterText').textContent=label;$('#amMeterText').parentElement.title=label
+ }
+ new MutationObserver(updateDock).observe($('#panelSwitch'),{attributes:true,attributeFilter:['aria-expanded']})
+ for(const node of [$('#live'),$('#qbadge')])new MutationObserver(status).observe(node,{childList:true,subtree:true,characterData:true})
+ function activate(v){
+  universe=v;document.body.classList.toggle('atlasMode',v)
+  sessionStorage.setItem('universe.screen',v?'brain':'missions')
+  scene.pause(!v);updateDock();status()
+  if(!v){close();if(growing)stopGrowth();draw()}
+  window.dispatchEvent(new Event('resize'))
+ }
+ $('#amReturn').onclick=()=>activate(true)
+
+
+ function growth(on){
+  if(on&&!rows.length)return notify('Voeg eerst een herinnering toe.')
+  if(on)close()
+  growing=on;play.hidden=!on;scene.grow(on);Q('#amPause').textContent='Pauze';play.dataset.count=''
+  const b=Q('#amGrow');b.setAttribute('aria-pressed',String(on))
+  b.title=on?'Stop groei':'Bekijk groei';b.setAttribute('aria-label',b.title);b.querySelector('span').textContent=b.title
+ }
+ function stopGrowth(){growth(false)}
+ function form(id,photo){
+  if(growing)stopGrowth()
+  close();mode=id;scene.form(id,photo)
+  all('[data-form]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.form===id))
+ }
+ function decorate(){
+  const links=new Map(data.links.map(l=>[l.turn,l.from]))
+  for(const turn of document.querySelectorAll('#dialog .turn:not(.mine)[data-turn]')){
+   const keys=links.get(turn.dataset.turn)
+   let b=turn.querySelector('.amRecall')
+   if(!keys){b?.remove();continue}
+   if(!b){b=document.createElement('button');b.className='amRecall';turn.append(b)}
+   b.textContent='Geheugen · '+keys.length+' '+(keys.length===1?'bron':'bronnen')
+   b.onclick=()=>{activate(true);open('sources',turn.dataset.turn)}
+  }
+ }
+ function update(){
+  if(scope&&!rootJob(scope))scope=''
+  if(growing)stopGrowth()
+  rows=data.rows.filter(r=>!r.hidden&&(!scope||r.root===scope))
+  keys=new Map(data.rows.map(r=>[r.key,r]))
+  const counts=new Map()
+  for(const row of rows)counts.set(row.agent,(counts.get(row.agent)||0)+1)
+  const activeJobs=jobs.filter(j=>j.state==='Bezig'&&(!scope||scope===rootOf(j)))
+  liveNames=activeJobs.flatMap(j=>j.team.filter(a=>a.state==='Bezig').map(a=>a.name))
+  for(const id of liveNames)if(!counts.has(id))counts.set(id,0)
+  const order=Object.keys(colours)
+  groups=[...counts].map(([id,count])=>({id,count,color:palette(id)[0],subtitle:palette(id)[1]}))
+   .sort((a,b)=>(order.indexOf(a.id)+1||100)-(order.indexOf(b.id)+1||100)||b.count-a.count)
+  const targets=new Map()
+  for(const r of rows)if(r.type==='Vraag'&&!targets.has(r.turn))targets.set(r.turn,r.key)
+  const edges=data.links.map(l=>({from:l.from,to:targets.get(l.turn),live:activeJobs.some(j=>j.id===l.turn)})).filter(l=>l.to)
+  // Connect each active role to its own request and the preceding contributions.
+  for(const j of activeJobs){
+   const source=targets.get(j.id)
+   const available=rows.filter(r=>r.turn===j.id&&r.type==='Resultaat')
+   for(const agent of j.team.filter(a=>a.state==='Bezig')){
+    const prior=new Map(available.filter(r=>j.team[r.slot]?.stage<agent.stage).map(r=>[r.source,r.key]))
+    const from=[source,...prior.values()].filter(Boolean)
+    if(from.length)edges.push({from,target:agent.name,live:true})
+   }
+  }
+  scene.update(rows,groups,edges);scene.activity(liveNames)
+  legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.subtitle}</small></span><em>${fmt(g.count)}</em></button>`).join('')
+  Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
+  Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
+  Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · klik op een agent':'Groter bij vaker gebruik.'
+  empty.hidden=rows.length>0||!!view
+  if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Een vraag, een idee of een afspraak wordt een lichtpunt in je brein.</p>${button(jobs.length?'add':'new',jobs.length?'Onthoud iets':'Nieuw project','isLight')}`
+  if(param&&view==='detail'&&!keys.has(param))close()
+  else if(view==='find')results()
+  else if(view&&!editing)renderCard(true)
+  if(quick.value)quickResults()
+  decorate()
+ }
+ async function refresh(force=false){
+  const next=JSON.stringify([routeSettings.atlasRevision,jobs.map(j=>[j.id,j.title,j.state,j.task.length,j.team.map(a=>[a.state,a.result?.length,a.end])])])
+  if(!force&&next===revision){decorate();return}
+  const v=++version
+  try{
+   const res=await fetch(url+'/atlas')
+   if(!res.ok)throw Error('Start Universe opnieuw om het geheugen te laden.')
+   const d=await res.json()
+   if(v!==version)return
+   data=d;revision=next;error=''
+   if(!displayReady){
+    displayReady=true
+    for(const name of ['motion','links','labels'])if(typeof d.prefs?.[name]==='boolean')settings[name]=d.prefs[name]
+    scene.configure(settings)
+    if(typeof d.prefs?.dock==='boolean'&&!localStorage.getItem('universe.chatDock'))panel(d.prefs.dock)
+   }
+   if(d.error)notify('Notities zijn onleesbaar. Je gesprekken blijven beschikbaar.')
+   update()
+  }catch(e){if(v===version){error=e.message;empty.hidden=false;empty.innerHTML=`<b>Geheugen niet geladen</b><p>${esc(error)}</p>${button('reload','Opnieuw laden')}`}}
+ }
+ async function mutate(action,row,options={},task){
+  const memory={action,...options}
+  const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'atlas',id:row.root,key:row.key,task,memory})})
+  const key=await res.json();if(!res.ok)throw Error(key)
+  await refresh(true);return key
+ }
+ function norm(value){return value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'')}
+ function search(s,list=rows){
+  const q=norm(s.trim()).split(/\s+/).filter(Boolean)
+  const rank=[]
+  for(const r of list){
+   const text=norm(r.text+' '+r.agent+' '+r.type+' '+projectName(r.root))
+   if(!q.every(w=>text.includes(w)))continue
+   const score=Number(r.pinned)*4+Number(text.startsWith(q.join(' ')))*2+Number(r.note||0)+Number(r.review==='good')
+   rank.push({r,score})
+  }
+  return rank.sort((a,b)=>b.score-a.score||b.r.at-a.r.at).map(item=>item.r)
+ }
+ function list(records,num=pageSize,none='Geen herinneringen gevonden.'){
+  if(!records.length)return `<p>${none}</p>`
+  return `<div class="amList">${records.slice(0,num).map(r=>`<button data-point="${r.key}" style="--c:${palette(r.agent)[0]}"><b><span>${r.pinned?'★ ':''}${esc(r.agent)} · ${r.type}</span><i>${date(r.at)}</i></b><span class="amExcerpt">${esc(excerpt(r.text,155))}</span><div class="amTiny">${esc(projectName(r.root))}${r.used?' · '+r.used+'× gebruikt':''}</div></button>`).join('')}</div>`
+ }
+ function quickResults(){
+  const s=quick.value.trim()
+  if(!s){matches.hidden=true;scene.filter(role,null);return}
+  const found=search(s)
+  matches.innerHTML=list(found,4)+button('moreResults','Alle resultaten ('+fmt(found.length)+')')
+  matches.hidden=false;scene.filter('',new Set(found.map(r=>r.key)))
+ }
+
+
+ function reset(){
+  selected=role='';scene.focus('');scene.filter('',null);scene.home()
+  all('[data-group]').forEach(b=>b.setAttribute('aria-pressed','false'))
+  quick.value='';matches.hidden=tooltip.hidden=true
+ }
+ function close(){
+  card.hidden=true;view=param='';historyStack=[];editing=false;box.replaceChildren();temporaryPhoto=''
+  empty.hidden=rows.length>0
+  reset();markNav()
+ }
+ function markNav(){
+  const current=({detail:'find',sources:'find',agent:'agents',level:'levels',form:'add'})[view]||view||'brain'
+  for(const b of rail.querySelectorAll('.amNav')){
+   if(b.dataset.am===current)b.setAttribute('aria-current','page')
+   else b.removeAttribute('aria-current')
+  }
+ }
+ function open(name,value='',push=true){
+  if(growing)stopGrowth()
+  if(view&&push&&!(view===name&&param===value)&&!editing){
+   historyStack.push({view,param,query,filter,pageSize,scroll:box.scrollTop})
+   if(historyStack.length>12)historyStack.shift()
+  }
+  if(name!=='form'&&name!=='photo')temporaryPhoto=''
+  if(!['find','test'].includes(name))query=filter=''
+  view=name;param=value;pageSize=40;editing=name==='form'||name==='test'
+  card.hidden=false;tooltip.hidden=matches.hidden=empty.hidden=true
+  quick.value='';box.scrollTop=0;drawer(false);markNav();renderCard()
+ }
+ function back(){
+  const state=historyStack.pop()
+  if(!state)return close()
+  query=state.query;filter=state.filter
+  open(state.view,state.param,false)
+  pageSize=state.pageSize
+  if(pageSize>40)renderCard(true)
+  box.scrollTop=state.scroll
+ }
+ function results(){
+  const source=filter==='hidden'?data.rows.filter(r=>r.hidden&&(!scope||scope===r.root)):rows.filter(r=>!filter||(filter==='pins'?r.pinned:filter==='notes'?r.note:filter==='used'?r.used:filter==='good'?r.review==='good':true))
+  const found=search(query,source)
+  Q('#amResults').innerHTML=`<div class="amTiny">${fmt(found.length)} resultaten</div>`+list(found)+(found.length>pageSize?button('more','Meer laden'):'')
+  scene.filter('',query||filter?new Set(found.map(r=>r.key)):null)
+ }
+ function levelData(id){
+  const items=rows.filter(r=>r.agent===id&&r.type==='Resultaat')
+  const sources=[...new Map(items.map(r=>[r.source,r])).values()]
+  const good=sources.filter(r=>r.review==='good').sort((a,b)=>b.at-a.at)
+  const fix=sources.filter(r=>r.review==='fix')
+  const level=Math.floor(Math.sqrt(good.length)),next=(level+1)**2
+  return {items,sources,good,fix,level,next}
+ }
+ function groupList(levels){
+  const items=groups.filter(g=>!levels||rows.some(r=>r.agent===g.id&&r.type==='Resultaat'))
+  return `<div class="amList">${items.map(g=>{
+   const d=levelData(g.id)
+   return `<button data-group="${groups.indexOf(g)}" data-detail="${levels?'level':'agent'}" style="--c:${g.color}"><b><span>${esc(g.id)}</span><i>${levels?'Level '+d.level:fmt(g.count)}</i></b><div class="amTiny">${levels?d.good.length+' goedgekeurd · '+(d.next-d.good.length)+' tot level '+(d.level+1):g.subtitle}</div>${levels?`<span class="amLevel"><i style="width:${d.good.length/d.next*100}%"></i></span>`:''}</button>`
+  }).join('')||'<p>Nog geen afgerond werk in deze weergave.</p>'}</div>`
+ }
+ const check=(name,label,on)=>`<label class="amCheck"><input type="checkbox" data-pref="${name}" ${on?'checked':''}>${label}</label>`
+ const option=(id,label)=>`<option value="${id}">${esc(label)}</option>`
+ const roots=()=>jobs.filter(j=>!j.rootId)
+ const projectSelect=r=>`<label class="amTiny">Project<select id="amFor">${roots().map((j,i)=>option(i,projectName(j.id))).join('')}</select></label>`
+ const projectFromInput=()=>roots()[Number(Q('#amFor')?.value)]?.id
+ function renderSettings(){
+  title.textContent='Instellingen'
+  box.innerHTML=`<h3>Weergave</h3>${check('motion','Beweging',settings.motion)}${check('labels','Namen en labels',settings.labels)}${check('links','Verbindingen',settings.links)}
+   <div class="amSub"><h3>Projectgeheugen</h3>
+   ${jobs.length?projectSelect()+check('enabled','Oude context meegeven',true):'<p>Maak eerst een project.</p>'}
+   <p>Bij een nieuwe vraag zoekt Universe lokaal naar relevante eerdere passages in hetzelfde project. Geselecteerde tekst gaat mee naar het gekozen model. De gewone chatgeschiedenis blijft onderdeel van het gesprek.</p>
+   <p>Een vastgezette notitie krijgt voorrang. Afbeeldingen in het geheugen blijven lokaal. Alleen hun beschrijving kan meegaan.</p></div>
+   <div class="amSub"><h3>Zo werkt het brein</h3><p>Elk helder punt opent een vraag, antwoordfragment of notitie. De fijne stoflaag tekent de vorm. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
+   <p>Sleep om te draaien. Zoom met je muiswiel of met twee vingers. Na het inzoomen kun je het beeld verschuiven. Met Home ga je terug.</p>
+   ${button('missions','Eerdere weergaven')}</div>`
+  if(Q('#amFor')){
+   const select=Q('#amFor')
+   select.selectedIndex=Math.max(0,roots().findIndex(j=>j.id===(param||scope||root())))
+   select.onchange=()=>{param=projectFromInput();Q('[data-pref=enabled]').checked=!data.disabled.includes(param)}
+   select.onchange()
+  }
+ }
+ function renderForm(){
+  const r=keys.get(param),pic=temporaryPhoto||r?.photo
+  title.textContent=r?'Notitie bewerken':pic?'Foto onthouden':'Iets onthouden'
+  box.innerHTML=`<form id="amRemember">
+   ${r?`<div class="amTiny">${esc(projectName(r.root))} · ${r.type}</div>`:projectSelect()}
+   ${!r&&!pic?'<label class="amTiny">Soort<select id="amType"><option>Feit</option><option>Voorkeur</option><option>Afspraak</option><option>Idee</option></select></label>':''}
+   ${pic?'<canvas class="amPhoto" id="amThumbnail" width="300" height="160"></canvas>':''}
+   <label class="amTiny">${pic?'Wat wil je later over deze foto terugvinden?':'Wat wil je onthouden?'}<textarea id="amText" maxlength="1600" required placeholder="${pic?'Bijvoorbeeld het ontwerp voor mijn logo':'Bijvoorbeeld “Zet de ondertitels in het geel.”'}"></textarea></label>
+   ${!r?check('pin','Vastzetten in dit project',false):''}
+   <div class="amRow"><button class="amBtn isLight" type="submit">Opslaan</button>${button('back','Annuleren')}</div>
+   <p>Deze notitie blijft op dit apparaat. Als projectgeheugen aanstaat, kan de tekst als context worden gebruikt.</p><p>Tip: typ <b>/onthoud</b> met een feit in de chat om het direct op te slaan.</p></form>`
+  if(!r)Q('#amFor').selectedIndex=Math.max(0,roots().findIndex(j=>j.id===(scope||root())))
+  Q('#amText').value=r?.text||''
+  Q('#amText').focus()
+  if(pic)showThumb(Q('#amThumbnail'),r?.key)
+  Q('#amRemember').onsubmit=async e=>{
+   e.preventDefault()
+   const task=Q('#amText').value.trim(),button=e.target.querySelector('button')
+   if(!task)return
+   button.disabled=true
+   try{
+    const type=pic?'Afbeelding':Q('#amType')?.value
+    const id=r?.root||projectFromInput()
+    const key=await mutate(r?'edit':'add',r||{root:id},{type,pin:Q('[data-pref=pin]')?.checked,photo:r?undefined:temporaryPhoto},task)
+    if(scope&&scope!==id){scope=id;update()}
+    open('detail',key,false);notify('Opgeslagen in '+projectName(id))
+   }catch(e){notify(e.message);button.disabled=false}
+  }
+ }
+ function renderDetail(){
+  const r=keys.get(param)
+  if(!r)return close()
+  title.textContent=r.type
+  const level=r.type==='Resultaat',group=rows.filter(item=>item.turn&&item.turn===r.turn&&item.key!==r.key)
+  const use=data.links.filter(l=>l.from.includes(r.key)).map(l=>rows.find(t=>t.turn===l.turn)).filter(Boolean)
+  const sources=data.links.find(l=>l.turn===r.turn)?.from.map(k=>keys.get(k)).filter(Boolean)||[]
+  const turn=jobs.find(j=>j.id===r.turn)
+  const entire=level?turn?.team[r.slot]?.result:turn?.task
+  box.innerHTML=`<div class="amMeta" style="--c:${palette(r.agent)[0]}"><i class="amDot"></i>${esc(r.agent)}${r.pinned?' ★':''}</div>
+   <div class="amTiny">${esc(projectName(r.root))} · ${when(r.at)}</div>
+   ${r.model?`<div class="amTiny">${esc(r.model)}</div>`:''}
+   ${r.photo?`<img class="amPhoto" src="${url}/atlas/image/${r.key}" alt="Eigen afbeelding">${button('shape','Gebruik als vorm')}`:''}
+   <div class="amProse">${esc(r.text)}</div>
+   ${r.hidden?`<p>Uit het brein gehaald. De bron is behouden.</p>${button('hide','Terugzetten')}`:
+    `<div class="amRow">${button('pin',r.pinned?'Losmaken':'Vastzetten')}${button('ask','Vraag in chat')}${r.turn?button('source','Open gesprek'):button('edit','Bewerken')}</div>
+     ${level?`<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
+     <div class="amRow">${button('good','Goedgekeurd','','aria-pressed="'+(r.review==='good')+'"')}${button('fix','Moet beter','','aria-pressed="'+(r.review==='fix')+'"')}</div>
+     ${r.review?`<div class="amResultMark">${r.review==='good'?'Telt mee voor het level van deze agent.':'Deze bijdrage gaat niet mee in het extra geheugen.'}</div>`:''}</div>`:''}
+     ${entire?.length>r.text.length&&r.turn?`<details class="amSub"><summary>Volledige bijdrage</summary><div class="amProse">${esc(entire)}</div></details>`:''}
+     ${group.length?`<h3>Dezelfde opdracht</h3>${list(group,5)}`:''}
+     ${sources.length?`<h3>Meegegeven context</h3>${list(sources,4)}`:''}
+     ${use.length?`<h3>Gebruikt bij ${use.length} ${use.length===1?'vraag':'vragen'}</h3>${list(use,6)}`:''}
+     <div class="amSub">${r.note?button('delete','Notitie verwijderen','amDanger'):button('hide','Uit het brein halen')}<p>${r.note?'Verwijdert je eigen notitie van dit apparaat.':'Hiermee verberg je dit fragment en sluit je het uit van extra geheugen. Het gesprek blijft staan.'}</p></div>`}`
+ }
+
+
+ function renderCard(keep=false){
+  const scroll=keep?box.scrollTop:0
+  role=['agent','level'].includes(view)?param:''
+  selected=view==='detail'?param:''
+  all('#amAgents [data-group]').forEach(b=>b.setAttribute('aria-pressed',groups[b.dataset.group]?.id===role))
+  scene.filter(role,null)
+  if(selected||role)scene.focus(selected||role,!keep)
+  else if(!keep){scene.focus('');scene.home()}
+  Q('[data-am=back]').hidden=!historyStack.length
+  if(view==='detail')renderDetail()
+  if(view==='settings')renderSettings()
+  if(view==='form')renderForm()
+  if(view==='find'){
+   title.textContent='Geheugen'
+   box.innerHTML=`<input type="search" id="amFind" placeholder="Zoek een woord, agent of project" aria-label="Zoeken" maxlength="160" autocomplete="off">
+    <select id="amFilter" aria-label="Soort herinnering"><option value="">Alles</option><option value="notes">Eigen notities</option><option value="pins">Vastgezet</option><option value="used">Eerder gebruikt</option><option value="good">Goedgekeurd</option><option value="hidden">Verborgen</option></select>
+    <div class="amRow">${button('add','+ Notitie')}${button('picture','+ Foto')}${button('test','Test geheugen')}</div>
+    <div style="margin-top:8px">${button('scope',esc(scope?excerpt(projectName(scope),25):'Alle projecten')+' ▾')}</div>
+    <div id="amResults" class="amSub"></div>`
+   const f=Q('#amFind'),sel=Q('#amFilter')
+   f.value=query;sel.value=filter
+   f.oninput=sel.onchange=()=>{query=f.value;filter=sel.value;pageSize=40;results()}
+   if(!keep)f.focus()
+   results()
+  }
+  if(view==='test'){
+   title.textContent='Test geheugen'
+   box.innerHTML=`<p>Welke extra herinneringen zou een korte projectvraag meekrijgen? Deze test zoekt lokaal en verbruikt geen AI-tokens.</p>
+    <form id="amTest">${projectSelect()}<label class="amTiny">Vraag<textarea required id="amTestInput" maxlength="1600" placeholder="Welke kleur gebruiken we voor de ondertitels?"></textarea></label>
+    <button class="amBtn isLight" type="submit">Test vraag</button></form>
+    <div id="amTestOutput" class="amSub" aria-live="polite"></div>`
+   const sel=Q('#amFor'),out=Q('#amTestOutput')
+   sel.selectedIndex=Math.max(0,roots().findIndex(j=>j.id===(scope||root())))
+   sel.onchange=()=>{out.textContent='';scene.filter('',null)}
+   Q('#amTestInput').value=query;Q('#amTestInput').focus()
+   Q('#amTest').onsubmit=async e=>{
+    e.preventDefault()
+    const id=projectFromInput(),task=Q('#amTestInput').value.trim()
+    query=task
+    if(!id)return notify('Kies een project.')
+    if(data.disabled.includes(id)){out.textContent='Het geheugen van dit project staat uit.';return}
+    const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'atlas',id,memory:{action:'preview'},task})})
+    const value=await res.json()
+    if(projectFromInput()!==id||!out.isConnected)return
+    if(!res.ok){out.textContent=value;return}
+    const found=value.map(v=>({...keys.get(v.key),text:v.text})).filter(r=>r.key)
+    out.innerHTML='<div class="amTiny">Extra context · '+found.length+' van maximaal 2</div>'+list(found,2,'Geen extra context nodig of geen match. De recente chat gaat al mee.')
+    scene.filter('',new Set(found.map(r=>r.key)))
+   }
+  }
+  if(view==='sources'){
+   title.textContent='Meegegeven context'
+   box.innerHTML='<p>Deze tekstfragmenten zijn geselecteerd voor dit antwoord.</p>'+list(data.links.find(l=>l.turn===param)?.from.map(k=>keys.get(k)).filter(Boolean)||[])
+  }
+  if(view==='agents'||view==='levels'){
+   const levels=view==='levels'
+   title.textContent=levels?'Levels':'Agents'
+   box.innerHTML=(levels?'<p>Een goedgekeurd resultaat telt één keer. Bij 1, 4, 9 en 16 goedkeuringen stijgt een agent naar het volgende level. Je kunt je beoordeling altijd intrekken.</p>':'<p>Kies een agent om zijn bijdragen in het brein te bekijken.</p>')+groupList(levels)
+  }
+  if(view==='agent'||view==='level'){
+   title.textContent=param
+   const c=palette(param),d=levelData(param),items=rows.filter(r=>r.agent===param).reverse()
+   const stats=[['Resultaten',d.sources.length],['Goedgekeurd',d.good.length],['Moet beter',d.fix.length],['Punten hergebruikt',items.filter(r=>r.used).length]]
+   const levels=view==='level'
+   box.innerHTML=`<div class="amMeta" style="--c:${c[0]}"><i class="amDot"></i>${c[1]}${param!=='Jij'?`<span class="amBadge">Level ${d.level}</span>`:''}</div>
+    ${param!=='Jij'?`<div class="amReview">${stats.map(([label,n])=>`<div><b>${fmt(n)}</b>${label}</div>`).join('')}</div>
+     <div class="amRow">${button(levels?'results':'proof',levels?'Alle bijdragen':'Bekijk bewijs')}${button('levels','Alle levels')}</div>`:''}
+    ${liveNames.includes(param)?`<h3>Nu bezig</h3>${jobs.filter(j=>!scope||scope===rootOf(j)).flatMap(j=>j.team.filter(a=>a.name===param&&a.state==='Bezig').map(a=>`<p>${esc(projectName(rootOf(j)))} · ${esc(a.model)}<br>${esc(a.message||a.role)}</p>`)).join('')}`:''}
+    ${levels?`<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next-d.good.length} tot level ${d.level+1}</div>${list(d.good,pageSize,'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length?`<h3>Moet beter</h3>${list(d.fix)}`:''}`:
+     `<h3>${fmt(items.length)} herinneringen</h3>${list(items)}`}
+    ${(levels?Math.max(d.good.length,d.fix.length):items.length)>pageSize?button('more','Meer laden'):''}`
+  }
+  if(view==='scope'){
+   title.textContent='Projecten in beeld'
+   box.innerHTML=`<p>Bekijk alles samen of focus op één project. De chat gebruikt alleen het geheugen van haar eigen project.</p>
+    <div class="amList"><button data-scope="all">Alle projecten ${!scope?'✓':''}</button>${roots().map((j,i)=>`<button data-scope="${i}">${esc(projectName(j.id))} ${scope===j.id?'✓':''}<div class="amTiny">${data.rows.filter(r=>!r.hidden&&r.root===j.id).length} herinneringen</div></button>`).join('')}</div>${button('projects','Projectbeheer')}`
+  }
+  if(view==='photo'){
+   title.textContent='Jouw foto'
+   box.innerHTML=`<canvas id="amThumbnail" width="300" height="160" class="amPhoto"></canvas>
+    <p>Gebruik de foto als vorm of bewaar een verkleinde versie met een eigen beschrijving.</p><div class="amRow">${button('shape','Toon als punten','isLight')}${button('keepPhoto','Onthouden')}</div>`
+   showThumb(Q('#amThumbnail'))
+  }
+  box.scrollTop=scroll
+ }
+ function getThumb(key){
+  return key?fetch(url+'/atlas/image/'+key).then(res=>res.blob()).then(blob=>createImageBitmap(blob)):fetchLocal()
+ }
+ function fetchLocal(){
+  const raw=Uint8Array.from(atob(temporaryPhoto),s=>s.charCodeAt(0))
+  return createImageBitmap(new Blob([raw],{type:'image/jpeg'}))
+ }
+ async function showThumb(canvas,key){
+  try{
+   const bm=await getThumb(key),s=Math.min(canvas.width/bm.width,canvas.height/bm.height)
+   canvas.getContext('2d').drawImage(bm,(canvas.width-bm.width*s)/2,(canvas.height-bm.height*s)/2,bm.width*s,bm.height*s)
+   bm.close()
+  }catch{notify('Kon de foto niet openen.')}
+ }
+ async function asPoints(key){
+  const bm=await getThumb(key),c=document.createElement('canvas'),s=Math.min(245/bm.width,205/bm.height)
+  c.width=Math.max(1,bm.width*s);c.height=Math.max(1,bm.height*s)
+  const g=c.getContext('2d');g.drawImage(bm,0,0,c.width,c.height);bm.close()
+  const pixels=g.getImageData(0,0,c.width,c.height).data
+  const luminance=i=>(pixels[i]*.3+pixels[i+1]*.6+pixels[i+2]*.1)/255
+  const points=[],dark=luminance(0)+luminance(pixels.length-4)>1.4
+  for(let i=0;i<pixels.length;i+=4){
+   const b=luminance(i),r=(dark?1-b:b),diff=Math.abs(b-luminance(Math.max(0,i-4)))
+   if(Math.random()>.015+r*r*.96+diff*.9)continue
+   points.push((i/4-c.width*Math.floor(i/4/c.width)-c.width/2)/101,(Math.floor(i/4/c.width)-c.height/2)/101,r*.19)
+  }
+  if(!points.length)throw Error('Kies een foto met meer contrast.')
+  form('picture',points)
+ }
+ Q('#amPicture').onchange=async e=>{
+  const file=e.target.files[0];e.target.value=''
+  if(!file)return
+  try{
+   if(file.size>24*1024*1024||!/^image\/(jpeg|png|webp)$/.test(file.type))throw Error()
+   const bm=await createImageBitmap(file),size=Math.min(1,580/Math.max(bm.width,bm.height))
+   const c=document.createElement('canvas')
+   c.width=Math.max(1,bm.width*size);c.height=Math.max(1,bm.height*size)
+   c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close()
+   const jpeg=c.toDataURL('image/jpeg',.76).split(',')[1]
+   temporaryPhoto=jpeg;open('photo')
+  }catch{notify('Kies een leesbare JPG, PNG of WebP tot 24 MB.')}
+ }
+
+
+ function goChat(r,ask){
+  const latest=threadJobs(r.root)[0]
+  if(!latest)return notify('Dit project bestaat niet meer.')
+  close();choose(latest.id);$('#toChat').click()
+  if(ask){
+   const el=$('#message')
+   const text='Mijn vraag over deze passage uit '+projectName(r.root)+'\n\n“'+r.text+'”\n\n'
+   el.value=(el.value?el.value+'\n\n':'')+text;el.dispatchEvent(new Event('input'));el.focus()
+   $('#chatIntent').value='ask';$('#chatIntent').dispatchEvent(new Event('change'))
+   return
+  }
+  const node=[...document.querySelectorAll('#dialog .turn')].find(t=>t.dataset.turn===r.turn&&t.classList.contains('mine')===(r.slot===-1))
+  if(node){
+   if(node.querySelector('details'))node.querySelector('details').open=true
+   node.classList.add('memoryMark')
+   if(r.slot>=0&&r.slot<jobs.find(j=>j.id===r.turn).team.length-1){
+    const detail=document.createElement('details'),label=document.createElement('summary'),text=document.createElement('p')
+    label.textContent='Bijdrage van '+r.agent;text.textContent=jobs.find(j=>j.id===r.turn).team[r.slot].result
+    detail.append(label,text);detail.open=true;node.querySelector('.amContribution')?.remove();detail.className='amContribution';node.append(detail)
+   }
+   requestAnimationFrame(()=>node.scrollIntoView({block:'start'}))
+   setTimeout(()=>node.classList.remove('memoryMark'),4000)
+  }
+ }
+ async function act(e){
+  const b=e.target.closest('button')
+  if(!b)return
+  const d=b.dataset,op=d.am,r=keys.get(param)
+  if(d.point){open('detail',d.point);return}
+  if(d.group!==undefined){open(d.detail||'agent',groups[d.group].id);return}
+  if(d.scope!==undefined){
+   scope=d.scope==='all'?'':roots()[d.scope]?.id||''
+   close();update();return
+  }
+  if(d.form&&d.form!=='picture'){form(d.form);return}
+  if(d.form==='picture'||op==='picture'){Q('#amPicture').click();return}
+  if(!op)return
+  if(op==='projects')return drawer(!document.body.classList.contains('drawer'))
+  if(op==='dock'){$('#panelSwitch').click();return}
+  if(op==='brain'||op==='center'){if(growing)stopGrowth();close();if(op==='brain'&&mode!=='brain')form('brain');return}
+  if(op==='network')return $('#showNet').click()
+  if(op==='talk')return $('#openTalk').click()
+  if(op==='meter')return $('#qbadge').click()
+  if(op==='missions')return activate(false)
+  if(op==='new'){close();choose('');return}
+  if(op==='grow')return growth(!growing)
+  if(op==='playback'){
+   const paused=b.textContent==='Pauze'
+   scene.playback(paused);b.textContent=paused?'Hervat':'Pauze'
+   return
+  }
+  if(op==='plus'||op==='minus')return scene.magnify(op==='plus'?1.38:.725)
+  if(op==='close')return close()
+  if(op==='back')return back()
+  if(op==='reload')return refresh(true)
+  if(op==='more'){pageSize+=40;if(view==='find')results();else renderCard(true);return}
+  if(op==='test'){open('test');return}
+  if(op==='moreResults'){query=quick.value;filter='';open('find');return}
+  if(op==='proof'||op==='results'){open(op==='proof'?'level':'agent',param);return}
+  if(['levels','settings','agents','scope','find'].includes(op)){open(op);return}
+  if(op==='shape')return asPoints(r?.key)
+  if(op==='keepPhoto'||op==='add'||op==='edit'){
+   if(!jobs.length){close();choose('');return notify('Maak eerst een project aan via de chat.')}
+   if(op!=='keepPhoto')temporaryPhoto=''
+   open('form',op==='edit'?param:'');return
+  }
+  if(!r)return
+  if(op==='ask'||op==='source')return goChat(r,op==='ask')
+  if(op==='pin')return mutate('pinned',r,{value:!r.pinned})
+  if(op==='hide'){
+   await mutate('hidden',r,{value:!r.hidden})
+   if(!r.hidden){close();notify('Verborgen. Terugzetten kan via Geheugen → Verborgen.')}
+   return
+  }
+  if(op==='good'||op==='fix')return mutate('review',r,{value:r.review===op?'':op})
+  if(op==='delete'&&await decision('trash','Notitie verwijderen?','De eigen notitie en een eventuele foto worden definitief verwijderd. Je gesprekken blijven staan.','Verwijderen')){
+   await mutate('delete',r);close();notify('Notitie verwijderd.')
+  }
+ }
+ for(const el of [rail,shell])el.addEventListener('click',e=>act(e).catch(err=>notify(err.message)))
+ box.addEventListener('change',async e=>{
+  const pref=e.target.dataset.pref
+  if(pref==='enabled'){
+   try{await mutate('enable',{root:projectFromInput()},{value:e.target.checked})}
+   catch(err){e.target.checked=!e.target.checked;notify(err.message)}
+  }else if(pref&&Object.hasOwn(settings,pref)){
+   settings[pref]=e.target.checked
+   scene.configure(settings);localStorage.setItem(confKey,JSON.stringify(settings));saveDisplay(pref,settings[pref])
+  }
+ })
+ // A direct command stores the note locally, even when no AI has quota.
+ $('#composer').addEventListener('submit',async e=>{
+  const task=$('#message').value.trim(),id=root()
+  if(!id||!/^\/onthoud(?:\s|$)/i.test(task))return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(sendingRoots.has(id))return
+  if(staged(id).length){seen.set(id,'Verwijder eerst je bijlage of voeg de foto toe via Geheugen.');chatRender();return}
+  sendingRoots.add(id)
+  try{
+   const text=task.slice(8).trim()
+   const key=await mutate('add',{root:id},{type:'Feit'},text)
+   if(sessionStorage.getItem(draftKey(id))?.trim()===task)sessionStorage.removeItem(draftKey(id))
+   if(root()===id){
+    if($('#message').value.trim()===task){$('#message').value='';$('#message').style.height='auto'}
+    seen.set(id,'Opgeslagen in het projectgeheugen.')
+    if(universe){if(scope&&scope!==id){scope=id;update()}open('detail',key)}
+   }
+  }catch(err){seen.set(id,err.message)}
+  finally{sendingRoots.delete(id);chatRender()}
+ },true)
+ play.querySelector('input').oninput=e=>{
+  scene.playback(true,Number(e.target.value)/1000);Q('#amPause').textContent='Hervat'
+ }
+ quick.oninput=quickResults
+ Q('#amAsk').onsubmit=e=>{e.preventDefault();query=quick.value;filter='';open('find')}
+ window.addEventListener('universe:state',()=>refresh())
+ window.addEventListener('universe:project',()=>{decorate();if(scope&&root()&&scope!==root()){scope=root();close();update()}})
+ document.addEventListener('keydown',e=>{
+  if(!universe||document.querySelector('dialog[open]'))return
+  if(e.key==='Escape'){
+   if(growing)stopGrowth()
+   if(view||!matches.hidden){close();e.stopImmediatePropagation()}
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open('find')}
+ },true)
+ activate(sessionStorage.getItem('universe.screen')!=='missions')
+ markNav()
+ if(previous)refresh()
+
+})()
+</script>

@@ -671,6 +671,7 @@ function glow(){
 glow()
 
 function draw(){showRouting();
+ if(document.body.classList.contains('atlasMode'))return
  let j=job(),t=roster(j),phase=Math.floor((Date.now()-demoStart)/4000)
  if(j&&demoStart){demoStart=0;$('#demo').textContent='▷ Voorbeeld'}
  let state=t.map((a,i)=>{let n=i===0?0:i===t.length-1?3:a.name==='Tester'?2:1;return demoStart?(phase>n?'Klaar':phase===n?'Bezig':'Wacht'):a.state})
@@ -1053,7 +1054,7 @@ function chatRender(){
  let time=new Date(t.created).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
  let answer=t.team.at(-1)?.result||t.team.find(a=>a.error)?.error||t.pauseReason||(t.state==='Bezig'?(t.team.filter(x=>x.state==='Bezig').map(x=>x.name).join(' + ')||'Agent')+' · bezig…'+(t.team.some(a=>a.state==='Klaar')?'\nAfgerond · '+t.team.filter(a=>a.state==='Klaar').map(a=>a.name).join(', '):''):t.state)
  let q=t.task.length>440?'<details><summary>Bekijk de opdracht</summary><p>'+esc(t.task)+'</p></details>':'<p>'+esc(t.task)+'</p>'
- return '<div class="turn mine"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div><div class="turn"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+t.team[0].model)+'</small><p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
+ return '<div class="turn mine" data-turn="'+t.id+'"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div><div class="turn" data-turn="'+t.id+'"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+t.team[0].model)+'</small><p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
  }).join('')
  if(!list.length)d.innerHTML='<h2>Waar wil je aan werken?</h2><p>Stel een vraag of beschrijf wat je wilt laten bouwen.</p>'
  d.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.previousElementSibling.innerText);b.textContent='Gekopieerd ✓'})
@@ -1136,7 +1137,7 @@ function render(){
  }for(let op of ['pause','resume','stop'])if($('#'+op))$('#'+op).onclick=()=>action({op,id,model:$('#retry')?.value?models[$('#retry').value]:undefined})
  if(a.result)$('#download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a.result],{type:'text/plain'}));link.download='Universe-'+(index+1)+'.md';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)}
 }
-function choose(v){panel(true);document.body.classList.remove('drawer');idle=null;document.body.classList.remove('wide');tab='chat';messagesKey='';demoStart=0;$('#demo').textContent='▷ Voorbeeld';id=v;index=0;$('#history').value=v;$('#msg').textContent='';render();$('aside').scrollTop=0}
+function choose(v){panel(true);document.body.classList.remove('drawer');idle=null;document.body.classList.remove('wide');tab='chat';messagesKey='';demoStart=0;$('#demo').textContent='▷ Voorbeeld';id=v;index=0;$('#history').value=v;$('#msg').textContent='';render();$('aside').scrollTop=0;window.dispatchEvent(new Event('universe:project'))}
 async function load(){
  let s=await(await fetch(url+'/state')).text()
  $('#live').textContent='● Verbonden'
@@ -1154,6 +1155,7 @@ async function load(){
  if(job()?.state==='Fout'&&before!=='Fout')index=job().team.findIndex(a=>a.state==='Fout')
  if(chatReady)sidebar();if(id||!previous){let scroll=$('aside').scrollTop;render();if(previous)$('aside').scrollTop=scroll}
  previous=s
+ window.dispatchEvent(new Event('universe:state'))
 }
 async function action(d){
  if(sending)return;sending=true;$('#msg').textContent=''
