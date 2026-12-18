@@ -88,6 +88,12 @@ De kaart toont per afgerond eindantwoord maximaal drie korte kernpunten. Een lok
 
 Eigen notities, verkleinde afbeeldingen, beoordelingen en verwijzingen staan in `%LOCALAPPDATA%\AgentUniverse\brain-memory.json` op dit apparaat. Deze gegevens vallen buiten de optionele apparaatsynchronisatie. Deel dit bestand niet en bewaar hier geen geheimen. Een eigen notitie kun je verwijderen. **Uit het brein halen** verbergt een fragment en sluit het uit van de extra context. Het oorspronkelijke gesprek en de gewone recente chatgeschiedenis blijven bestaan. Terugzetten kan via **Geheugen → Verborgen**.
 
+### Websiteontwerp en appcode
+
+**Brein → Verbeteren → Websiteontwerp en appcode eerst** vergelijkt openbare pagina’s op 1440 en 390 pixels breed. Installeer Microsoft Edge en de hierboven beschreven extra onderdelen. De app zoekt nieuwe voorbeelden in [Awesome Selfhosted](https://github.com/awesome-selfhosted/awesome-selfhosted) en [React Native Apps](https://github.com/ReactNativeNews/React-Native-Apps). Per ronde probeert hij maximaal zes sites en drie appprojecten. Een bekeken bron komt na zeven dagen opnieuw in aanmerking.
+
+De metingen gaan over de zichtbare pagina met scripts uit. Externe lettertypen en interactieve onderdelen kunnen hierdoor anders ogen of ontbreken. De stijlvergelijking gebruikt een aparte browser zonder jouw aanmelding. Alleen de laatste zes schermparen blijven tijdelijk in het werkgeheugen. Afmetingen, kleuren en bronverwijzingen kunnen in het gedeelde kennisgeheugen komen. Bij apps onderzoekt Universe een selectie openbare stijlbestanden. Het voert de gedownloade code nooit uit.
+
 ### Zelf verbeteren
 
 Open **Brein → Verbeteren**, kies 1 tot 120 minuten en klik op **Start ronde**. Houd de server open. Universe behandelt maximaal vier openbare bronnen tegelijk, met voorrang voor Roblox, websites en apps. Ook games, geheugengebruik en systeemtechniek komen aan bod. De ronde stopt bij de tijdsgrens, na **Stoppen** of zodra de beschikbare bronnen zijn gecontroleerd. Dezelfde bron wordt maximaal eenmaal per dag bezocht.

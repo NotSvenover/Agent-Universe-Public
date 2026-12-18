@@ -311,6 +311,12 @@ const server=http.createServer(async(req,res)=>{
  last=Date.now()
  if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('<script>',()=>'<script>'+fs.readFileSync(p.join(__dirname,'eta.cjs'),'utf8')+'\n</script><script>').replace('</html>',()=>['network.html','constellation.html','memory.html','workspace.html','network-studio.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
 
+ if(req.method==='GET'&&req.url.startsWith(token+'/design/')){
+  const m=req.url.slice(token.length).match(/^\/design\/([a-f0-9]{64})\/([01])$/)
+  const img=m&&learning.image(m[1],Number(m[2]))
+  if(!img){res.statusCode=404;return res.end()}
+  res.setHeader('Content-Type','image/jpeg');return res.end(img)
+ }
  if(req.method==='GET'&&req.url===token+'/atlas')return send(atlas.view(allJobs()))
  if(req.method==='GET'&&req.url.startsWith(token+'/atlas/image/')){
   const img=atlas.image(allJobs(),req.url.slice((token+'/atlas/image/').length))
@@ -351,7 +357,7 @@ const server=http.createServer(async(req,res)=>{
   if(changed.project)chat.validate(changed,base)
   prepareTeam(changed);meter.permit(j,codexOnce);Object.assign(j,changed);run(j);return send(j.id)
  }
- if(op==='learning')return send(learning.action({key,limit,auto}))
+ if(op==='learning')return send(learning.action({key,limit,auto,design:items?.design}))
  if(op==='fleet')return send(await fleet.status(true))
  if(op==='strategy'){
   stateRevision++
