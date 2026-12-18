@@ -145,3 +145,18 @@ test('Eén lokale geheugenopvraging voedt alle adviseurs én de lokale schrijver
  assert.equal(delivered,2)
  assert.equal(j.team.at(-1).name,'Developer')
 })
+
+test('Slim vraagt twee snelle adviezen voor Bahrein en behoudt het hele team voor grote opdrachten',()=>{
+ const j={task:'Wat is de ideale strategie in F1 26 voor Bahrein?'}
+ council.configure(j,{mode:'auto'})
+ const inventory={models:[...models,'Gemini 3.5 Flash-Lite']}
+ const team=council.organize(j,inventory,j.council).team
+ assert.deepEqual(team.map(a=>a.model),['Gemini','Gemini 3.5 Flash-Lite','gpt-6.1-sol'])
+ council.configure(j,{mode:'all'})
+ assert.equal(j.council.mode,'all')
+ for(const more of [{edit:true},{teamRequested:true},{task:'Vergelijk uitgebreid de verschillende strategieën.'},{media:['clip']}]){
+  const job={...j,...more}
+  council.configure(job,{mode:'auto'})
+  assert.equal(job.council.mode,'all')
+ }
+})
