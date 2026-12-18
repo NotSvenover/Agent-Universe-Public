@@ -758,13 +758,27 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  function learningPanel(){
   title.textContent='Universe verbeteren'
   if(Q('#learnLive'))return
-  box.innerHTML='<p>Zoek in openbare documentatie voor Roblox, websites, apps en games. Elke ronde onderzoekt ook technieken voor Universe zelf.</p>'+
-   '<div id="learnSetup"><label>Maximale duur in minuten<input id="learnMinutes" type="number" min="1" max="120" step="1" value="10"></label>'+
+  box.innerHTML='<p>Kies wat Universe deze ronde leert. Laat het veld leeg voor algemeen onderzoek.</p>'+
+   '<div id="learnSetup"><label for="learnTopics">Onderwerpen <span class="amTiny">· optioneel</span></label>'+
+   '<input id="learnTopics" type="text" autocomplete="off" maxlength="240" placeholder="Roblox pathfinding, CSS Grid" aria-describedby="learnTopicHint">'+
+   '<p id="learnTopicHint">Maximaal 6, gescheiden door komma’s. Gebruik openbare trefwoorden. Wikipedia kan je zoekterm ontvangen.</p>'+
+   '<div id="learnTags" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>'+
+   '<label>Maximale duur in minuten<input id="learnMinutes" type="number" min="1" max="120" step="1" value="10"></label>'+
    '<label class="amCheck"><input id="learnDesign" type="checkbox" checked>Websiteontwerp en appcode eerst</label><p>Vergelijk desktop en mobiel in Edge zonder aanmelding. Voor zichtbare stijlen worden openbare pagina’s en bestanden geladen. De laatste zes voorbeelden blijven tijdelijk zichtbaar.</p>'+
    '<label class="amCheck"><input id="learnImprove" type="checkbox" checked>Zoekcode verbeteren en testen</label>'+
    '<p>De zoekregels en lokale kennis worden bijgewerkt. Verbonden AI’s beoordelen openbare fragmenten binnen hun limieten. Modellen van dezelfde aanbieder wisselen elkaar af.</p></div>'+
    '<div id="learnBudget" class="amSub"></div>'+
    '<div id="learnLive" role="status">Status ophalen…</div><div class="amRow">'+button('researchStart','Start ronde','isLight','disabled')+button('researchStop','Stoppen','','hidden')+button('researchUndo','Vorige versie herstellen','','hidden')+'</div><div id="learnEvents"></div>'
+  const topics=Q('#learnTopics'),design=Q('#learnDesign')
+  topics.oninput=()=>{
+   const focused=!!topics.value.trim()
+   const parts=topics.value.split(/[,;]+/).map(x=>x.trim()).filter(Boolean)
+   Q('#learnTags').innerHTML=parts.slice(0,6).map(x=>'<span style="font-size:11px;color:#99f8d7;border:1px solid #214e40;background:#10241e;border-radius:5px;padding:4px 7px;overflow-wrap:anywhere">'+esc(x)+'</span>').join('')
+   topics.setCustomValidity(parts.length>6?'Kies maximaal zes onderwerpen.':'')
+   design.disabled=focused
+   design.closest('label').hidden=focused
+   design.closest('label').nextElementSibling.hidden=focused
+  }
   learningRequest('status')
  }
  function showReviewBudget(d){
@@ -789,7 +803,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const buttons=Array.from(box.querySelectorAll('[data-am^=research]'))
   if(key!=='status')buttons.forEach(b=>b.disabled=true)
   try{
-   const res=await fetch(url+'/action',{method:'POST',keepalive:key!=='status',body:JSON.stringify({op:'learning',key,limit,auto,id,codexOnce,items:{design:Q('#learnDesign')?.checked}})})
+   const res=await fetch(url+'/action',{method:'POST',keepalive:key!=='status',body:JSON.stringify({op:'learning',key,limit,auto,id,codexOnce,items:key==='start'?{design:Q('#learnDesign')?.checked,topics:Q('#learnTopics')?.value.trim()}:undefined})})
    const d=await res.json()
    if(serial!==learnSerial)return
    if(!res.ok||!d?.phase)throw Error(typeof d==='string'?d:'Nog geen verbinding met Verbeteren.')
@@ -799,11 +813,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    const left=Math.max(0,Math.ceil((d.end-Date.now())/1000))
    const until=d.end?new Date(d.end).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):''
    Q('#learnSetup').hidden=d.running
+   if(d.running&&d.topics?.length&&!Q('#learnTopics').value){Q('#learnTopics').value=d.topics.join(', ');Q('#learnTopics').oninput()}
    showReviewBudget(d)
    Q('[data-am="researchStart"]').hidden=d.running
    Q('[data-am="researchStop"]').hidden=!d.running
    Q('[data-am="researchUndo"]').hidden=!d.undo||d.running
    target.innerHTML='<h3>'+esc(d.phase)+(d.running?' · maximaal '+Math.floor(left/60)+'m '+left%60+'s':'')+'</h3>'+
+    (d.topics?.length?'<p><b>Onderwerpen</b> · '+esc(d.topics.join(' · '))+'</p>':'')+
     (d.running?'<p>'+(d.resumed?'Hervat · ':'')+'Tot '+until+' · Verversen kan gewoon.</p>':'')+
     '<p>'+d.checked+' gecontroleerd · '+d.added+' toegevoegd'+(d.updated?' · '+d.updated+' bijgewerkt':'')+' · '+d.failed+' onbruikbaar</p><p>'+d.total+' bronnen in geheugen · '+d.rules+' geteste regels · '+(d.reviews||0)+' beoordelingen</p>'
    Q('#learnEvents').innerHTML='<p>'+Object.entries(d.counts).map(([field,n])=>esc(field)+' '+n).join(' · ')+'</p>'+
@@ -1003,11 +1019,11 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    const {day,round}=Q('#learnBudget').dataset
    if(!day)return
    if(round)return learningRequest('allowCodex',day,round)
-   if(!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
+   if(!Q('#learnTopics').reportValidity()||!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
    return learningRequest('start',day)
   }
   if(op==='researchStart'){
-   if(!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
+   if(!Q('#learnTopics').reportValidity()||!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
    return learningRequest('start')
   }
   if(op==='followResearch')return close()

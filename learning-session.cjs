@@ -17,6 +17,7 @@ function create(dir,now){
   const {id,start,end,auto,design}=round
   const {checked,added,updated=0,failed,reviews=0}=status
   const marker={id,start,end,auto,design,reason,checked,added,updated,failed,reviews}
+  if(reason==='active'&&round.topics?.length)marker.topics=round.topics
   write(marker)
  }
  function read(){
@@ -27,6 +28,10 @@ function create(dir,now){
      value.start>now()||typeof value.auto!=='boolean'||typeof value.design!=='boolean'||
      !['active','stopped','finished','error','timeout','undone'].includes(value.reason)||
      ![value.checked,value.added,value.updated,value.failed,value.reviews].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Ongeldige voortgang')
+  if(value.topics!==undefined){
+   if(!Array.isArray(value.topics))throw Error('Ongeldig onderwerp')
+   value.topics=require('./learning-topics.cjs').parse(value.topics.join(','))
+  }
   return value
  }
  return {make,persist,read}

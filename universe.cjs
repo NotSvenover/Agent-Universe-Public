@@ -265,7 +265,7 @@ async function learningAction({key,limit,auto,items,codexOnce,id}){
   researchers.allow(id,codexOnce)
   return {...state,codex:researchers.status()}
  }
- const result=learning.action({key,limit,auto,design:items?.design})
+ const result=learning.action({key,limit,auto,design:items?.design,topics:items?.topics})
  if(key==='start'&&codexOnce)researchers.allow(result.id,codexOnce)
  return {...result,codex:researchers.status()}
 }
