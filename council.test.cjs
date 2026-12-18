@@ -1,0 +1,94 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const council=require('./council.cjs'),fleet=require('./fleet.cjs')
+const models=['gpt-6.2-sol','gpt-6.1-sol','gpt-6-luna','Gemini','GitHub Copilot','Qwen 3 4B','Gemma 3 4B']
+function make(t,ask,settings={}){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'council-')),root='a'.repeat(36),prefs=fleet.createPreferences(dir)
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const project=path.join(dir,'Projecten',root)
+ fs.mkdirSync(project,{recursive:true})
+ const j={id:'b'.repeat(36),rootId:root,task:'Geef de kleur van de mascotte.',project,created:Date.now(),...settings}
+ const jobs=[j,{id:root,task:'Kleurentest',project,state:'Klaar',team:[]}]
+ const meter={get:()=>({hold:false}),check:async()=>({hold:false})}
+ const c=council.create({dir,allJobs:()=>jobs,chat:require('./chat.cjs'),fleet:{prefs,status:async()=>({models})},files:{pathFor:()=>project},running:new Map(),save(){},checked:()=>ask,meter,images:()=>[],remember:()=>''})
+ council.configure(j,prefs.read(root));return {j,c,prefs,dir,project}
+}
+test('Iedereen werkt op één vraag, alleen het eindantwoord krijgt de gezamenlijke input',async t=>{
+ let n=0,peak=0,seen=[]
+ const {j,c}=make(t,async(m,p,s,dir,ro,plan,a)=>{
+  assert.ok(ro);seen.push(m)
+  if(a.stage===1){
+   peak=Math.max(peak,++n)
+   assert.doesNotMatch(p,/bijdrage van/)
+   await new Promise(r=>setTimeout(r,14));n--
+   if(m==='Gemini')throw Error('HTTP 429')
+   return 'bijdrage van '+m
+  }
+  assert.ok(p.includes('bijdrage van GitHub Copilot'))
+  assert.ok(p.includes('bijdrage van Qwen 3 4B'))
+  return 'De mascotte is paars.'
+ })
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(seen.length,models.length)
+ assert.equal(new Set(seen).size,models.length)
+ assert.ok(peak>=4)
+ assert.equal(j.team.at(-1).sources.length,5)
+ assert.equal(j.team.filter(a=>a.state==='Overgeslagen').length,1)
+ assert.equal(j.team.at(-1).result,'De mascotte is paars.')
+})
+test('Eén schrijver ontvangt de projectmap, adviseurs uitsluitend tekst',async t=>{
+ let count=0
+ const {j,c,project}=make(t,async(m,p,s,dir,ro,plan,a)=>{
+  if(dir){count++;assert.equal(dir,project);assert.equal(ro,false);assert.equal(a.stage,2)}
+  else assert.ok(ro)
+  return 'Klaar'
+ },{edit:true})
+ await c.run(j)
+ assert.equal(count,1)
+ assert.equal(j.state,'Klaar')
+})
+test('Codex-reserve laat de overige modellen en samenvatting doorwerken',async t=>{
+ const {j,c}=make(t,async(m,p,s)=>{
+  if(m.startsWith('gpt-'))throw Error('Codex-reserve')
+  return 'Het is groen.'
+ })
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(j.team.at(-1).model,'Gemini')
+ assert.equal(j.team.at(-1).result,'Het is groen.')
+})
+test('Bij een lege Codex-limiet kan de lokale schrijver echt een programma aanmaken',async t=>{
+ const {j,c,project}=make(t,async(m,p,s,dir,ro,plan,a)=>{
+  if(a.stage===1)return 'bouw een somfunctie'
+  if(m.startsWith('gpt-'))throw Error('quota exceeded')
+  assert.equal(plan,'write')
+  return JSON.stringify({files:[{path:'src/som.py',find:'',replace:'def som(a,b):\n return a + b\n'}]})
+ },{edit:true})
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(fs.readFileSync(path.join(project,'src/som.py'),'utf8'),'def som(a,b):\n return a + b\n')
+})
+test('Keuze werkt per project, offline sluit ook visuele cloudmodellen uit',t=>{
+ const {j,prefs,dir}=make(t,()=>{})
+ assert.equal(prefs.read(j.rootId).mode,'all')
+ prefs.set(j.rootId,{mode:'offline',access:'read',excluded:['Gemma 3 4B']})
+ const value=fleet.createPreferences(dir).read(j.rootId)
+ assert.equal(value.access,'read')
+ assert.equal(fleet.createPreferences(dir).read().mode,'all')
+ assert.deepEqual(council.organize(j,{models},value).team.map(a=>a.model),['Qwen 3 4B'])
+ assert.throws(()=>council.organize(j,{models},value,true))
+ assert.throws(()=>prefs.set(j.rootId,{mode:'test'}))
+})
+test('Leeg Copilot-quotum en Codex in reserve worden niet ingezet',()=>{
+ const r=fleet.describe({available:models,catalog:models,quota:{hold:true,windows:[{}],remaining:5,reserve:5},copilot:{chat:{hasQuota:false,remainingPercentage:0}},gemini:{models:['Gemini']},offline:[],extras:[]})
+ assert.deepEqual(r.models,['Gemini'])
+})
+test('Wachtrij houdt GPU en CPU uit elkaar en slaat geannuleerd werk over',async()=>{
+ const pool=require('./worker-pool.cjs').create(()=>2),ctrl=new AbortController(),taken=new Set()
+ const run=lane=>new Promise(resolve=>{assert.ok(!taken.has(lane));taken.add(lane);setTimeout(()=>{taken.delete(lane);resolve(lane)},25)})
+ const a=pool.submit(run,new AbortController().signal),b=pool.submit(run,new AbortController().signal),c=pool.submit(run,ctrl.signal);ctrl.abort()
+ await assert.rejects(c)
+ assert.deepEqual(await Promise.all([a,b]),[0,1])
+ assert.equal(pool.stats().waiting,0)
+})

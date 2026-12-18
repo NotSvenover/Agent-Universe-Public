@@ -38,12 +38,19 @@ async function sessions(){
 const pilot=()=>new Promise(resolve=>cp.execFile(process.execPath,[p.join(__dirname,'providers','limits.mjs')],{timeout:18000,windowsHide:true},(err,out)=>{
  try{resolve(err?null:JSON.parse(out))}catch{resolve(null)}
 }))
+let probe,checked=0
+function copilot(fresh=false){
+ if(!probe||Date.now()-checked>(fresh?5000:180000)){
+  checked=Date.now();probe=pilot()
+ }
+ return probe
+}
 let pending,at=0
 function limits(){
  if(!pending||Date.now()-at>180000){
   at=Date.now()
-  pending=Promise.all([sessions().catch(()=>null),pilot()]).then(([desktop,copilot])=>({desktop,copilot,at}))
+  pending=Promise.all([sessions().catch(()=>null),copilot()]).then(([desktop,copilot])=>({desktop,copilot,at}))
  }
  return pending
 }
-module.exports={limits,codexResult}
+module.exports={limits,codexResult,copilot}

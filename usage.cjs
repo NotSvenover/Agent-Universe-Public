@@ -25,10 +25,12 @@ function account(){
 }
 function parse(result,reserve){
  const limits=result?.rateLimitsByLimitId?.codex||result?.rateLimits
- const windows=[limits?.primary,limits?.secondary].map(item=>{
-  if(!item||!Number.isFinite(item.usedPercent)||item.usedPercent<0||item.usedPercent>100||!(item.windowDurationMins>0)||!(item.resetsAt*1000>Date.now()))throw Error('Onvolledige meting')
+ // The account may expose just one window. A supplied but invalid one is a failed reading.
+ const windows=[limits?.primary,limits?.secondary].filter(w=>w!=null).map(item=>{
+  if(!item||!Number.isFinite(item.usedPercent)||item.usedPercent<0||item.usedPercent>100||!Number.isFinite(item.windowDurationMins)||item.windowDurationMins<=0||!Number.isFinite(item.resetsAt)||item.resetsAt*1000<=Date.now())throw Error('Onvolledige meting')
   return {minutes:item.windowDurationMins,left:100-item.usedPercent,reset:item.resetsAt*1000}
  })
+ if(!windows.length)throw Error('Geen meetvenster')
  const remaining=Math.min(...windows.map(w=>w.left))
  const blocked=result.ordinaryUsageAllowed===false||limits.spendControlReached||limits.rateLimitReachedType
  const hard=!!blocked||remaining<=reserve
