@@ -1153,10 +1153,19 @@ function render(){
  if(a.result)$('#download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a.result],{type:'text/plain'}));link.download='Universe-'+(index+1)+'.md';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)}
 }
 function choose(v){panel(true);document.body.classList.remove('drawer');idle=null;document.body.classList.remove('wide');tab='chat';messagesKey='';demoStart=0;$('#demo').textContent='▷ Voorbeeld';id=v;index=0;$('#history').value=v;$('#msg').textContent='';render();$('aside').scrollTop=0;window.dispatchEvent(new Event('universe:project'))}
+let stateTag='',latestLoad=0
 async function load(){
- let s=await(await fetch(url+'/state')).text()
- $('#live').textContent='● Verbonden'
- if(previous===s){if(id){draw();tickMission()}return}
+ const seq=++latestLoad
+ const response=await fetch(url+'/state',stateTag?{headers:{'If-None-Match':stateTag}}:{})
+ const s=response.status===304?previous:await response.text()
+ if(seq!==latestLoad)return
+ if(!response.ok&&response.status!==304)throw Error('Projectgegevens ophalen mislukt.')
+ if($('#live').textContent!=='● Verbonden')$('#live').textContent='● Verbonden'
+ if(previous===s){
+  if(response.status!==304)stateTag=response.headers.get('etag')||''
+  if(id){if(!document.body.classList.contains('atlasMode'))draw();if(job()?.state==='Bezig')tickMission()}
+  return
+ }
  let d=JSON.parse(s),before=job()?.state;checkAlerts(d.jobs||[])
  $('#providers').hidden=!d.routing
  routeSettings=d;showRouting()
@@ -1169,7 +1178,7 @@ async function load(){
  if(job()?.state==='Bezig'&&(!job().team[index]||before!=='Bezig'))index=Math.max(0,job().team.findIndex(a=>a.state==='Bezig'));if(job()?.state==='Klaar'&&before!=='Klaar')index=job().team.length-1
  if(job()?.state==='Fout'&&before!=='Fout')index=job().team.findIndex(a=>a.state==='Fout')
  if(chatReady)sidebar();if(id||!previous){let scroll=$('aside').scrollTop;render();if(previous)$('aside').scrollTop=scroll}
- previous=s
+ previous=s;stateTag=response.headers.get('etag')||''
  window.dispatchEvent(new Event('universe:state'))
 }
 async function action(d){
@@ -1200,7 +1209,7 @@ function showRouting(){
 }
 $('#route').onchange=e=>action({op:'routing',id:rootOf(job())||'default',model:e.target.value})
 $('#refresh').onclick=async()=>{models=await(await fetch(url+'/models')).json();$('#found').textContent=(models.filter(m=>m.startsWith('Ollama · ')).length)+' lokale modellen gevonden';render()}
-async function poll(){try{await load()}catch{$('#live').textContent='Offline · laatste meting'}setTimeout(poll,1000)}
+async function poll(){try{await load()}catch{$('#live').textContent='Offline · laatste meting'}setTimeout(poll,document.hidden?6000:1000)}
 fetch(url+'/models').finally(poll)
 </script></html>
 
