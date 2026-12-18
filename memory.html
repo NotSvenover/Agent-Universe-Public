@@ -265,6 +265,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  shell.innerHTML=`
   <canvas id="amField" aria-hidden="true"></canvas>
   <canvas id="amInk" tabindex="0" role="img" aria-label="Geheugen in 3D. Sleep om te draaien, scrol om in te zoomen. Gebruik de pijltjes, plus, min of Home. Alle punten zijn ook beschikbaar onder Geheugen."></canvas>
+  <button hidden id="amResearchLive" data-am="learning" style="position:absolute;top:76px;left:50%;transform:translateX(-50%);z-index:3;max-width: min(54%,520px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#081820ed;color:#9fffe0;border:1px solid #307564;border-radius:12px;padding:8px 14px;cursor:pointer"></button>
   <div class="amBar">
    <button class="amHeading" data-am="brain" title="Overzicht herstellen">${icon('brain')}<span>Brein</span></button>
    <div class="spacer"></div>
@@ -330,6 +331,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  let displayReady=false
  let data={rows:[],links:[],disabled:[]},version=0,universe=true,revision='',view='',param='',historyStack=[]
  let selected='',scope='',role='',rows=[],groups=[],keys=new Map(),mode='brain',growing=false,filter='',pageSize=40
+ let learnTimer,learnSerial=0,researchRoles=[],researchInfo=''
  let temporaryPhoto='',flashTimer,liveNames=[],error='',query='',editing=false
  const settings={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,links:true}
  try{Object.assign(settings,JSON.parse(localStorage.getItem(confKey)||'{}'))}catch{}
@@ -435,6 +437,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const activeJobs=jobs.filter(j=>j.state==='Bezig'&&(!scope||scope===rootOf(j)))
   liveNames=activeJobs.flatMap(j=>j.team.filter(a=>a.state==='Bezig').map(a=>a.name))
   for(const j of activeJobs)for(const a of j.team)if(a.model!=='Universe'&&!counts.has(a.name))counts.set(a.name,0)
+  liveNames=[...new Set([...liveNames,...researchRoles])]
+  for(const name of researchRoles)if(!counts.has(name))counts.set(name,0)
   for(const name of history.keys())if(!counts.has(name))counts.set(name,0)
   const order=Object.keys(colours)
   groups=[...counts].map(([id,count])=>({id,count,work:history.get(id)||[],color:palette(id)[0],subtitle:palette(id)[1]}))
@@ -534,6 +538,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   reset();markNav()
  }
  function markNav(){
+  Q('#amResearchLive').hidden=!researchInfo||view==='learning'
   const current=({detail:'find',sources:'find',agent:'agents',level:'levels',form:'add'})[view]||view||'brain'
   for(const b of rail.querySelectorAll('.amNav')){
    if(b.dataset.am===current)b.setAttribute('aria-current','page')
@@ -661,7 +666,20 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  }
 
 
- let learnTimer,learnSerial=0
+
+ function showResearch(d){
+  const before=researchRoles.join('|'),was=!!researchInfo
+  const names=d.active||[]
+  researchRoles=d.running?[...new Set(names.map(s=>s.split(' · ')[0]))]:[]
+  researchInfo=d.running?[d.phase,...names,...(d.current||[])].join(' · '):''
+  const bar=Q('#amResearchLive')
+  bar.hidden=!d.running||view==='learning'
+  bar.title=researchInfo
+  bar.textContent=d.running?'● '+d.phase+' · '+d.checked+' bekeken · +'+d.added+' — '+(names[0]||d.current?.[0]||''):''
+  Q('#amLearn').style.color=d.running?'#79f8cc':''
+  if(before!==researchRoles.join('|'))update()
+  if(was&&!d.running)refresh(true)
+ }
  function designPreview(r){
   const palette=r.views?.[0]?.palette||r.palette||[]
   const colours=palette.filter(c=>/^#[0-9a-f]{6}$/i.test(c)).map(c=>'<span style="display:inline-block;width:25px;height:20px;margin-right:4px;border:1px solid #777;border-radius:4px;background:'+c+'" title="'+c+'"></span>').join('')
@@ -684,15 +702,18 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const serial=++learnSerial
   clearTimeout(learnTimer)
   const target=Q('#learnLive')
-  if(!target)return
-  const limit=Number(Q('#learnMinutes').value),auto=Q('#learnImprove').checked
+  if(!target&&key!=='status')return
+  const limit=Number(Q('#learnMinutes')?.value),auto=Q('#learnImprove')?.checked
   const buttons=Array.from(box.querySelectorAll('[data-am^=research]'))
   buttons.forEach(b=>b.disabled=true)
   try{
-   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'learning',key,limit,auto,items:{design:Q('#learnDesign').checked}})})
+   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'learning',key,limit,auto,items:{design:Q('#learnDesign')?.checked}})})
    const d=await res.json()
-   if(serial!==learnSerial||view!=='learning'||!target.isConnected)return
+   if(serial!==learnSerial)return
    if(!res.ok||!d?.phase)throw Error('Herstart Universe volledig om de verbeterstand te gebruiken.')
+   showResearch(d)
+   learnTimer=setTimeout(()=>learningRequest('status'),d.running?1000:12000)
+   if(view!=='learning'||!target?.isConnected)return
    const left=Math.max(0,Math.ceil((d.end-Date.now())/1000))
    Q('#learnSetup').hidden=d.running
    buttons[0].hidden=d.running;buttons[1].hidden=!d.running;buttons[2].hidden=!d.undo||d.running
@@ -704,9 +725,9 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
     (d.examples||[]).map(r=>'<div class="amSub"><h3>'+esc(r.title)+'</h3>'+designPreview(r)+'<p>'+esc(r.text)+'</p></div>').join('')+
     d.events.map(x=>'<p>'+esc(x)+'</p>').join('')+
     '<p>De ronde stopt eerder als alle bronnen aan bod kwamen. Herstellen draait de kennis en zoekregels van de laatste ronde terug.</p>'
-   if(d.running)learnTimer=setTimeout(()=>learningRequest('status'),1400)
-   if(key==='undo'||!d.running&&d.checked)await refresh(true)
-  }catch(e){target.textContent=e.message}
+   if(d.running)target.insertAdjacentHTML('beforeend',button('followResearch','Volg in brein'))
+   if(key==='undo')await refresh(true)
+  }catch(e){if(target)target.textContent=e.message;if(serial===learnSerial&&researchInfo)learnTimer=setTimeout(()=>learningRequest('status'),4000)}
   finally{buttons.forEach(b=>b.disabled=false)}
  }
  function renderCard(keep=false){
@@ -778,7 +799,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    box.innerHTML=`<div class="amMeta" style="--c:${c[0]}"><i class="amDot"></i>${c[1]}${param!=='Jij'?`<span class="amBadge">Level ${d.level}</span>`:''}</div>
     ${param!=='Jij'?`<div class="amReview">${stats.map(([label,n])=>`<div><b>${fmt(n)}</b>${label}</div>`).join('')}</div>
      <div class="amRow">${button(levels?'results':'proof',levels?'Alle bijdragen':'Bekijk bewijs')}${button('levels','Alle levels')}</div>`:''}
-    ${liveNames.includes(param)?`<h3>Nu bezig</h3>${jobs.filter(j=>!scope||scope===rootOf(j)).flatMap(j=>j.team.filter(a=>a.name===param&&a.state==='Bezig').map(a=>`<p>${esc(projectName(rootOf(j)))} · ${esc(a.model)}<br>${esc(a.message||a.role)}</p>`)).join('')}`:''}
+    ${liveNames.includes(param)?`<h3>Nu bezig</h3>${researchRoles.includes(param)?esc(researchInfo):""}${jobs.filter(j=>!scope||scope===rootOf(j)).flatMap(j=>j.team.filter(a=>a.name===param&&a.state==='Bezig').map(a=>`<p>${esc(projectName(rootOf(j)))} · ${esc(a.model)}<br>${esc(a.message||a.role)}</p>`)).join('')}`:''}
     ${levels?`<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next-d.good.length} tot level ${d.level+1}</div>${list(d.good,pageSize,'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length?`<h3>Moet beter</h3>${list(d.fix)}`:''}`:
      `${work.length?`<h3>Afgeronde stappen · ${fmt(work.length)}</h3>${work.slice(0,pageSize).map(w=>`<p>${esc(projectName(w.project))} · ${esc(w.model||'Lokaal')}<br><small>${esc(when(w.at))}</small></p>`).join('')}`:''}${items.length?`<h3>${fmt(items.length)} herinneringen</h3>${list(items)}`:'<p>Geen eigen kernpunten. Tussenadviezen blijven buiten het geheugen.</p>'}`}
     ${(levels?Math.max(d.good.length,d.fix.length):Math.max(items.length,work.length))>pageSize?button('more','Meer laden'):''}`
@@ -890,6 +911,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    if(!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
    return learningRequest('start')
   }
+  if(op==='followResearch')return close()
   if(op==='researchStop')return learningRequest('stop')
   if(op==='researchUndo')return learningRequest('undo')
   if(op==='grow')return growth(!growing)
@@ -975,6 +997,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  activate(sessionStorage.getItem('universe.screen')!=='missions')
  markNav()
  if(previous)refresh()
+ learningRequest('status')
 
 })()
 </script>
