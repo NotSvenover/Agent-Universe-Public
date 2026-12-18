@@ -3,7 +3,7 @@ const {spawn}=require('node:child_process'),lines=require('node:readline')
 const local=require('./local-ai.cjs'),desktop=require('./desktop.cjs'),measure=require('./measure.cjs')
 const variants=new Map([['Gemini','gemini-3.1-flash-lite'],['Gemini 3.5 Flash-Lite','gemini-3.5-flash-lite']])
 const codex=name=>typeof name==='string'&&name.startsWith('gpt-')
-const pilot='GitHub Copilot'
+const pilot='GitHub Copilot',pilotOptions=require('./copilot-models.cjs')
 const defaults={mode:'all',access:'always',excluded:[],interview:'auto'}
 function createPreferences(dir){
  const file=path.join(dir,'team-settings.json')
@@ -94,7 +94,8 @@ function describe({available,quota,gemini,copilot,offline,extras,catalog}){
  group('codex','Codex',!known?'Meting ontbreekt':quota.dayOnly?'Dagbudget beschermd':quota.hold?'Reserve actief':!cx.length?'Modellen niet bereikbaar':'Gekoppeld',known?quota.remaining+'% over · reserve '+quota.reserve+'%':'Verbinding controleren',cx,known&&!quota.hold)
  const q=copilot?.chat
  const hasCapacity=!!q&&(q.isUnlimitedEntitlement||q.hasQuota!==false&&q.remainingPercentage!==0&&(!q.entitlementRequests||q.usedRequests<q.entitlementRequests))
- group('pilot','Copilot',!q?'Aanmelding controleren':hasCapacity?'Gekoppeld':'Limiet bereikt',!q?'Aanmelden Copilot.cmd':q.isUnlimitedEntitlement?'Onbeperkt':Number.isFinite(q.remainingPercentage)?q.remainingPercentage+'% over':'Chat beschikbaar',q?[pilot]:[],hasCapacity)
+ const slots=pilotOptions.choices(copilot)
+ group('pilot','Copilot',!q?'Aanmelding controleren':!slots.length?'Geen gratis model':hasCapacity?'Gekoppeld':'Limiet bereikt',!q?'Aanmelden Copilot.cmd':q.isUnlimitedEntitlement?'Onbeperkt':Number.isFinite(q.remainingPercentage)?q.remainingPercentage+'% over':'Chat beschikbaar',slots,hasCapacity)
  group('gemini','Gemini',gemini.status,gemini.models.length+' van 2 Flash-Lite-modellen',gemini.models)
  group('local','Op deze pc',offline.length?'Geïnstalleerd':'Geen modellen',offline.length+' GGUF-modellen · geen cloudtegoed',offline)
  if(extras.length)group('ollama','Ollama','Geïnstalleerd','Lokale modellen',extras)
