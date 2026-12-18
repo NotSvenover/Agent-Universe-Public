@@ -147,16 +147,21 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    slots.push(index);used.add(index)
   }
+  let balance=slots.reduce((n,i)=>n+(core[i*3+2]<0?-1:1),0)
   for(const density of [2,4,8,16,32,64,128]){
-   const cells=new Map()
+   const cells=new Map(),opposite=new Map()
    for(let i=0;i<total;i++){
     const x=Math.floor(core[3*i]*density),y=Math.floor(core[3*i+1]*density)
     const key=x*4096+y
-    if(!cells.has(key)||used.has(i))cells.set(key,i)
+    if(used.has(i)){cells.set(key,i);continue}
+    if(!cells.has(key))cells.set(key,i)
+    if(core[i*3+2]>=0)opposite.set(key,i)
    }
-   for(const rim of [true,false])for(const [k,i] of cells){
+   for(const rim of [true,false])for(const [k,front] of cells){
+    if(used.has(front))continue
+    const i=balance<0?(opposite.get(k)??front):front
     if(used.has(i)||rim!==[1,-1,4096,-4096].some(d=>!cells.has(k+d)))continue
-    slots.push(i);used.add(i)
+    slots.push(i);used.add(i);balance+=core[i*3+2]<0?-1:1
    }
   }
   for(let i=0;i<total;i++)if(!used.has(i))slots.push(i)
