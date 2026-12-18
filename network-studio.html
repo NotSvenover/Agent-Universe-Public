@@ -240,8 +240,9 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   one:'Eén model krijgt de opdracht. Je kunt zelf kiezen welk model dat is.',
   offline:'Alleen de geselecteerde modellen op deze pc ontvangen de opdracht. Er is geen cloudtegoed nodig.'
  }
- const tones={codex:'#81efd1',gemini:'#8fb9ff',pilot:'#c0a3ff',local:'#ffc783',ollama:'#f3b77b',other:'#99a6b9'}
+ const tones={router:'#9adafa',codex:'#81efd1',gemini:'#8fb9ff',pilot:'#c0a3ff',local:'#ffc783',ollama:'#f3b77b',other:'#99a6b9'}
  const glyph={
+  router:'<path d="M3 12h4c6 0 6-7 12-7m0 14c-6 0-6-7-12-7m9-10 4 3-4 3m0 8 4 3-4 3"/>',
   codex:'<rect x="3" y="4" width="18" height="16" rx="4"/><path d="m7 9 3 3-3 3m6 0h4"/>',
   gemini:'<path d="M12 2c.9 6.4 3.6 9.1 10 10-6.4.9-9.1 3.6-10 10-.9-6.4-3.6-9.1-10-10 6.4-.9 9.1-3.6 10-10Z"/>',
   pilot:'<path d="M4 13v4l4 3h8l4-3v-4M2 12v4m20-4v4M5 8l2-4 5-1 5 1 2 4M12 9v1M7 15v1M17 15v1"/><rect x="4" y="7" width="7" height="5" rx="2"/><rect x="13" y="7" width="7" height="5" rx="2"/>',
@@ -262,7 +263,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
  let panel='overview',filter='',service='',target='',currentRoot='',snapshot=null,totals=null,limits=null
  let loading=false,writing=false,updated=0,stale=false
  const latestQuota=()=>currentQuota?.at>=(snapshot?.quota?.at||0)?currentQuota:snapshot?.quota||currentQuota||{}
- const modelName=m=>m==='Gemini'?'Gemini 3.1 Flash-Lite':String(m||'')
+ const modelName=m=>m?.startsWith('OpenRouter · ')?m.slice(13).replace(/:free$/,''):m==='GitHub Copilot'?'Copilot · Auto':m==='Gemini'?'Gemini 3.1 Flash-Lite':String(m||'')
  const families=()=>{
   const models=snapshot?.families||[]
   const all=models.map(x=>({...x,models:[...x.models]}))
@@ -273,11 +274,12 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    cx.enabled=!!q.windows?.length&&!q.hold
    cx.status=!q.windows?.length?'Meting ontbreekt':q.dayOnly?'Dagbudget beschermd':q.hold?'Reserve actief':'Gekoppeld'
   }
-  return all.filter(x=>x.id!=='ollama').sort((a,b)=>['codex','gemini','pilot','local'].indexOf(a.id)-['codex','gemini','pilot','local'].indexOf(b.id))
+  return all.filter(x=>x.id!=='ollama').sort((a,b)=>['codex','gemini','pilot','router','local'].indexOf(a.id)-['codex','gemini','pilot','router','local'].indexOf(b.id))
  }
  function groupName(m){
+  if(/^OpenRouter · /.test(m))return 'router'
   if(/^gpt-|^Codex/.test(m))return 'codex'
-  if(/^Gemini/.test(m))return 'gemini'
+  if(/^Gemini/.test(m)||m?.endsWith('· Google'))return 'gemini'
   if(/Copilot/.test(m))return 'pilot'
   if(/^(Ollama · |Qwen |Gemma |DeepSeek |Mistral )/.test(m))return 'local'
   return 'other'
@@ -293,7 +295,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
  function activeIn(f){return live().filter(a=>groupName(a.model)===f.id)}
  function available(f){
   const one=setting().mode==='one'?modeFor(currentRoot):'Hybride'
-  return !f.enabled||localOnly()&&f.id!=='local'?[]:f.models.filter(m=>!setting().excluded.includes(m)&&(one==='Hybride'||(one==='Codex'?f.id==='codex':one===m)))
+  return !f.enabled||localOnly()&&f.id!=='local'?[]:f.models.filter(m=>!f.paused?.includes(m)&&!setting().excluded.includes(m)&&(one==='Hybride'||(one==='Codex'?f.id==='codex':one===m)))
  }
  async function post(data){
   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify(data)})
@@ -319,6 +321,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    '<path d="M306 8v28m0 247v30M144 161h29m266 0h29" opacity=".28"/>'+
    '<path d="'+Array.from({length:120},(_,i)=>line(3*i,68,i%5?71:75)).join('')+'" opacity=".65"/></g>'
   const frame={codex:[190,257,22,44,219],gemini:[282,348,454,44,321],pilot:[102,168,22,210,141],local:[12,78,454,210,39]}
+  if(groups.some(f=>f.id==='router'))Object.assign(frame,{codex:[208,267,22,32,231],router:[159,201,22,127,180],pilot:[95,150,22,222,128]})
   for(const f of groups){
    const [a,b,x,y,base]=frame[f.id],col=tones[f.id],members=available(f),n=f.models.length
    const active=activeIn(f),on=f.enabled&&members.length>0,sub=active.length?active.length+' actief':!f.enabled?f.id==='local'?'Niet geladen':f.status==='Reserve actief'?'Reserve actief':'Niet inzetbaar':!members.length?'Uitgeschakeld':members.length+(members.length===1?' model':' modellen')
@@ -360,7 +363,8 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   switch(f.id){
    case 'codex':return [q.daily?fmt(q.daily.used)+' / 14% vandaag':fmt(q.remaining)+'% over',q.dayOnly?'Dagbudget beschermd · per opdracht beslissen':q.hold?'Reserve actief · andere diensten kunnen verder':q.windows.map(w=>(w.minutes===10080?'Week':w.minutes===300?'5 uur':w.minutes+' min')+' '+fmt(w.left)+'%').join('  ·  ')+'  ·  Reserve '+q.reserve+'%',q.daily?Math.min(100,q.daily.used/q.daily.limit*100):q.remaining]
    case 'pilot':return p?.unlimited?['Onbeperkt','Chat is beschikbaar']:[Number.isFinite(p?.left)?fmt(p.left)+'% over':'Gekoppeld',Number.isFinite(p?.max)?fmt(p.used)+' van '+fmt(p.max)+' chatverzoeken gebruikt':'Geen limiet ontvangen',p?.left]
-   case 'gemini':return [f.models.length+' gekoppeld',g.length?'Vandaag '+g.map(x=>fmt(x.rpd)).join(' en ')+' van 500 per model':'Daglimiet per model']
+   case 'router':return [f.models.length+' gratis',fmt(snapshot.free?.usage?.day)+' / 50 aanvragen in 24 uur']
+   case 'gemini':return [f.models.length-(f.paused?.length||0)+' beschikbaar',g.length?fmt(g.reduce((t,x)=>t+x.rpd,0))+' aanvragen vandaag · limieten per model':'Daglimiet per model']
    default:return [f.models.length+' lokaal','Geen cloudtegoed nodig']
   }
  }
@@ -390,14 +394,17 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    if(p){
     body+=metric('Beschikbaar',p.unlimited?'Onbeperkt':Number.isFinite(p.left)?fmt(p.left)+'%':'Onbekend')+
      (Number.isFinite(p.max)&&!p.unlimited?metric('Gebruikte chatverzoeken',fmt(p.used)+' / '+fmt(p.max)):'')+
-     (p.reset?metric('Reset',date(p.reset)):'')+'<small>De aanmelding en het chattegoed komen van GitHub Copilot. De limiet staat los van Codex.</small>'
+     (p.reset?metric('Reset',date(p.reset)):'')+'<small>Auto laat GitHub kiezen. Universe toont extra varianten alleen als Copilot ze voor dit account zonder meerkosten aanbiedt.</small>'
    }else body+='<small>Open Aanmelden Copilot.cmd in je Universe-map en vernieuw de verbindingen.</small>'
    body+='<a href="https://github.com/settings/billing" target="_blank" rel="noreferrer">Verbruik bij GitHub ↗</a>'
+  }else if(f.id==='router'){
+   const u=snapshot.free.usage
+   body+=metric('In de laatste 24 uur',fmt(u.day)+' / '+fmt(u.dayLimit))+metric('In de laatste minuut',fmt(u.minute)+' / '+fmt(u.minuteLimit))+'<small>Universe telt alleen lokale aanvragen. De aanbieder kan andere of strengere grenzen hanteren. Grok doet alleen mee als er een gratis variant is.</small>'
   }else if(f.id==='gemini'){
-   const gu=totals?.geminiUsage||[]
-   if(gu.length&&f.enabled)body+=gu.map(x=>'<div><strong>'+html(modelName(x.model))+'</strong>'+metric('Verzoeken per minuut',fmt(x.rpm)+' / 15')+
-    metric('Invoertokens per minuut',fmt(x.tpm)+' / 250.000')+metric('Verzoeken vandaag',fmt(x.rpd)+' / 500')+'</div>').join('')
-   body+='<small>Universe telt zijn eigen aanvragen op deze pc. De maxima komen uit je AI Studio-overzicht. Andere apps en wijzigingen bij Google kunnen verschil geven.</small>'+
+   const gu=(totals?.geminiUsage||[]).filter(x=>f.models.includes(x.model))
+   if(gu.length)body+=gu.map(x=>'<div><strong>'+html(modelName(x.model))+'</strong>'+(x.reason?'<small>'+html(x.reason)+(x.until>Date.now()?' · opnieuw vanaf '+clock(x.until):'')+'</small>':x.success?'<small>Antwoord ontvangen om '+clock(x.success)+'</small>':'')+metric('Verzoeken per minuut',fmt(x.rpm)+' / '+fmt(x.maxRpm))+
+    metric('Invoertokens per minuut',fmt(x.tpm)+' / '+fmt(x.maxTpm))+metric('Verzoeken vandaag',fmt(x.rpd)+' / '+fmt(x.maxRpd))+'</div>').join('')
+   body+='<small>Universe telt zijn eigen aanvragen op deze pc. De maxima volgen het ingestelde AI Studio-profiel. De daglimiet vernieuwt om middernacht in Californië. Andere apps en wijzigingen bij Google kunnen verschil geven.</small>'+
     '<a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days'+(limits?.project?'&amp;project='+encodeURIComponent(limits.project):'')+'" target="_blank" rel="noreferrer">Alle metingen in Google AI Studio ↗</a>'
   }else{
    body+=metric('Geïnstalleerd',f.models.length+' modellen')+
@@ -412,7 +419,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   if(!totals?.monthly)return
   const rows=totals.monthly.filter(r=>r.name!=='Codex (eerder)'),d=limits?.desktop
   const callCount=rows.reduce((n,r)=>n+(r.calls||0),0),counted=rows.reduce((n,r)=>n+(r.measured||0),0)
-  const items=[['codex','Codex'],['gemini','Gemini'],['pilot','Copilot'],['local','Lokaal'],['other','Overig']].map(([key,title])=>{
+  const items=[['codex','Codex'],['gemini','Google'],['pilot','Copilot'],['router','OpenRouter'],['local','Lokaal'],['other','Overig']].map(([key,title])=>{
    const part=rows.filter(r=>groupName(r.name)===key)
    return {key,title,tokens:part.reduce((n,r)=>n+(r.tokens||0),0),used:part.some(r=>r.calls),measured:part.some(r=>r.measured)}
   }).filter(x=>x.used||x.measured||x.key!=='other')
@@ -473,7 +480,38 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    '<div class="netBlock"><div class="netRow"><h3>Modellen</h3><button class="netTextBtn" data-attr="excluded" data-set="all">Alle selecteren</button></div>'+
    '<div class="netGroups">'+(picks||'<p class="netMuted">Modellen ophalen…</p>')+'</div><p class="netNote">Geselecteerde diensten kunnen je opdracht, relevante chatcontext, bestanden en bijdragen van andere modellen ontvangen. Kies Lokaal om de opdracht op deze pc te houden.</p></div></div>')
  }
+  function routerSummary(info){
+  if(!info)return
+  el('routerRemove').hidden=!info.connected
+  const txt=info.grok===true?'Grok gratis beschikbaar.':info.grok===false?'Grok heeft nu geen gratis variant.':'Gratis beschikbaarheid nog niet bevestigd.'
+  const number=Number.isInteger(info.available)?info.available+' gratis tekstmodellen gevonden. ':''
+  el('routerStatus').textContent=info.status+'. '+number+txt
+ }
+ async function setRouter(action){
+  const box=el('routerDetails'),note=el('routerNote')
+  const value=action==='save'?el('routerKey').value.trim():''
+  if(action==='save'&&(!value||!el('routerAccept').checked)){note.textContent='Vul je sleutel in en bevestig het delen van projectinformatie.';return}
+  if(action!=='check')el('routerKey').value=''
+  box.inert=true;note.textContent='Controleren…'
+  try{
+   if(action==='check'){
+    const data=await post({op:'freeCatalog'})
+    if(snapshot)snapshot.free=data
+    routerSummary(data)
+   }else{
+    await post({op:'freeAccess',key:value,approved:action==='save'})
+    el('routerAccept').checked=false
+    await refresh(true)
+   }
+   note.textContent=action==='remove'?'Losgekoppeld.':action==='save'?'Gratis modellen gekoppeld. Je kunt modellen per project selecteren onder Team.':'Aanbod gecontroleerd.'
+  }catch(e){note.textContent=e.message||'Koppeling controleren mislukt.'}
+  finally{box.inert=false}
+ }
+ el('routerSave').onclick=()=>setRouter('save')
+ el('routerCheck').onclick=()=>setRouter('check')
+ el('routerRemove').onclick=()=>setRouter('remove')
  function renderLinks(){
+  routerSummary(snapshot?.free)
   const list=families().map(f=>'<div class="netBlock netAccount">'+logo(f.id)+'<div><b>'+html(f.title)+'</b><small>'+html(f.status)+'</small></div><button data-provider="'+f.id+'">Details</button></div>').join('')
   paint('netAccounts',list||'<div class="netEmpty">Diensten controleren…</div>')
  }
@@ -586,7 +624,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
    change({excluded:[...excluded]})
   }
  })
- dash.addEventListener('close',()=>{warn('');el('gemKey').value='';el('cloudShow').closest('details').open=false})
+ dash.addEventListener('close',()=>{warn('');el('routerKey').value='';el('routerAccept').checked=false;el('gemKey').value='';el('cloudShow').closest('details').open=false})
  el('netRefresh').onclick=()=>refresh(true)
  close.onclick=()=>dash.close()
  window.openNetwork=(tab='overview',model='')=>{

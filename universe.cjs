@@ -7,6 +7,9 @@ let geminiKey=process.env.GEMINI_API_KEY||''
 if(!geminiKey)try{geminiKey=vault.read('gemini')}catch{console.warn('Gemini opnieuw koppelen')}
 delete process.env.GEMINI_API_KEY
 const localAI=require('./local-ai.cjs'),counters=localAI.counters(dir,()=>!!geminiKey)
+const copilotOptions=require('./copilot-models.cjs')
+const google=require('./google-models.cjs')
+const freeModels=require('./free-router.cjs'),router=freeModels.create(dir,vault,counters)
 const providers=require('./routing.cjs'),routing=providers.configure(dir)
 const models=['gpt-6.1-terra','gpt-6.1-sol','gpt-6-astra','gpt-6-sol','gpt-6-luna','gpt-5.6-luna',...desktop.extra,...providers.names],local='http://127.0.0.1:11434/api/'
 const roles=[['Commander','Maak een kort taakplan met concrete deelopdrachten voor het gekozen team.'],['Analist','Onderzoek aannames en vereisten. Markeer onzekerheden.'],['Developer','Lever een concrete technische oplossing en waar relevant werkende code.'],['Designer','Werk vormgeving, gebruikerservaring en creatieve keuzes uit.'],['Tester','Controleer de bijdragen kritisch en geef correcties. Maak onderscheid tussen uitgevoerde en voorgestelde tests.'],['Manager','Lever het volledige eindresultaat voor de gebruiker, verwerk correcties en behoud essentiële code.']]
@@ -30,19 +33,8 @@ if(previousJobs!==cleanJobs){fs.writeFileSync(file+'.redacted',cleanJobs);fs.ren
 function save(){stateRevision++;fs.writeFileSync(file+'.tmp',JSON.stringify(jobs));fs.renameSync(file+'.tmp',file);if(!process.env.UNIVERSE_DATA)try{require('./notes.cjs')(allJobs().map(j=>({...j,title:titles[j.id]||j.title})))}catch(e){console.warn('Obsidian',e.message)}}
 for(let j of jobs)if(['Bezig','Gepauzeerd'].includes(j.state)){j.state='Gepauzeerd';for(let a of j.team)if(a.state==='Bezig')a.state='Wacht'}
 async function executeModel(model,input,signal,project,review=false,images=[],retry=true){
- if(model==='Gemini'||model==='Gemini 3.5 Flash-Lite'){
- const variant=model==='Gemini'?'gemini-3.1-flash-lite':'gemini-3.5-flash-lite'
- const key=geminiKey
- if(!key)throw Error('Stel GEMINI_API_KEY in en herstart Universe.')
- const parts=[{text:input},...images.map(f=>({inlineData:{mimeType:'image/jpeg',data:fs.readFileSync(f).toString('base64')}}))]
- const recordInput=counters.beginGemini(model)
- const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+variant+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts}]}),signal})
- if(!r.ok)throw Error('Gemini HTTP '+r.status)
- const data=await r.json();recordInput(data.usageMetadata?.promptTokenCount);counters.tokens(model,data.usageMetadata?.totalTokenCount)
- const answer=data.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')
- if(!answer)throw Error('Geen antwoord van Gemini')
- return answer
- }
+ if(freeModels.idFor(model))return router.generate(model,input,signal)
+ if(google.variants.has(model))return google.generate({model,input,images,key:geminiKey,counters,signal})
  if(localAI.files[model])return localAI.generate(model,input,signal)
  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('CODEX_')))
  const flags=project?['--search','-a','never']:[]
@@ -52,13 +44,17 @@ async function executeModel(model,input,signal,project,review=false,images=[],re
  let r=await fetch(local+'generate',{method:'POST',signal,body:JSON.stringify({model:model.slice(9),prompt:input,stream:false})})
  let d=await r.json();counters.tokens(model,(d.prompt_eval_count||0)+(d.eval_count||0));if(!d.response)throw Error(d.error||'Geen antwoord');return d.response
  }
+ const pilot=copilotOptions.idFor(model)
+ if(!pilot&&model!=='Claude'&&!codexModel(model))throw Error('Geen uitvoerder voor dit model.')
+ const pilotFlags=pilot?copilotOptions.flags(model,await require('./measure.cjs').copilot()):[]
+ signal.throwIfAborted()
  return new Promise((ok,no)=>{
- let pilot=model==='GitHub Copilot',claude=model==='Claude',out='',err=''
+ let claude=model==='Claude',out='',err=''
  const modern=desktop.extra.includes(model)
  const cli=modern?desktop.exe:null
  if(modern&&!cli)throw Error('Codex is niet gevonden. Controleer de installatie en hervat de opdracht.')
  const statsFile=pilot?p.join(dir,'usage-'+uuid()+'.json'):null
- const c=spawn(pilot?providers.copilot:claude?p.join(require('os').homedir(),'.local/bin/claude.exe'):modern?cli:process.execPath,pilot?[...providers.args,'--usage-output-file',statsFile]:claude?['-p','--tools','','--strict-mcp-config','--no-session-persistence']:[...(modern?[]:[p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')]),...flags,'exec','--json','--ignore-user-config','--ephemeral','--skip-git-repo-check','-s',...permissions,'-m',model,...images.flatMap(path=>['-i',path]),'-'],{cwd:pilot||claude?cwd:project||cwd,env,windowsHide:true})
+ const c=spawn(pilot?providers.copilot:claude?p.join(require('os').homedir(),'.local/bin/claude.exe'):modern?cli:process.execPath,pilot?[...pilotFlags,...providers.args,'--usage-output-file',statsFile]:claude?['-p','--tools','','--strict-mcp-config','--no-session-persistence']:[...(modern?[]:[p.join(process.env.APPDATA,'npm/node_modules/@openai/codex/bin/codex.js')]),...flags,'exec','--json','--ignore-user-config','--ephemeral','--skip-git-repo-check','-s',...permissions,'-m',model,...images.flatMap(path=>['-i',path]),'-'],{cwd:pilot||claude?cwd:project||cwd,env,windowsHide:true})
  c.stdout.setEncoding('utf8').on('data',s=>out+=s);c.stderr.setEncoding('utf8').on('data',s=>err=(err+s).slice(-2000))
  c.on('error',err=>{
   if(modern&&retry&&err.code==='ENOENT'&&!signal?.aborted&&desktop.locate(true))
@@ -166,7 +162,7 @@ function checked(j){
 }
 const mix=require('./team.cjs')
 const answers=require('./answers.cjs')
-const fleet=require('./fleet.cjs').create({catalog:models,meter,key:()=>geminiKey,dir})
+const fleet=require('./fleet.cjs').create({catalog:models,meter,key:()=>geminiKey,dir,counters,router})
 const projectFiles=require('./project-files.cjs').create({base,dir,allJobs,chat,running,prefs:fleet.prefs})
 const collaboration=council.create({fleet,files:projectFiles,dir,allJobs,chat,running,save,checked,meter,
  images:j=>(j.media||[]).flatMap(media.frames),remember:j=>memoryFor(j,'')})
@@ -332,11 +328,18 @@ const server=http.createServer(async(req,res)=>{
   stateRevision++;return send(result)
  }
  if(['sources','propose','apply'].includes(op))return send(await workshop({op,id,task,model,key,items}))
+ if(op==='freeCatalog')return send(await router.status(true))
+ if(op==='freeAccess'){
+  const ok=await router.configure(key,approved)
+  fleet.invalidate()
+  return send(ok)
+ }
  if(op==='gemini'){
  if(key===''){vault.write('gemini','');geminiKey='';fleet.invalidate();return send(false)}
  if(typeof key!=='string'||!/^[-_A-Za-z0-9.]{20,250}$/.test(key))throw Error('Controleer je Gemini API-sleutel.')
- const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite',{headers:{'x-goog-api-key':key},signal:AbortSignal.timeout(12000)})
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=400',{headers:{'x-goog-api-key':key},redirect:'error',signal:AbortSignal.timeout(12000)})
  if(!r.ok)throw Error('Google kon deze sleutel niet bevestigen. HTTP '+r.status)
+ if(!google.available((await r.json()).models||[]).length)throw Error('Geen ondersteund tekstmodel voor deze sleutel.')
  vault.write('gemini',key);geminiKey=key;fleet.invalidate();return send(true)
  }
  if(op==='routing'){

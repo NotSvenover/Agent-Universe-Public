@@ -1,9 +1,9 @@
 const fs=require('node:fs'),path=require('node:path')
 const {spawn}=require('node:child_process'),lines=require('node:readline')
 const local=require('./local-ai.cjs'),desktop=require('./desktop.cjs'),measure=require('./measure.cjs')
-const variants=new Map([['Gemini','gemini-3.1-flash-lite'],['Gemini 3.5 Flash-Lite','gemini-3.5-flash-lite']])
+const googleModels=require('./google-models.cjs'),{variants}=googleModels
 const codex=name=>typeof name==='string'&&name.startsWith('gpt-')
-const pilot='GitHub Copilot'
+const pilot='GitHub Copilot',pilotOptions=require('./copilot-models.cjs')
 const defaults={mode:'all',access:'always',excluded:[],interview:'auto'}
 function createPreferences(dir){
  const file=path.join(dir,'team-settings.json')
@@ -74,7 +74,7 @@ async function google(key){
   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=400',{headers:{'x-goog-api-key':key},redirect:'error',signal:AbortSignal.timeout(7500)})
   if(!res.ok)return {status:[400,401,403].includes(res.status)?'Controleer sleutel':res.status===429?'Limiet bereikt':'Google onbereikbaar',models:[]}
   const entries=(await res.json()).models||[]
-  const models=[...variants].filter(([,id])=>entries.some(x=>x.name==='models/'+id&&x.supportedGenerationMethods?.includes('generateContent'))).map(([m])=>m)
+  const models=googleModels.available(entries)
   return {models,status:models.length?'Gekoppeld':'Geen ondersteund model'}
  }catch{return {status:'Google onbereikbaar',models:[]}}
 }
@@ -84,7 +84,7 @@ async function ollama(){
   return result.models.filter(m=>m.size>1000000&&!m.remote_model&&!m.remote_host&&!/cloud|embed/i.test(m.name)&&/^[\w.:\-\/]{1,90}$/.test(m.name)).map(m=>'Ollama · '+m.name)
  }catch{return []}
 }
-function describe({available,quota,gemini,copilot,offline,extras,catalog}){
+function describe({available,quota,gemini,copilot,offline,extras,catalog,googleUsage=[],free}){
  const families=[]
  function group(id,title,status,detail,models,enabled=true){
   families.push({id,title,status,detail,models,enabled:!!enabled&&models.length>0})
@@ -94,13 +94,18 @@ function describe({available,quota,gemini,copilot,offline,extras,catalog}){
  group('codex','Codex',!known?'Meting ontbreekt':quota.dayOnly?'Dagbudget beschermd':quota.hold?'Reserve actief':!cx.length?'Modellen niet bereikbaar':'Gekoppeld',known?quota.remaining+'% over · reserve '+quota.reserve+'%':'Verbinding controleren',cx,known&&!quota.hold)
  const q=copilot?.chat
  const hasCapacity=!!q&&(q.isUnlimitedEntitlement||q.hasQuota!==false&&q.remainingPercentage!==0&&(!q.entitlementRequests||q.usedRequests<q.entitlementRequests))
- group('pilot','Copilot',!q?'Aanmelding controleren':hasCapacity?'Gekoppeld':'Limiet bereikt',!q?'Aanmelden Copilot.cmd':q.isUnlimitedEntitlement?'Onbeperkt':Number.isFinite(q.remainingPercentage)?q.remainingPercentage+'% over':'Chat beschikbaar',q?[pilot]:[],hasCapacity)
- group('gemini','Gemini',gemini.status,gemini.models.length+' van 2 Flash-Lite-modellen',gemini.models)
+ const slots=pilotOptions.choices(copilot)
+ group('pilot','Copilot',!q?'Aanmelding controleren':!slots.length?'Geen gratis model':hasCapacity?'Gekoppeld':'Limiet bereikt',!q?'Aanmelden Copilot.cmd':q.isUnlimitedEntitlement?'Onbeperkt':Number.isFinite(q.remainingPercentage)?q.remainingPercentage+'% over':'Chat beschikbaar',slots,hasCapacity)
+ const rest=googleUsage.filter(x=>x.reason&&gemini.models.includes(x.model)).map(x=>x.model)
+ const ready=gemini.models.length-rest.length
+ group('gemini','Google',gemini.models.length&&!ready?'Tijdelijk gepauzeerd':gemini.status,ready+' van '+gemini.models.length+' modellen beschikbaar',gemini.models,ready>0)
+ families.at(-1).paused=rest
+ if(free?.connected)group('router','OpenRouter',free.status,'Alleen gratis tekstmodellen',free.models,!free.usage?.limited)
  group('local','Op deze pc',offline.length?'Geïnstalleerd':'Geen modellen',offline.length+' GGUF-modellen · geen cloudtegoed',offline)
  if(extras.length)group('ollama','Ollama','Geïnstalleerd','Lokale modellen',extras)
- return {families,models:families.filter(f=>f.enabled).flatMap(f=>f.models),quota,copilot:q?{left:q.remainingPercentage,used:q.usedRequests,max:q.entitlementRequests,reset:q.resetDate,unlimited:q.isUnlimitedEntitlement}:null,at:Date.now()}
+ return {families,free,models:families.filter(f=>f.enabled).flatMap(f=>f.models.filter(m=>!f.paused?.includes(m))),quota,copilot:q?{left:q.remainingPercentage,used:q.usedRequests,max:q.entitlementRequests,reset:q.resetDate,unlimited:q.isUnlimitedEntitlement}:null,at:Date.now()}
 }
-function create({catalog,meter,key,dir}){
+function create({catalog,meter,key,dir,counters,router}){
  const prefs=createPreferences(dir)
  let pending,at=0
  function invalidate(){pending=null}
@@ -110,8 +115,8 @@ function create({catalog,meter,key,dir}){
    at=Date.now()
    pending=Promise.all([listCodex(),google(key()),measure.copilot(fresh),ollama()]).then(([available,gemini,copilot,extras])=>({available,gemini,copilot,extras,at}))
   }
-  const [values,quota]=await Promise.all([pending,meter.check(fresh?1500:15000,j)])
-  return {...describe({...values,quota,offline:localModels(),catalog}),at:values.at,lanes:local.stats()}
+  const [values,quota,free]=await Promise.all([pending,meter.check(fresh?1500:15000,j),router?.status(fresh)])
+  return {...describe({...values,quota,free,offline:localModels(),catalog,googleUsage:counters?.geminiUsage()}),at:values.at,lanes:local.stats()}
  }
  return {status,prefs,invalidate}
 }
