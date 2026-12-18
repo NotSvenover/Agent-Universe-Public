@@ -194,7 +194,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
  html body.panelOpen main #sidePanel{position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0;border-radius:14px 14px 0 0}
 }
 </style><main><div id="projects" hidden><h3>PROJECTEN</h3><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek projecten" placeholder="Zoek project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button style="width:auto;padding:0 10px;font-size:12px" id="agentsSwitch" aria-pressed="false">Agents</button><button id="viewSwitch" title="Wissel tussen brein, galaxy, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
-<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Planning en samenvatting · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option value="Gemini">Gemini 3.1 Flash-Lite</option><option>Gemini 3.5 Flash-Lite</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
+<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Voorkeur voor één AI · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option value="Gemini">Gemini 3.1 Flash-Lite</option><option>Gemini 3.5 Flash-Lite</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
 <div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
 <div id="windows"></div>
 <div id="allUsage" style="border-top:1px solid #ffffff20;margin-top:12px;padding-top:12px" hidden>
@@ -210,7 +210,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 <div id="msg"></div><div id="edit">
 <label>Projectnaam<input id="blankName" maxlength="60" placeholder="Naam voor een lege projectchat"></label><button id="newBlank">＋ Project toevoegen</button><br><small>OF START MET EEN OPDRACHT</small><h2>Wat wil je maken?</h2>
 <textarea id="task" rows="4" maxlength="36000" placeholder="Bijv. Ontwerp een app voor mijn sportclub en schrijf de code voor de startpagina."></textarea>
-<div id="smartNote" class="policy"><b>Slimme modelkeuze</b><p>Luna voor lichte taken, 6.1 Sol voor code en 6.2 Sol voor moeilijkere code. Maximaal één specialist krijgt 6.3 Astra voor complex, essentieel werk.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">Bij starten krijgen de Codex-agents netwerktoegang en mogen ze in een nieuwe projectmap code uitvoeren, bestanden wijzigen en lokale pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen het kopje ‘Gedeeld met agents’ van deze missie wordt met de gekozen modellen gedeeld. Actieve agents maken hun stap af als je de limiet verlaagt.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een agent om zijn rol of model te wijzigen.</p>
+<div id="smartNote" class="policy"><b>AI-netwerk</b><p>De beschikbare modellen werken samen aan één resultaat.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">De gekozen diensten ontvangen je opdracht en relevante projectinhoud. Eén uitvoerder kan bestanden schrijven. Met Codex kan die ook tests uitvoeren en pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label hidden>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen de tekst onder ‘Gedeeld met agents’ wordt uit de Obsidian-notitie gelezen.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een agent om zijn rol of model te wijzigen.</p>
 <h3 id="agent"></h3>
 <div id="manual"><label>Naam<input id="name" maxlength="32"></label>
 
@@ -224,7 +224,7 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota){display:flex;flex-direction
 <form id="renameBox" hidden><input aria-label="Projectnaam" maxlength="60" required id="projectName"><button>Opslaan</button> <button type="button" id="cancelName">Annuleren</button></form>
 <div id="pendingQueue"></div><div id="dialog" role="log" aria-label="Projectgesprek"></div>
 <form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v,.txt,.md,.csv,.tsv,.json,.jsonl,.yaml,.yml,.xml,.log,.js,.cjs,.mjs,.ts,.jsx,.tsx,.py,.java,.cs,.cpp,.lua,.html,.css,.sql,.sh,.ps1,.pdf,.docx,.xlsx,.pptx,.srt,.vtt,.toml,.go,.rs,.php,.ini,.c,.h,.rb" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
-<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option><option value="self">Universe verbeteren</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Hybride stuurt tekst naar Gemini of Copilot, beelden naar Gemini of Codex. Geen wachtwoorden meesturen.</p></details></form>
+<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option><option value="self">Universe verbeteren</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Geselecteerde diensten ontvangen de relevante tekst. Alleen modellen met beeldondersteuning krijgen afbeeldingen. Geen wachtwoorden meesturen.</p></details></form>
 </div>
 <div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
 <!-- FreeSurfer fsaverage5 pial surfaces, Nilearn, rounded millimetres. See README. -->
@@ -652,8 +652,11 @@ $('#queueMsg').onclick=async()=>{
  if(staged(r).length){$('#chatNotice').textContent='Stuur bijlagen zodra de huidige opdracht is afgerond.';return}
  cancelVoice();$('#queueMsg').disabled=true
  try{
- const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'enqueue',id:r,items:[task],build:wantsChanges(task)})})
+ const build=wantsChanges(task)
+ if(!await projectDesk.permission(r,build)||focused!==r)return
+ const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'enqueue',id:r,items:[task],build,approved:build,...projectDesk.selected(r)})})
  if(!res.ok)throw Error(await res.json())
+ projectDesk.reset(r)
  if(focused===r&&$('#message').value.trim()===task){$('#message').value='';sessionStorage.removeItem(draftKey(r))}
  await load()
  }catch(e){$('#msg').textContent=e.message}finally{$('#queueMsg').disabled=false}
@@ -767,15 +770,15 @@ function missionPanel(j){
 }
 
 function limits(n){return [1,2,3,4,5].map(k=>'<option '+(k===n?'selected':'')+' value="'+k+'">'+k+' tegelijk</option>').join('')}
-function automatic(){return ready&&$('#access').value==='build'&&$('#mode').value==='auto'}
+function automatic(){return ready&&$('#mode').value==='auto'}
 let metering=false,currentQuota=null
 function quotaUI(){
  if(!metering)return
- if(chatReady&&job())$('#sendChat').disabled=(!selfRequest($('#message').value)&&(busy.includes(id)||['Bezig','Gepauzeerd'].includes(job().state)))||sendingRoots.has(focused)
+ if(chatReady&&job())$('#sendChat').disabled=(!selfRequest($('#message').value)&&(busy.includes(id)||['Bezig','Gepauzeerd','Wacht op jou'].includes(job().state)))||sendingRoots.has(focused)
  const q=currentQuota
  const codex=automatic()||team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model))
- $('#start').disabled=codex&&(!q||q.hold)&&!selfRequest($('#task').value.trim())
- if($('#resume'))$('#resume').disabled=busy.includes(id)||((!q||q.hold)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
+ $('#start').disabled=!automatic()&&codex&&(!q||q.hold)&&!selfRequest($('#task').value.trim())
+ if($('#resume'))$('#resume').disabled=busy.includes(id)||(!job()?.council&&(!q||q.hold)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
 }
 async function inspectQuota(op){
  try{
@@ -813,16 +816,19 @@ function enableMeter(){
 }
 
 function settings(){
- $('#automatic').hidden=!ready||$('#access').value!=='build'
- $('#pool').hidden=!automatic()
+ $('#automatic').hidden=!ready
+ $('#pool').hidden=!automatic()||$('#access').value!=='build'
  $('#permission').hidden=$('#access').value!=='build';$('#manual').hidden=automatic()
  $('#model').parentElement.hidden=automatic()
  $('#agent').hidden=automatic()
- $('#smartNote').hidden=!automatic();if(!models.includes('gpt-6.3-astra'))$('#smartNote p').textContent='Desktopmodellen niet beschikbaar. Luna, 6.1 Sol en 6 Astra worden gebruikt.'
+ $('#smartNote').hidden=!automatic()
+ const strategy=routeSettings.crew?.default?.mode||'all'
+ $('#smartNote b').textContent='AI-netwerk · '+({all:'Iedereen',offline:'Lokaal',auto:'Slim',one:'Eén AI'})[strategy]
+ $('#smartNote p').textContent=({all:'Alle beschikbare modellen leveren een bijdrage. Eén model verwerkt de resultaten.',offline:'Alleen modellen op deze computer werken mee.',auto:'De omvang van het team volgt uit de opdracht.',one:'Eén model verzorgt het resultaat.'})[strategy]
  $('#tip').hidden=automatic()
  $('#teamHead').hidden=automatic()
  $('#tip').textContent=automatic()?'De Commander kiest 2–5 specialisten. Kies een agent om het model te bekijken.':'Kies een ruimteschip om zijn rol of model te wijzigen.'
- $('#cost').textContent=automatic()?'7–10 modelaanroepen per missie':team.length+' modelaanroepen per missie'
+ $('#cost').textContent=automatic()?(strategy==='all'?'Iedereen gebruikt meer tijd en tegoed. Je kunt dit wijzigen in AI-netwerk.':'Kies je team in AI-netwerk.'):team.length+' modelaanroepen per missie'
 }
 function flow(j){
  if(j.legacy)return j.state==='Bezig'?'<p>Bedien de actieve missie vanuit het oorspronkelijke venster.</p>':''
@@ -909,7 +915,7 @@ function viewTab(){
  $('#thread').hidden=!active
  $('aside').classList.toggle('threadMode',show)
  $('#toAgent').classList.toggle('on',!show);$('#toChat').classList.toggle('on',show)
- $('#dialog').hidden=$('#composer').hidden=!show;$('#idleInfo').hidden=show
+ $('#dialog').hidden=!show;$('#composer').hidden=!show||job()?.state==='Wacht op jou';$('#idleInfo').hidden=show
  if(show&&messagesKey==='')$('#dialog').scrollTop=$('#dialog').scrollHeight
 }
 
@@ -920,9 +926,11 @@ function selfRequest(text){
 function wantsChanges(text){
  if($('#chatIntent').value==='ask')return false
  if($('#chatIntent').value==='edit')return true
- const t=text.trim().toLowerCase()
- if(!job()?.project||/^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|doe dit niet|do not change|don't change)\b/.test(t))return false
- return /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(t)||/^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren)[?.! ]*$/.test(t)
+ const t=text.trim().toLowerCase().replace(/^\/interview\b\s*/,'').replace(/^(?:(?:nou|oke|oké|ja|even|effe|hoi|hey|dus|graag|ehm|uhm|yo)[, ]+)+/,'').replace(/^ik wil (?:graag )?dat (?:je|jij) (?:even |effe )?/,'').replace(/\s+/g,' ')
+ if(!job()?.project||/^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet (?:aanpassen|wijzigen|bouwen|verwijderen|uitvoeren)|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|alleen advies|doe dit niet|do not change|don't change)\b/.test(t))return false
+ if(/\b(niet|nooit)\b/.test(t)&&!/(werkt|doet|gaat|lukt|kan) (?:nog steeds |nog |meer |het |weer )*niet/.test(t))return false
+ if(/\bik wil (?:graag )?dat (?:je|jij)\b/i.test(text)&&/\b(aanpast|maakt|fixt|toevoegt|verbetert|bouwt|verandert|herstelt|implementeert|schrijft|vervangt|ontwerpt|bijwerkt|opslaat|wijzigt|optimaliseert)\b[.!? ]*$/.test(t))return true
+ return /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(t)||/^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren|schrijven|vervangen|ontwerpen|bijwerken|opslaan|wijzigen|optimaliseren)[?.! ]*$/.test(t)
 }
 $('#chatIntent').onchange=()=>{hint();quotaUI()}
 $('#task').addEventListener('input',quotaUI)
@@ -1043,26 +1051,32 @@ function chatRender(){
  cancelVoice();hint()
  }
 
+ window.projectDesk?.controls(r)
  $('#threadName').textContent=projectName(r)
  $('#threadState').textContent=j.empty?'Nieuw':j.state
  $('#queueMsg').hidden=!j.project||(!busy.includes(j.id)&&!waiting.some(x=>x.root===r))
  $('#chatStop').hidden=j.legacy||j.state!=='Bezig'
- const list=threadJobs(r).filter(x=>!x.empty).reverse(),key=r+list.map(t=>t.id+t.state+t.team.map(a=>a.state).join()).join()
+ const list=threadJobs(r).filter(x=>!x.empty).reverse(),key=r+list.map(t=>t.id+t.state+(t.council?.phase||'')+t.team.map(a=>a.state+a.model).join()).join()
  if(key!==messagesKey){
  const d=$('#dialog'),atEnd=d.scrollHeight-d.scrollTop-d.clientHeight<60
  d.innerHTML=list.map(t=>{
  let time=new Date(t.created).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
  let answer=t.team.at(-1)?.result||t.team.find(a=>a.error)?.error||t.pauseReason||(t.state==='Bezig'?(t.team.filter(x=>x.state==='Bezig').map(x=>x.name).join(' + ')||'Agent')+' · bezig…'+(t.team.some(a=>a.state==='Klaar')?'\nAfgerond · '+t.team.filter(a=>a.state==='Klaar').map(a=>a.name).join(', '):''):t.state)
  let q=t.task.length>440?'<details><summary>Bekijk de opdracht</summary><p>'+esc(t.task)+'</p></details>':'<p>'+esc(t.task)+'</p>'
- return '<div class="turn mine" data-turn="'+t.id+'"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div><div class="turn" data-turn="'+t.id+'"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+t.team[0].model)+'</small><p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
+ const mine='<div class="turn mine" data-turn="'+t.id+'"><small>Jij · '+time+'</small>'+mediaSummary(t)+q+'</div>'
+ if(t.state==='Wacht op jou')return mine+(window.projectDesk?.intake(t)||'')
+ if(t.council&&t.state==='Bezig')answer=t.council.phase+'…'
+ return mine+'<div class="turn" data-turn="'+t.id+'"><small>'+esc(t.team.length>1?'Projectteam':(t.localReason?t.localReason+' · ':'')+(t.team[0]?.model||'Universe'))+'</small>'+(window.projectDesk?.trace(t)||'')+'<p>'+formatAnswer(answer)+'</p><button class="copyTurn" data-copy="'+t.id+'">Kopieer</button></div>'
  }).join('')
+ window.projectDesk?.attach(j)
  if(!list.length)d.innerHTML='<h2>Waar wil je aan werken?</h2><p>Stel een vraag of beschrijf wat je wilt laten bouwen.</p>'
  d.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.previousElementSibling.innerText);b.textContent='Gekopieerd ✓'})
  messagesKey=key
- if(switched||atEnd||list.length===1)d.scrollTop=d.scrollHeight
+ if(switched||atEnd||list.length===1){d.scrollTop=d.scrollHeight;$('#intakeStep')?.scrollIntoView({block:'start'})}
  }
- const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd'].includes(j.state)
- $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.hold?'Codex gepauzeerd · tekstvragen via lokale AI. Gebruik ☏ Gesprek tijdens lopende taken.':currentQuota?.reason||''))
+ if(j.state==='Wacht op jou')$('#composer').hidden=true
+ const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd','Wacht op jou'].includes(j.state)
+ $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.hold?'Codex gepauzeerd · de andere beschikbare modellen kunnen verder.':currentQuota?.reason||''))
  mediaRow();$('#sendChat').disabled=(blocked&&!selfRequest($('#message').value))||sendingRoots.has(r)
 }
 $('#searchProjects').oninput=sidebar
@@ -1103,15 +1117,16 @@ $('#composer').onsubmit=async e=>{
   if(staged(r).length){seen.set(r,'Verwijder de bijlage voor een lokale wijziging.');return}
   return openWorkshop(task.replace(/^\/universe(?:\s+|$)/i,''),true)
  }
- if(build&&currentQuota?.hold&&!staged(r).length)return openWorkshop(task)
+ if(!await projectDesk.permission(r,build)||focused!==r||sendingRoots.has(r))return
  cancelVoice();sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
  try{
-  const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments})}),next=await res.json()
-  if(!res.ok){if(build&&(await (await fetch(url+"/usage")).json()).hold)return openWorkshop(task);throw Error(next)}
+  const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments,approved:build,...projectDesk.selected(r)})}),next=await res.json()
+   if(!res.ok)throw Error(next)
+   projectDesk.reset(r)
   if(focused===r)$('#chatIntent').value='auto';pendingMedia.delete(r);if(sessionStorage.getItem(draftKey(r))?.trim()===task)sessionStorage.removeItem(draftKey(r))
   if(focused===r){if($('#message').value.trim()===task)$('#message').value='';$('#message').style.height='auto';hint()}
   await load()
-  if(focused===r&&jobs.some(t=>t.id===next)){id=next;index=0;tab='chat';render();$('#dialog').scrollTop=$('#dialog').scrollHeight}
+   if(focused===r&&jobs.some(t=>t.id===next)){id=next;index=0;tab='chat';render();$('#dialog').scrollTop=$('#dialog').scrollHeight;$('#intakeStep')?.scrollIntoView({block:'start'})}
  }catch(err){seen.set(r,err.message)}finally{preparing.delete(r);sendingRoots.delete(r);chatRender()}
 }
 
@@ -1168,7 +1183,12 @@ for(let k of ['name','role','model'])$('#'+k).oninput=e=>{team[index][k]=k==='mo
 $('#add').onclick=()=>{index=team.length-1;team.splice(index,0,{name:'Specialist',role:'Werk een eigen invalshoek uit.',model:models[0]});render()}
 $('#remove').onclick=()=>{team.splice(index,1);index=0;render()}
 $('#limit').innerHTML=limits(2);$('#mode').onchange=render;$('#access').onchange=()=>{$('#rights').hidden=$('#access').value!=='build';render()}
-$('#start').onclick=()=>selfRequest($('#task').value.trim())?openWorkshop($('#task').value.trim().replace(/^\/universe(?:\s+|$)/i,''),true):action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build:$('#access').value==='build',team,task:$('#task').value})
+$('#start').onclick=async()=>{
+ if(selfRequest($('#task').value.trim()))return openWorkshop($('#task').value.trim().replace(/^\/universe(?:\s+|$)/i,''),true)
+ const build=$('#access').value==='build'
+ if(!await projectDesk.permission('default',build))return
+ action({op:'start',auto:automatic(),limit:Number($('#limit').value),memory:$('#memory').checked,build,approved:build,team,task:$('#task').value})
+}
 let routeSettings={}
 function showRouting(){
  const mode=routeSettings.routes?.[rootOf(job())]||routeSettings.routing
