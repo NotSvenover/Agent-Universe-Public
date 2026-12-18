@@ -215,12 +215,13 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   return [originX+(x*m[0]+z*m[6])*size,originY+(x*m[1]+y*m[4]+z*m[7])*size,d]
  }
  function dust(){
+  const pointSize=current==='brain'?1.15:1
   const alpha=(matching||role||selection ? .48:1)*(growth ? .34+.66*limit/max(1,records.length):1)
   if(gl){
    gl.viewport(0,0,field.width,field.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)
    gl.uniformMatrix3fv(u.rotation,false,matrix);gl.uniform2f(u.size,width,height)
    gl.uniform2f(u.center,originX,originY);gl.uniform1f(u.scale,scale)
-   gl.uniform1f(u.phase,t);gl.uniform1f(u.pixel,ratio);gl.uniform1f(u.alpha,alpha*1.57)
+   gl.uniform1f(u.phase,t);gl.uniform1f(u.pixel,ratio*pointSize);gl.uniform1f(u.alpha,alpha*1.57)
    gl.drawArrays(gl.POINTS,0,detail<.68?Math.max(total,Math.floor(n*.72)):n)
   }else{
    const c=fallback
@@ -235,7 +236,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
     const d=x*m[2]+y*m[5]+z*m[8],r=scale*4/(4-.68*d)
     const px=originX+(x*m[0]+z*m[6])*r,py=originY+(x*m[1]+y*m[4]+z*m[7])*r
     if(px<0||py<0||px>width||py>height)continue
-    const w=clamp((.55+a*.95)*sqrt(s),.85,4)
+    const w=pointSize*clamp((.55+a*.95)*sqrt(s),.85,4)
     c.fillStyle=colors[i];c.globalAlpha=clamp(a*(.58+.39*d)*alpha,0,1)
     c.fillRect(px,py,w,w)
    }
