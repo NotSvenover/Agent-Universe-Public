@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.36.0
+
+Elke werknemer heeft een eigen kleurgebied. Een dunne contour laat het brein ook met weinig herinneringen zien. Het volume groeit met de opgeslagen kennis.
+
 ## v0.35.0
 
 De kennis in het brein is verdeeld over beide helften. De test controleert de verdeling bij 50, 242 en 500 herinneringen.
