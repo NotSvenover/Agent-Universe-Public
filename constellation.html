@@ -247,7 +247,9 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   return current==='brain'?points/(points+180):1
  }
  function dust(){
-  const pointSize=current==='brain'?1.15:1
+  const blur=current==='brain'?'blur(2.5px)':'none'
+  if(field.style.filter!==blur)field.style.filter=blur
+  const pointSize=current==='brain'?1.65:1
   const alpha=(current==='brain'?.13+.32*knowledgeFraction():1)*(matching||role||selection ? .48:1)*(growth ? .34+.66*limit/max(1,records.length):1)
   if(gl){
    gl.viewport(0,0,field.width,field.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)
@@ -311,7 +313,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  function tag(g,regions,dim){
   const compact=width<630||height<385,tx=g.x,ty=g.y
   if(!opt.labels)return
-  if(zoom>2.05&&role!==g.id&&!dim)return
+  if(zoom>2.05&&role!==g.id&&!dim&&!g.busy)return
   const color=g.color,name=g.id,sub=g.busy?'Actief':g.subtitle
   const size=compact?10:width>1360?13:12
   ctx.font='600 '+size+'px '+font
@@ -338,15 +340,22 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    ctx.textAlign='left'
    return
   }
+  // Keep the full name reachable when neighbouring sectors overlap.
+  for(let y=headRoom+24;y<height-88;y+=24)for(const x of [leftEdge+6,rightEdge-w-6]){
+   if(x<leftEdge||x+w>rightEdge||collide(x,y,w,20,regions))continue
+   const rect={left:x,top:y,right:x+w,bottom:y+20,item:g}
+   regions.push(rect);hud.push(rect)
+   path(tx,ty,x+w/2,y+10,x+w/2,y+10,color,.45,.8)
+   ctx.globalAlpha=.92;ctx.fillStyle='#080d17';ctx.fillRect(x,y,w,20)
+   ctx.fillStyle=color;ctx.textAlign='left';ctx.fillText(name,x+2,y+14)
+   return
+  }
  }
  function agent(g,regions){
   let x=g.x,y=g.y
   if(x<-45||x>width+45||y<-45||y>height+45)return
   const hi=hover===g||role===g.id||g.busy
-  if(!hi&&!g.count&&g.work?.length){
-   circle(x,y,3.8,g.color,role||matching ? .3:.84,g.color)
-   pins.push(g);return
-  }
+
   const dim=!!((role&&role!==g.id)||(matching&&!g.hits)||g.count&&!g.shown)
   const r=(width<600?8:10.4)+(hi?2:0)+g.z*1.35
   ctx.globalCompositeOperation='lighter'
@@ -430,7 +439,11 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    for(const p of peers)if(!candidates.includes(p))candidates.push(p)
   }
-  for(const g of agents)if(!growth||g.shown)agent(g,regions)
+  const priority=['Manager','Developer','Assistent','Assistant','Onderzoeker','Designer','Tester','Analist']
+  const score=g=>g.id===role?1000:g.busy?900:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
+  const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
+  const visible=agents.filter(g=>!growth||g.shown).sort((a,b)=>score(b)-score(a))
+  for(const [i,g] of visible.entries())if(i<capacity||g.busy||role===g.id)agent(g,regions)
   if(opt.labels&&(show>0||matching||main)){
    const openWidth=rightEdge-leftEdge,maxLabels=min(16,Math.round(openWidth*height/81000)+2),w=max(88,min(212,openWidth*.35))
    let used=0
