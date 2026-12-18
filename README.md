@@ -1,5 +1,53 @@
 # Agent Universe
 
+Agent Universe is een Windows-app waarin je per project kunt chatten, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. Je start de app op je eigen pc en bedient hem in je browser.
+
+**[Download de nieuwste versie voor Windows (ZIP)](https://github.com/NotSvenover/Agent-Universe-Public/archive/refs/heads/main.zip)** · [Bestaande installatie bijwerken](#bijwerken-op-windows) · [Hulp bij problemen](#hulp-bij-problemen)
+
+## Eerste installatie op Windows
+
+### 1. Installeer Node.js
+
+Download [Node.js voor Windows](https://nodejs.org/en/download) en kies de **LTS-versie van 24 of hoger**. Open het installatiebestand en volg de standaardstappen. Heb je al Node.js? Open een nieuw opdrachtpromptvenster en typ `node -v`. Begint de uitkomst met `v24.` of hoger, dan kun je verder.
+
+### 2. Pak de download uit
+
+1. Download de ZIP via de knop bovenaan. Op GitHub kan dit ook via **Code → Download ZIP**.
+2. Klik met rechts op de ZIP en kies **Alles uitpakken**. Kies een vaste map waarin je mag schrijven, bijvoorbeeld **Documenten → Universe**.
+3. Open de uitgepakte map en ga eventueel nog één map dieper tot je **Start Universe.cmd** en **Bijwerken.cmd** naast elkaar ziet. Windows verbergt soms de uitgang `.cmd`.
+
+### 3. Start Universe
+
+Dubbelklik op **Start Universe.cmd**. Laat het geminimaliseerde venster open. De browser opent vanzelf. Het adres begint met `http://127.0.0.1:` en hoort bij je eigen pc. Houd het volledige adres privé. Start een volgende keer weer met het startbestand.
+
+### 4. Kies één AI om te beginnen
+
+Het scherm kan zonder account openen. Voor een antwoord heb je minstens één werkend model nodig. De download bevat geen persoonlijke sleutels, accounts of lokale modelbestanden.
+
+**Eenvoudige route met Google Gemini**
+
+1. Maak bij [Google AI Studio](https://aistudio.google.com/apikey) een eigen API-sleutel voor een project zonder betaalde facturering. Controleer of je project gratis toegang heeft.
+2. Open **AI-netwerk → Koppelingen → Google Gemini koppelen**. Plak de sleutel in het sleutelveld en klik op **Koppelen**. Deel je sleutel nooit in een chat of op GitHub.
+3. Controleer bij **Overzicht** of Google beschikbaar is. Bij gebruik van Google kunnen je vraag, relevante projectcontext en geselecteerde bestanden naar Google gaan.
+
+Liever een andere dienst? Zie [Modellen koppelen](#modellen-koppelen). Je kunt ook lokale modellen gebruiken. Voor documenten, lokale GGUF-modellen of GitHub Copilot volg je eerst de extra stap hieronder.
+
+### 5. Stel je eerste vraag
+
+Klik op **Nieuw project**. Vul bij **Projectnaam** bijvoorbeeld **Mijn eerste project** in en klik op **Project toevoegen**. Open de chat en vraag bijvoorbeeld welke drie onderdelen een eenvoudige website nodig heeft. Onder **AI-netwerk → Activiteit** zie je wie antwoordt.
+
+Kies onder **AI-netwerk → Team** je voorkeur. **Iedereen** kan meerdere modellen tegelijk gebruiken en verbruikt daardoor sneller tegoed. Voor korte vragen is **Slim** een goed begin. Kies **Alleen lezen** als je voorlopig alleen advies wilt. Met **Altijd aanpassen** kan een bewerkopdracht bestanden in je project en gekoppelde werkmappen veranderen.
+
+### Extra onderdelen installeren
+
+Open in Verkenner de map met **Start Universe.cmd**. Typ `cmd` in de adresbalk van Verkenner en druk op Enter. Kopieer deze opdracht naar het geopende venster en druk op Enter.
+
+```bat
+npm ci --prefix providers
+```
+
+Wacht tot de opdracht klaar is. Voor GitHub Copilot dubbelklik je daarna op **Aanmelden Copilot.cmd** en volg je de aanmelding. Voor lokale GGUF-modellen moet je nog [modelbestanden toevoegen](#modellen-koppelen). Herstart Universe na de installatie.
+
 ## Bijwerken op Windows
 
 1. Laat taken afronden en sluit de toepassing, inclusief het bijbehorende servervenster.
