@@ -74,6 +74,19 @@ test('Installing the library while open invalidates the response cache and makes
  assert.equal(store.recall(jobs,turn,'',true),'')
  assert.equal(store.view(jobs).libraryCount,0)
 })
+test('An imported vault cannot crowd out freshly learned facts on the same subject',t=>{
+ const {dir,jobs}=fixture(t)
+ const rows=['old','new'].map((key,i)=>({key,type:'Bron',root:'@knowledge',at:Date.now()-50+i,
+  agent:'Analist',model:'Roblox',text:'Voorbeeld van opgeslagen voortgang '+key}))
+ const store=memory.create(dir,{rows:()=>rows,match:()=>['new','old']})
+ const q={id:'j0',task:'Hoe kan ik in Roblox geld opslaan?',memory:{action:'preview'}}
+ const first=store.action(jobs,q)
+ assert.equal(first[0].key,'new')
+ assert.equal(first.length,2)
+ assert.match(first[1].text,/DataStore/)
+ store.action(jobs,{id:'@knowledge',key:'new',memory:{action:'hidden',value:true}})
+ assert.equal(store.action(jobs,q)[0].key,'old')
+})
 test('Invalid paths, unsanitized fields or unknown roles disable only the optional collection',t=>{
  for(const change of [{path:'LihFolk Vault V2/../Test.md'},{facts:['password: xxxxxxxxxx']},{title:'<script>mock'},{agent:'Unknown'}]){
   const {store,jobs}=fixture(t,change)
