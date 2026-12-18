@@ -15,6 +15,11 @@ test('Hersenen verdelen echte herinneringen over beide kanten',()=>{
  const map=territories(rows),reverse=territories(rows.slice().reverse())
  assert.equal(new Set(map.values()).size,242)
  for(const row of rows)assert.equal(map.get(row.key),reverse.get(row.key))
+ const prior=new Map([...map].map(([key,pos])=>[key,{pos}]))
+ const extra={key:'00-new',agent:'B'}
+ const grown=territories([extra,...rows],prior)
+ assert.equal(new Set(grown.values()).size,243)
+ assert.ok(rows.filter(r=>grown.get(r.key)===map.get(r.key)).length>=240)
  const xs=name=>rows.filter(r=>r.agent===name).map(r=>core[map.get(r.key)*3])
  assert.ok(Math.max(...xs('A'))<=Math.min(...xs('B')))
  // A skewed population must not collapse every colour into long depth columns.

@@ -46,6 +46,34 @@ test('Global references can be hidden, restored and pinned, but not edited from 
  change('hidden',false);assert.equal(ask('Roblox dataStoreService').length,1)
  change('enable',false,'j0');assert.equal(ask('Roblox dataStoreService').length,0)
 })
+test('Installing the library while open invalidates the response cache and makes facts available at once',t=>{
+ const {dir,jobs}=fixture(t),file=path.join(dir,'roblox-vault.json')
+ const raw=fs.readFileSync(file,'utf8')
+ fs.unlinkSync(file)
+ const store=memory.create(dir),initial=store.revision
+ const turn={id:'ask',rootId:'j0',created:Date.now(),task:'Hoe bewaar ik de voortgang van Roblox spelers met DataStoreService?'}
+ assert.equal(store.recall(jobs,turn,'',true),'')
+ fs.writeFileSync(file,raw)
+ assert.ok(store.revision>initial)
+ assert.match(store.recall([...jobs,turn],turn,'',true),/DataStoreService/)
+ const view=store.view([...jobs,turn])
+ assert.equal(view.libraryCount,2)
+ const warm=store.view([...jobs,turn],view.libraryVersion)
+ assert.equal(warm.rows.length,0)
+ assert.deepEqual(warm.libraryFlags,[[view.rows[0].key,false,false,1]])
+ const prior=store.revision
+ fs.writeFileSync(file,raw.slice(0,200))
+ assert.ok(store.revision>prior)
+ assert.match(store.view(jobs).libraryError,/vorige versie/)
+ assert.equal(store.view(jobs).libraryCount,2)
+ fs.writeFileSync(file,raw.replace('voortgang over meerdere sessies','voortgang tussen spellen'))
+ assert.equal(store.view(jobs).libraryError,undefined)
+ assert.equal(store.view(jobs,view.libraryVersion).rows.length,2)
+ assert.match(store.recall(jobs,turn,'',true),/tussen spellen/)
+ fs.unlinkSync(file)
+ assert.equal(store.recall(jobs,turn,'',true),'')
+ assert.equal(store.view(jobs).libraryCount,0)
+})
 test('Invalid paths, unsanitized fields or unknown roles disable only the optional collection',t=>{
  for(const change of [{path:'LihFolk Vault V2/../Test.md'},{facts:['password: xxxxxxxxxx']},{title:'<script>mock'},{agent:'Unknown'}]){
   const {store,jobs}=fixture(t,change)

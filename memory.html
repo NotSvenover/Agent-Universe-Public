@@ -86,6 +86,10 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 #atlasShell .amAgent.busy i{box-shadow:0 0 12px 2px var(--c)}
 #atlasShell .amAgent[aria-pressed=false]:has(~[aria-pressed=true]),#atlasShell [aria-pressed=true]~.amAgent{opacity:.62}
 #atlasShell .amLegendFoot{border-top:1px solid var(--amLine);padding:12px 0 0;margin-top:9px}
+#atlasShell #amArrival{position:absolute;left:50%;bottom:88px;z-index:6;transform:translateX(-50%);max-width:80%;background:#0b1c19f7;color:#b1ffe2;border:1px solid #68e3b962;padding:9px 16px;border-radius:22px;font:550 12px var(--am);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 24px #0008}
+#atlasShell #amArrival:hover{background:#18352c;border-color:#84e4bf}
+#atlasShell:has(#amCard:not([hidden]),#amPlayback:not([hidden]),#amFlash:not([hidden])) #amArrival{display:none}
+#atlasShell #amRecent{color:var(--amHi);font-size:12px;padding:4px 0}
 #amCount{color:#dfe0e5;font-size:12px}
 #atlasShell .amFloor{bottom:22px;min-height:38px;z-index:4;justify-content:space-between}
 #atlasShell .amForms,#atlasShell .amAsk,#atlasShell .amTools{display:flex;gap:clamp(14px,2.1cqw,36px);align-items:center}
@@ -285,7 +289,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   <div class="amLegend">
    <button class="amScope" id="amScope" data-am="scope"><span>Alle projecten</span>${icon('down')}</button>
    <div class="amTiny" style="padding:3px 0 8px" id="amGrowthCount"></div><div id="amAgents"></div>
-   <div class="amLegendFoot amTiny"><div id="amCount"></div><div id="amHint">Groter bij vaker gebruik.</div></div>
+   <div class="amLegendFoot amTiny"><div id="amCount"></div><button hidden id="amRecent" data-am="recent"></button><div id="amHint">Groter bij vaker gebruik.</div></div>
   </div>
   <div class="amTools">
    <div id="amFactor" hidden></div>
@@ -297,6 +301,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   </div>
   <div id="amPlayback" hidden><div class="amRow"><span></span><button data-am="playback" id="amPause">Pauze</button></div><input type="range" min="0" max="1000" value="0" aria-label="Groeimoment"></div>
   <div id="amEmpty" hidden></div><div id="amTip" hidden></div>
+  <button id="amArrival" type="button" hidden aria-live="polite" data-am="recent"></button>
   <div id="amFlash" hidden role="status"></div>
   <div class="amSearchList" id="amMatches" hidden></div>
   <div id="amCard" class="amPanel" hidden role="region" aria-labelledby="amPanelTitle">
@@ -337,14 +342,15 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  const date=t=>new Date(t).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'2-digit'})
  const when=t=>new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
  const confKey='universe.atlas.preferences'
- let displayReady=false
+ const seenPoints=new Set(),newPoints=new Set()
+ let displayReady=false,arrivalTimer
  let data={rows:[],links:[],disabled:[]},version=0,universe=true,revision='',view='',param='',historyStack=[]
  let selected='',scope='',role='',rows=[],groups=[],keys=new Map(),mode='brain',growing=false,filter='',pageSize=40
  let learnTimer,learnSerial=0,researchRoles=[],researchInfo=''
  let temporaryPhoto='',flashTimer,liveNames=[],error='',query='',editing=false
  const settings={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,links:true}
  try{Object.assign(settings,JSON.parse(localStorage.getItem(confKey)||'{}'))}catch{}
- const clampSize=n=>Number.isFinite(n)?Math.min(1.15,Math.max(.45,n)):1
+ const clampSize=n=>Number.isFinite(n)?Math.min(1.15,Math.max(.45,n)):.82
  settings.pointSize=clampSize(settings.pointSize)
  const scene=createAtlasScene({
   field:Q('#amField'),overlay:Q('#amInk'),pick:item=>{
@@ -430,7 +436,17 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    b.onclick=()=>{activate(true);open('sources',turn.dataset.turn)}
   }
  }
- function update(){
+ function recentChanges(incoming){
+  const born=new Set()
+  for(const row of incoming){
+   if(displayReady&&!row.hidden&&!seenPoints.has(row.key)){
+    born.add(row.key);newPoints.add(row.key)
+   }
+   seenPoints.add(row.key)
+  }
+  return born
+ }
+ function update(born){
   if(scope&&!rootJob(scope))scope=''
   if(growing)stopGrowth()
   rows=data.rows.filter(r=>!r.hidden&&(!scope||r.root===scope||r.type==='Bron'&&!data.disabled.includes(scope)))
@@ -476,7 +492,18 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    g.work.sort((a,b)=>b.at-a.at)
    g.label=g.work.length?fmt(g.work.length)+(g.work.length===1?' stap':' stappen')+' · '+fmt(g.count)+' in geheugen':g.subtitle
   }
-  scene.update(rows,groups,edges);scene.activity(liveNames)
+  scene.update(rows,groups,edges,born);scene.activity(liveNames)
+  const recent=Q('#amRecent'),arrival=Q('#amArrival'),added=rows.filter(r=>newPoints.has(r.key))
+  recent.hidden=!added.length
+  recent.textContent='+'+fmt(added.length)+' deze sessie'
+  const fresh=born?.size?added.filter(r=>born.has(r.key)):[]
+  if(fresh.length){
+   const last=fresh.at(-1)
+   clearTimeout(arrivalTimer)
+   arrival.textContent=fresh.length===1?'Nieuw · '+last.agent+' · '+excerpt(last.text,44):'+'+fmt(fresh.length)+' nieuwe herinneringen · Bekijken'
+   arrival.hidden=false
+   arrivalTimer=setTimeout(()=>arrival.hidden=true,6500)
+  }else if(!added.length)arrival.hidden=true
   legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.label}</small></span><em>${g.work.length?'':fmt(g.count)}</em></button>`).join('')
   Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
   Q('#amGrowthCount').textContent=fmt(groups.length)+' rollen · '+fmt(rows.length)+' kernpunten'
@@ -495,10 +522,17 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(!force&&next===revision){decorate();return}
   const v=++version
   try{
-   const res=await fetch(url+'/atlas')
+   const prior=data
+   const res=await fetch(url+'/atlas',prior.libraryVersion?{headers:{'X-Library-Version':prior.libraryVersion}}:{})
    if(!res.ok)throw Error('Start Universe opnieuw om het geheugen te laden.')
    const d=await res.json()
    if(v!==version)return
+   if(d.libraryFlags){
+    const flags=new Map(d.libraryFlags.map(([key,hidden,pinned,used])=>[key,{hidden,pinned,used}]))
+    for(const row of prior.rows)if(row.library)d.rows.push({...row,...(flags.get(row.key)||{hidden:false,pinned:false,used:0})})
+    d.rows.sort((a,b)=>a.at-b.at)
+   }
+   const born=recentChanges(d.rows)
    data=d;revision=next;error=''
    if(!displayReady){
     displayReady=true
@@ -508,7 +542,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    }
    if(d.libraryError)notify(d.libraryError)
    if(d.error)notify('Notities zijn onleesbaar. Je gesprekken blijven beschikbaar.')
-   update()
+   update(born)
   }catch(e){if(v===version){error=e.message;empty.hidden=false;empty.innerHTML=`<b>Geheugen niet geladen</b><p>${esc(error)}</p>${button('reload','Opnieuw laden')}`}}
  }
  async function mutate(action,row,options={},task){
@@ -582,7 +616,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   box.scrollTop=state.scroll
  }
  function results(){
-  const source=filter==='hidden'?data.rows.filter(r=>r.hidden&&(!scope||scope===r.root||r.root==='@knowledge')):rows.filter(r=>!filter||(filter==='roblox'?r.library==='roblox':filter==='pins'?r.pinned:filter==='notes'?r.note:filter==='used'?r.used:filter==='good'?r.review==='good':true))
+  const source=filter==='hidden'?data.rows.filter(r=>r.hidden&&(!scope||scope===r.root||r.root==='@knowledge')):rows.filter(r=>!filter||(filter==='recent'?newPoints.has(r.key):filter==='roblox'?r.library==='roblox':filter==='pins'?r.pinned:filter==='notes'?r.note:filter==='used'?r.used:filter==='good'?r.review==='good':true))
   const found=search(query,source)
   Q('#amResults').innerHTML=`<div class="amTiny">${fmt(found.length)} resultaten</div>`+list(found)+(found.length>pageSize?button('more','Meer laden'):'')
   scene.filter('',query||filter?new Set(found.map(r=>r.key)):null)
@@ -615,7 +649,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    ${jobs.length?projectSelect()+check('enabled','Oude context meegeven',true):'<p>Maak eerst een project.</p>'}
    <p>Universe kiest lokaal maximaal drie kernpunten per eindantwoord. Je vragen komen niet in het brein. Voor een vervolgvraag mogen de gekozen modellen de laatste drie afgeronde berichten met hun antwoorden uit hetzelfde project kort teruglezen. Relevante oudere kernpunten gaan alleen mee als dit geheugen aanstaat.</p>
    <p>Een vastgezette notitie krijgt voorrang. Afbeeldingen in het geheugen blijven lokaal. Alleen hun beschrijving kan meegaan.</p></div>
-   <div class="amSub"><h3>Zo werkt het brein</h3><p>Een helder punt opent een kernpunt of een eigen notitie. Maximaal twee concrete bevindingen van andere agents kunnen erbij komen. Gewone vragen blijven buiten het geheugen. Alleen echte herinneringen vormen het model. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
+   <div class="amSub"><h3>Zo werkt het brein</h3><p>Een helder punt opent een kernpunt of een eigen notitie. Maximaal twee concrete bevindingen van andere agents kunnen erbij komen. Gewone vragen blijven buiten het geheugen. Alleen echte herinneringen vormen het model. Een nieuwe herinnering licht vier seconden op. Je vindt alle nieuwe punten via Geheugen → Nieuw sinds openen. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
    <p>Sleep om te draaien. Zoom met je muiswiel of met twee vingers. Na het inzoomen kun je het beeld verschuiven. Met Home ga je terug.</p>
    ${button('missions','Eerdere weergaven')}</div>`
   if(Q('#amFor')){
@@ -774,7 +808,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(view==='find'){
    title.textContent='Geheugen'
    box.innerHTML=`<input type="search" id="amFind" placeholder="Zoek een woord, agent of project" aria-label="Zoeken" maxlength="160" autocomplete="off">
-    <select id="amFilter" aria-label="Soort herinnering"><option value="">Alles</option>${data.libraryCount?`<option value="roblox">Roblox · LihFolk (${fmt(data.libraryCount)})</option>`:''}<option value="notes">Eigen notities</option><option value="pins">Vastgezet</option><option value="used">Eerder gebruikt</option><option value="good">Goedgekeurd</option><option value="hidden">Verborgen</option></select>
+    <select id="amFilter" aria-label="Soort herinnering"><option value="">Alles</option><option value="recent">Nieuw sinds openen</option>${data.libraryCount?`<option value="roblox">Roblox · LihFolk (${fmt(data.libraryCount)})</option>`:''}<option value="notes">Eigen notities</option><option value="pins">Vastgezet</option><option value="used">Eerder gebruikt</option><option value="good">Goedgekeurd</option><option value="hidden">Verborgen</option></select>
     <div class="amRow">${button('add','+ Notitie')}${button('picture','+ Foto')}${button('test','Test geheugen')}</div>
     <div style="margin-top:8px">${button('scope',esc(scope?excerpt(projectName(scope),25):'Alle projecten')+' ▾')}</div>
     <div id="amResults" class="amSub"></div>`
@@ -951,6 +985,10 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(op==='plus'||op==='minus')return scene.magnify(op==='plus'?1.38:.725)
   if(op==='close')return close()
   if(op==='back')return back()
+  if(op==='recent'){
+   Q('#amArrival').hidden=true
+   query='';filter='recent';open('find');return
+  }
   if(op==='reload')return refresh(true)
   if(op==='more'){pageSize+=40;if(view==='find')results();else renderCard(true);return}
   if(op==='test'){open('test');return}

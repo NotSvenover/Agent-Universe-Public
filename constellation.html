@@ -224,7 +224,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   ids.sort((a,b)=>mesh[3*a+axis]-mesh[3*b+axis]||a-b)
   return {mid,cut}
  }
- function territories(data){
+ function territories(data,previous=new Map()){
   const buckets=new Map(),positions=new Map(),points=brainSlots()
   for(const row of data){
    if(!buckets.has(row.agent))buckets.set(row.agent,[])
@@ -234,7 +234,18 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(!names.length)return
    if(names.length===1){
     const rows=buckets.get(names[0]).sort((a,b)=>a.key.localeCompare(b.key))
-    ids.sort((a,b)=>a-b).forEach((id,i)=>positions.set(rows[i].key,id))
+    // Keep occupied slots whenever the new colour boundary still contains them.
+    const available=new Map()
+    for(const id of ids)available.set(id,(available.get(id)||0)+1)
+    for(const {key} of rows){
+     const old=previous.get(key)?.pos
+     if(!available.get(old))continue
+     positions.set(key,old);available.set(old,available.get(old)-1)
+    }
+    const free=[]
+    for(const [id,n] of available)for(let i=0;i<n;i++)free.push(id)
+    free.sort((a,b)=>b-a)
+    for(const {key} of rows)if(!positions.has(key))positions.set(key,free.pop())
     return
    }
    const {mid,cut}=regionCut(names,buckets,ids,core,axis)
@@ -268,7 +279,11 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   place([...buckets.keys()].sort(),records.map((_,i)=>i%total),current==='body'?1:0)
   to=mesh
  }
- function populate(data,groups,connections){
+ let lastPulse
+ function populate(data,groups,connections,born){
+  const before=new Map(agents.map(g=>[g.id,g]))
+  const now=performance.now()
+  if(born?.size){clearTimeout(lastPulse);lastPulse=setTimeout(invalidate,4100)}
   const grouped=new Map()
   agents=groups.map((g,i)=>{
    const idx=i%12
@@ -304,17 +319,24 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    sprites.clear()
    updateGL()
   }
-  const positions=territories(data)
+  const positions=territories(data,indexByKey)
   records=data.map((row,i)=>{
    const h=hash(row.key),group=grouped.get(row.agent)
    const pos=positions.get(row.key)
-   return {row,group,h,i,pos,dx:((h%277)/277-.5)*.014,dy:((h%311)/311-.5)*.014,dz:(h%303/303-.5)*.025}
+   const arrival=born?.has(row.key)?{start:now,batch:born.size}:indexByKey.get(row.key)?.arrival
+   return {row,group,h,i,pos,arrival,dx:((h%277)/277-.5)*.014,dy:((h%311)/311-.5)*.014,dz:(h%303/303-.5)*.025}
   })
   for(const g of agents)g.memories=[]
   for(const item of records)item.group.memories.push(item)
   for(const g of agents){
    g.territory=g.memories.map(r=>r.pos).join(',')
    g.placed=!!g.memories.length
+   // Remap the current flight to the same three memories when another point arrives.
+   const flight=paths.get(g.id),prev=before.get(g.id)
+   if(!growth&&flight&&prev&&flight.owner===prev.territory&&flight.owner!==g.territory){
+    const remap=[flight.a,flight.b,flight.c].map(i=>g.memories.findIndex(m=>m.row.key===prev.memories[i]?.row.key))
+    if(remap.every(i=>i>=0))[flight.a,flight.b,flight.c,flight.owner]=[...remap,g.territory]
+   }
   }
   for(const id of paths.keys())if(!grouped.get(id)?.placed)paths.delete(id)
   fitShape()
@@ -520,7 +542,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   ctx.strokeStyle=g.color;ctx.globalAlpha=dim ? .54:1;ctx.lineWidth=1.2;ctx.stroke(g.icon);ctx.restore()
   pins.push(g);tag(g,regions,dim&&!hi)
  }
- function renderItems(){
+ function renderItems(now){
   ctx.setTransform(ratio,0,0,ratio,0,0)
   ctx.clearRect(0,0,width,height);ctx.textBaseline='alphabetic';ctx.textAlign='left'
 
@@ -550,13 +572,23 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(hit)group.hits++
    if(x<-24||y<-24||x>width+24||y>height+24)continue
    const focus=selection===row.key||item===hover||growth&&item.i===limit-1
-   const a=focus?1:clamp(.59+z*1.06+.03*sin(time*1.35+h%543),.105,1)
+   const bulk=item.arrival?.batch>12
+   const age=now-(item.arrival?.start??-Infinity)
+   // Large imports sweep across the actual cortex once, with no stack of halo rings.
+   const pulse=bulk&&opt.motion&&!reduced.matches?max(0,1-abs(age-(clamp(core[pos*3],-1,1)+1)*1450-500)/620):clamp(1-age/4000,0,1)
+   const arrival=growth?0:pulse
+   const a=focus?1:max(arrival,clamp(.59+z*1.06+.03*sin(time*1.35+h%543),.105,1))
    if(!hit)continue
    const radius=(opt.pointSize||1)*clamp((limit>650?2.45:3.2)+1.4*z+(h%37)/55+.57*Math.log2(1+row.used)+(row.pinned ? .85:0),.5,4.2)*min(2.2,sqrt(zoom))
    const r=(focus?max(3.2,radius*1.4):radius)*clamp(scale/320,.85,1)
    const color=group.color
    if(hit&&(focus||radius>1.17||item.i%3===0))glow(x,y,r*(focus?9:5.7),color,a*(focus?1:.6))
-   circle(x,y,r,color,a)
+   if(arrival>0&&!bulk){
+    const travel=opt.motion&&!reduced.matches?1-arrival**2:.35
+    circle(x,y,r+10+14*travel,'transparent',arrival*.84,color)
+    circle(x,y,r+2,'transparent',arrival*.76,'#e1ffff')
+   }
+   circle(x,y,bulk?r*(1+.45*arrival):r,color,a)
    if(hit){
     circle(x-r*.2,y-r*.22,r*.32,'#ffffff',focus?1:a*.51)
     if(focus||row.pinned)circle(x,y,r+3,'transparent',focus ? .96:.63,color)
@@ -702,7 +734,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   if(field.hidden!==hide)field.hidden=hide
   if(hide)field.style.setProperty('display','none','important')
   else{field.style.display='';dust()}
-  renderItems()
+  renderItems(now)
   queue()
  }
  function queue(){if(!raf&&visible&&!document.hidden&&!modal)raf=requestAnimationFrame(paint)}
@@ -797,7 +829,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   }else change(target*(e.key==='-' ? .77:1.3))
  }
  return {
-  update(rows,groups,connections){populate(rows,groups,connections);invalidate()},
+  update(rows,groups,connections,born){populate(rows,groups,connections,born);invalidate()},
   filter(id,keys){role=id;matching=keys;invalidate()},
   activity(names){active=new Set(names);invalidate()},
   configure(values){Object.assign(opt,values);if(!opt.motion)velocity=0;invalidate()},

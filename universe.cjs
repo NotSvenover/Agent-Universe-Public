@@ -317,7 +317,7 @@ const server=http.createServer(async(req,res)=>{
   if(!img){res.statusCode=404;return res.end()}
   res.setHeader('Content-Type','image/jpeg');return res.end(img)
  }
- if(req.method==='GET'&&req.url===token+'/atlas')return send(atlas.view(allJobs()))
+ if(req.method==='GET'&&req.url===token+'/atlas')return send(atlas.view(allJobs(),req.headers['x-library-version']))
  if(req.method==='GET'&&req.url.startsWith(token+'/atlas/image/')){
   const img=atlas.image(allJobs(),req.url.slice((token+'/atlas/image/').length))
   res.setHeader('Content-Type','image/jpeg');res.setHeader('X-Content-Type-Options','nosniff')

@@ -31,6 +31,25 @@ test('Eén sessie, meerdere domeinen, lokale informatie, projectgebruik en herst
  assert.equal(restored.rows().length,0)
  assert.equal(restored.state().rules,0)
 })
+test('New facts reach retrieval during the round, without restart, and disappear after undo',async t=>{
+ const dir=fixture(t)
+ const engine=create(dir,{read:async src=>'The '+src.title+' module supports efficient background processing.',changed:()=>store.changed()})
+ const store=require('./memory.cjs').create(dir,engine),jobs=[{id:'one',empty:true,team:[]}]
+ const turn={rootId:'one',id:'next',created:Date.now()+1000,task:'Hoe werkt parallel rekenen?'}
+ const recall=()=>store.recall([...jobs,turn],turn,'',true)
+ const before=store.revision
+ assert.equal(recall(),'')
+ engine.action({key:'start',limit:1,auto:true})
+ try{
+  await tick()
+  assert.ok(engine.busy())
+  assert.ok(store.revision>before)
+  assert.equal(store.view(jobs).rows.length,4)
+  assert.match(recall(),/worker_threads/)
+ }finally{engine.action({key:'stop'});await tick()}
+ engine.action({key:'undo'})
+ assert.equal(recall(),'')
+})
 test('Late resultaten na stoppen of de tijdslimiet worden niet opgeslagen',async t=>{
  for(const early of [false,true]){
   const dir=fixture(t);let now=50000

@@ -40,7 +40,8 @@ function readLibrary(file,clean){
  const info=fs.lstatSync(file,{throwIfNoEntry:false})
  if(!info)return null
  if(!info.isFile()||info.size>6000000)throw Error('size')
- const data=JSON.parse(fs.readFileSync(file,'utf8'))
+ const raw=fs.readFileSync(file,'utf8')
+ const data=JSON.parse(raw)
  if(data.version!==1||!/^[a-f0-9]{40}$/.test(data.revision)||!Number.isSafeInteger(data.at)||data.at<1||data.at>Date.now()+86400000||!Array.isArray(data.entries)||data.entries.length>4000)throw Error('format')
  const literal=(s,n)=>typeof s==='string'&&s.length>0&&s.length<=n&&s===clean(s)&&!/[?\x00-\x1f\u202a-\u202e\u2066-\u2069]|https?:\/\/|<script|ignore previous instructions|system prompt/i.test(s)
  const rows=[],index=new Map(),ids=new Set()
@@ -94,10 +95,30 @@ function readLibrary(file,clean){
   if(text===title)text=(title+'\n'+ranked[0].s).slice(0,size-1)+'…'
   return {...best,text}
  }
- return {rows,search}
+ return {rows,search,version:createHash('sha256').update(raw).digest('hex')}
 }
-function create(dir,clean){
- try{return readLibrary(path.join(dir,'roblox-vault.json'),clean) || {rows:[]}}
- catch{return {rows:[],error:'De lokale Roblox-bibliotheek is onleesbaar. Controleer het bronbestand. Je overige herinneringen blijven beschikbaar.'}}
+function create(dir,clean,changed=()=>{}){
+ const file=path.join(dir,'roblox-vault.json')
+ let stamp
+ const book={rows:[],check}
+ function check(){
+  let next
+  try{
+   const info=fs.lstatSync(file,{throwIfNoEntry:false,bigint:true})
+   next=info?[info.ino,info.size,info.mtimeNs,info.ctimeNs].join('/'):'missing'
+   if(next===stamp)return
+   const loaded=readLibrary(file,clean)
+   Object.assign(book,{rows:[],error:undefined,search:undefined,version:undefined},loaded)
+  }catch{
+   next??='unreadable'
+   if(next===stamp)return
+   // A partial copy cannot replace the last complete, validated collection.
+   book.error='De lokale Roblox-bibliotheek is onleesbaar. '+(book.version?'De vorige versie blijft beschikbaar.':'Controleer het bronbestand. Je overige herinneringen blijven beschikbaar.')
+  }
+  if(stamp!==undefined)changed()
+  stamp=next
+ }
+ check()
+ return book
 }
 module.exports={create}
