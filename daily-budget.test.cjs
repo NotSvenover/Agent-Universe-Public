@@ -72,3 +72,28 @@ test('Parallelle aanvragen delen één accountmeting. De gewone 5% reserve blijf
  const blocked=await meter.check()
  assert.ok(!blocked.dayOnly&&blocked.hard&&blocked.hold)
 })
+test('Eenmalige toestemming geldt alleen voor de actuele opdracht en verliest van de reserve',async t=>{
+ let used=30,calls=0
+ const a={id:'a'},b={id:'b'}
+ const meter=usage.create(temp(t),()=>{},async()=>({rateLimits:{primary:{usedPercent:used,windowDurationMins:10080,resetsAt:Math.floor(Date.now()/1000)+3600}}}))
+ const start=await meter.check()
+ assert.throws(()=>meter.permit(a,start.daily.day))
+ used=44
+ const q=await meter.check()
+ assert.throws(()=>meter.permit(a,'2025-01-05'))
+ meter.permit(a,q.daily.day)
+ assert.equal(meter.get().hold,true)
+ assert.equal(meter.get(a).allowedOnce,true)
+ const ask=async()=>{calls++;assert.ok(meter.active());return 'ok'}
+ const res=await Promise.allSettled([meter.run(a,ask),meter.run(b,ask),meter.run({id:'a'},ask)])
+ assert.deepEqual(res.map(r=>r.status),['fulfilled','rejected','rejected'])
+ assert.equal(calls,1)
+ meter.release(a)
+ await assert.rejects(meter.run(a,ask))
+ meter.permit(b,q.daily.day)
+ used=95
+ await meter.check()
+ await assert.rejects(meter.run(b,ask))
+ assert.equal(meter.get(b).hard,true)
+ assert.equal(calls,1)
+})
