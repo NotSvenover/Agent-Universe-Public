@@ -7,3 +7,5 @@
 !/providers/
 !/providers/*.mjs
 !/providers/package*.json
+
+!VERSIES.md
