@@ -1,5 +1,7 @@
 # Agent Universe
 
+[Versiegeschiedenis en eerdere downloads](VERSIES.md)
+
 Agent Universe is een Windows-app waarin je per project kunt chatten, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. Je start de app op je eigen pc en bedient hem in je browser.
 
 **[Download de nieuwste versie voor Windows (ZIP)](https://github.com/NotSvenover/Agent-Universe-Public/archive/refs/heads/main.zip)** · [Bestaande installatie bijwerken](#bijwerken-op-windows) · [Hulp bij problemen](#hulp-bij-problemen)
