@@ -60,3 +60,10 @@ test('Grotere wijziging duurt langer dan een chat, oude missies blijven leesbaar
  assert.ok(Number.isFinite(time(edit)))
  assert.equal(eta.duration(3620000),'1:00:20')
 })
+test('Bij een eerste opdracht gebruiken resterende adviseurs het gemeten tempo van hun team',()=>{
+ const j=job(['Gemini','Gemini 3 Flash Preview','Gemini 3.6 Flash'])
+ const base=time(job())
+ for(const a of j.team.slice(0,2))Object.assign(a,{state:'Klaar',start:1000,end:2200})
+ assert.ok(time(j)<base)
+ assert.match(eta.estimate(j,[],2300).note,/snelheid/)
+})

@@ -85,6 +85,22 @@
   const range=[lo,hi].map((n,i)=>n*weight+base[i]*(1-weight))
   return {range,n:selected.length}
  }
+ function liveScale(j){
+  const rates=new Map()
+  if(!j.council)return rates
+  for(const a of j.team){
+   const ms=a.end-a.start
+   if(a.stage!==1||a.state!=='Klaar'||a.interrupted||!Number.isFinite(ms)||ms<250)continue
+   const key=lane(a.model),values=rates.get(key)||[]
+   values.push(ms/(initial(j,a).reduce((x,y)=>x+y)/2))
+   rates.set(key,values)
+  }
+  for(const [key,values] of rates){
+   if(values.length<2){rates.delete(key);continue}
+   rates.set(key,Math.max(.35,Math.min(2,quantile(values.sort((a,b)=>a-b),.5))))
+  }
+  return rates
+ }
  function remaining(estimate,elapsed){
   const [low,high]=estimate
   if(!elapsed)return estimate
@@ -117,9 +133,9 @@
   return total
  }
  function readable([low,high]){
-  const unit=high<90000?1000:high<600000?15000:60000
+  const unit=high<90000?1000:high<180000?5000:high<600000?15000:60000
   const scale=unit===1000?1000:60000
-  const a=Math.max(1,Math.floor(low/unit))*unit/scale,b=Math.max(a,Math.ceil(high/unit)*unit/scale)
+  const a=Math.max(1,Math.floor(low/Math.min(unit,low<60000?1000:unit)))*Math.min(unit,low<60000?1000:unit)/scale,b=Math.max(a,Math.ceil(high/unit)*unit/scale)
   const label=n=>unit===1000?n+' s':n%1===0?n+' min':Math.floor(n)>0?Math.floor(n)+'m '+Math.round(60*(n%1))+'s':Math.round(n*60)+' s'
   return a===b?label(a):a%1===0&&b%1===0?a+'–'+label(b):label(a)+' – '+label(b)
  }
@@ -131,9 +147,11 @@
   const history=list(jobs),active=elapsed(j,now),live=j.state==='Bezig',ready=j.state==='Klaar'
   const done=j.team.filter(t=>t.state==='Klaar').length
   const planning=j.council&&!j.council.prepared&&j.team[0]?.model==='Universe'||j.parallel&&j.team.length===1
+  const rates=liveScale(j)
   const items=j.team.map(a=>{
    if(!['Bezig','Wacht'].includes(a.state))return {a,range:[0,0],n:0}
-   const pred=predict(history,j,a)
+   const pred=predict(history,j,a),rate=rates.get(lane(a.model))
+   if(rate&&a.stage===1&&pred.n===0)pred.range=pred.range.map(n=>n*rate)
    const running=a.state==='Bezig'&&a.start?Math.max(0,now-(a.attemptStart||a.start)):0
    return {a,range:remaining(pred.range,running),n:pred.n,overdue:running>pred.range[1]}
   })
@@ -141,7 +159,7 @@
   const trained=pending.filter(t=>t.n).length
   const left=[0,1].map(k=>makespan(j,pending,k))
   const status=planning?'Team samenstellen…':!pending.length?'Afronden…':null
-  const note=items.some(t=>t.overdue)?'Een stap loopt uit. De raming is bijgesteld.':!trained?'Eerste raming op basis van model, taak en capaciteit.':trained+' van '+pending.length+' resterende stappen gebruiken eerdere looptijden.'
+  const note=items.some(t=>t.overdue)?'Een stap loopt uit. De raming is bijgesteld.':!trained?rates.size?'Bijgesteld met de snelheid van dit team.':'Eerste raming op basis van model, taak en capaciteit.':trained+' van '+pending.length+' resterende stappen gebruiken eerdere looptijden.'
   return {elapsed:active,done,ranges:items.map(x=>x.range),range:readable,live,left,trained,note,
    rest:live?status||readable(left):ready?'0 s':'—',
    total:live?status||readable(left.map(t=>t+active)):ready?duration(active):'—'}
