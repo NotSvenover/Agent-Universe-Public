@@ -17,6 +17,16 @@ test('Hersenen verdelen echte herinneringen over beide kanten',()=>{
  for(const row of rows)assert.equal(map.get(row.key),reverse.get(row.key))
  const xs=name=>rows.filter(r=>r.agent===name).map(r=>core[map.get(r.key)*3])
  assert.ok(Math.max(...xs('A'))<=Math.min(...xs('B')))
+ // A skewed population must not collapse every colour into long depth columns.
+ const counts=[100,71,12,9,8,7,6,5,5,4,4,4,4,3]
+ const actual=counts.flatMap((n,i)=>Array.from({length:n},(_,k)=>({agent:'a'+i,key:i+'-'+k})))
+ const grouped=territories(actual)
+ assert.equal(new Set(grouped.values()).size,actual.length)
+ const compact=counts.filter((n,i)=>{
+  const zs=actual.filter(r=>r.agent==='a'+i).map(r=>core[3*grouped.get(r.key)+2])
+  return Math.max(...zs)-Math.min(...zs)<1.1
+ })
+ assert.ok(compact.length>=counts.length/2)
  for(const size of [50,242,500]){
   const slots=points.slice(0,size)
   assert.equal(new Set(slots).size,size)

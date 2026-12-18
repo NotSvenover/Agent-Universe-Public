@@ -176,6 +176,23 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   return slots
  }
  // Divide the same balanced sample into contiguous territories, weighted by row count.
+ function regionCut(names,buckets,ids,mesh,preferred){
+  // Split on the longest physical dimension, including depth. Split by
+  // population so a large contributor doesn't flatten the smaller regions.
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
+  for(const id of ids)for(let k=0;k<3;k++){
+   const v=mesh[id*3+k]
+   lo[k]=min(lo[k],v);hi[k]=max(hi[k],v)
+  }
+  let axis=preferred,mid=1,cut=0,part=0
+  for(let k=0;k<3;k++)if(hi[k]-lo[k]>hi[axis]-lo[axis])axis=k
+  for(let i=1;i<names.length;i++){
+   part+=buckets.get(names[i-1]).length
+   if(abs(ids.length-2*part)<abs(ids.length-2*cut)){mid=i;cut=part}
+  }
+  ids.sort((a,b)=>mesh[3*a+axis]-mesh[3*b+axis]||a-b)
+  return {mid,cut}
+ }
  function territories(data){
   const buckets=new Map(),positions=new Map(),points=brainSlots()
   for(const row of data){
@@ -189,10 +206,8 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
     ids.sort((a,b)=>a-b).forEach((id,i)=>positions.set(rows[i].key,id))
     return
    }
-   const mid=Math.floor(names.length/2),first=names.slice(0,mid)
-   const cut=first.reduce((n,name)=>n+buckets.get(name).length,0)
-   ids.sort((a,b)=>core[3*a+axis]-core[3*b+axis]||a-b)
-   split(first,ids.slice(0,cut),1-axis)
+   const {mid,cut}=regionCut(names,buckets,ids,core,axis)
+   split(names.slice(0,mid),ids.slice(0,cut),1-axis)
    split(names.slice(mid),ids.slice(cut),1-axis)
   }
   split([...buckets.keys()].sort(),data.map((_,i)=>points[i%total]),0)
@@ -215,10 +230,8 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
     ids.forEach((id,i)=>mesh.set(shapeMesh.subarray(id*3,id*3+3),slots[i]*3))
     return
    }
-   const mid=Math.floor(names.length/2),first=names.slice(0,mid)
-   const cut=first.reduce((n,name)=>n+buckets.get(name).length,0)
-   ids.sort((a,b)=>shapeMesh[3*a+axis]-shapeMesh[3*b+axis]||a-b)
-   place(first,ids.slice(0,cut),1-axis)
+   const {mid,cut}=regionCut(names,buckets,ids,shapeMesh,axis)
+   place(names.slice(0,mid),ids.slice(0,cut),1-axis)
    place(names.slice(mid),ids.slice(cut),1-axis)
   }
   place([...buckets.keys()].sort(),records.map((_,i)=>i%total),current==='body'?1:0)
@@ -526,15 +539,15 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(hit)group.hits++
    if(x<-24||y<-24||x>width+24||y>height+24)continue
    const focus=selection===row.key||item===hover||growth&&item.i===limit-1
-   const a=focus?1:!hit ? .11:clamp(.65+z*.48+.055*sin(time*1.35+h%543),.18,1)
+   const a=focus?1:clamp(.59+z*1.06+.03*sin(time*1.35+h%543),.105,1)
    if(!hit)continue
-   const radius=clamp(3.2+1.3*z+(h%37)/55+.57*Math.log2(1+row.used)+(row.pinned ? .85:0),.5,4.2)*min(2.2,sqrt(zoom))
+   const radius=clamp((limit>650?2.45:3.2)+1.4*z+(h%37)/55+.57*Math.log2(1+row.used)+(row.pinned ? .85:0),.5,4.2)*min(2.2,sqrt(zoom))
    const r=(focus?max(3.2,radius*1.4):radius)*clamp(scale/320,.85,1)
    const color=group.color
    if(hit&&(focus||radius>1.17||item.i%3===0))glow(x,y,r*(focus?9:5.7),color,a*(focus?1:.6))
    circle(x,y,r,color,a)
    if(hit){
-    circle(x-r*.2,y-r*.22,r*.38,'#ffffff',focus?1:a*.72)
+    circle(x-r*.2,y-r*.22,r*.32,'#ffffff',focus?1:a*.51)
     if(focus||row.pinned)circle(x,y,r+3,'transparent',focus ? .96:.63,color)
     pins.push(item)
     if((show||selection||matching)&&z>-.5||focus)candidates.push(item)
