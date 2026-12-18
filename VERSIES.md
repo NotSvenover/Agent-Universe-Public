@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.37.0
+
+Alleen opgeslagen herinneringen vormen het draaiende 3D-brein. De punten volgen de twee hersenhelften, de kleine hersenen en de hersenstam. Er zijn geen getekende contouren. Bij weinig herinneringen is de vorm nog onvolledig.
+
 ## v0.36.0
 
 Elke werknemer heeft een eigen kleurgebied. Een dunne contour laat het brein ook met weinig herinneringen zien. Het volume groeit met de opgeslagen kennis.
