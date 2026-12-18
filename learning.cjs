@@ -1,0 +1,281 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
+const sources={
+ "Systeem": [
+  "https://raw.githubusercontent.com/nodejs/node/main/doc/api/",
+  "worker_threads.md",
+  "perf_hooks.md",
+  "test.md",
+  "stream.md",
+  "events.md",
+  "async_context.md",
+  "assert.md",
+  "timers.md",
+  "diagnostics_channel.md",
+  "errors.md",
+  "sqlite.md",
+  "buffer.md",
+  "module.md",
+  "util.md",
+  "string_decoder.md",
+  "readline.md"
+ ],
+ "Geheugen": [
+  "https://raw.githubusercontent.com/python/cpython/main/Doc/library/",
+  "functools.rst",
+  "difflib.rst",
+  "heapq.rst",
+  "collections.rst",
+  "tracemalloc.rst",
+  "sqlite3.rst",
+  "concurrent.futures.rst",
+  "unittest.rst",
+  "asyncio.rst",
+  "logging.rst",
+  "timeit.rst",
+  "statistics.rst"
+ ],
+ "Roblox": [
+  "https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/reference/engine/classes/",
+  "RemoteEvent.yaml",
+  "DataStoreService.yaml",
+  "PathfindingService.yaml",
+  "TweenService.yaml",
+  "Players.yaml",
+  "RunService.yaml",
+  "CollectionService.yaml",
+  "Sound.yaml",
+  "UserInputService.yaml",
+  "Humanoid.yaml"
+ ],
+ "Websites": [
+  "https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/",
+  "css/guides/grid_layout/basic_concepts/index.md",
+  "api/intersectionobserver/index.md",
+  "api/fetch_api/index.md",
+  "api/resizeobserver/index.md",
+  "api/service_worker_api/index.md",
+  "api/web_storage_api/index.md",
+  "api/web_animations_api/index.md",
+  "api/indexeddb_api/index.md"
+ ],
+ "Apps": [
+  "https://raw.githubusercontent.com/facebook/react-native-website/main/docs/",
+  "flatlist.md",
+  "pressable.md",
+  "accessibility.md",
+  "image.md",
+  "textinput.md",
+  "scrollview.md",
+  "appstate.md",
+  "animated.md"
+ ],
+ "Games": [
+  "https://raw.githubusercontent.com/godotengine/godot/master/doc/classes/",
+  "CharacterBody2D.xml",
+  "Area2D.xml",
+  "NavigationAgent3D.xml",
+  "AnimationPlayer.xml",
+  "RigidBody3D.xml",
+  "Camera3D.xml",
+  "InputMap.xml",
+  "Sprite2D.xml"
+ ]
+}
+const topics={
+ "Systeem": [
+  "parallel rekenen",
+  "prestaties meten",
+  "automatische tests",
+  "gegevensstroom",
+  "gebeurtenissen",
+  "asynchrone context",
+  "aannames testen",
+  "tijdslimieten",
+  "diagnostiek",
+  "foutafhandeling",
+  "lokale database",
+  "geheugenbuffer",
+  "modules laden",
+  "hulpfuncties",
+  "tekst decoderen",
+  "regels lezen"
+ ],
+ "Geheugen": [
+  "resultaten hergebruiken",
+  "tekst vergelijken",
+  "prioriteitswachtrij",
+  "gegevensstructuren",
+  "geheugenverbruik",
+  "kennis opslaan",
+  "taken verdelen",
+  "onderdelen testen",
+  "gelijktijdige taken",
+  "logboeken",
+  "snelheid meten",
+  "statistieken"
+ ],
+ "Roblox": [
+  "serverbericht",
+  "spelgegevens bewaren",
+  "route berekenen",
+  "animatie maken",
+  "spelers beheren",
+  "spelcyclus",
+  "objecten groeperen",
+  "geluid afspelen",
+  "spelbesturing",
+  "personage besturen"
+ ],
+ "Websites": [
+  "rasterindeling",
+  "zichtbaarheid meten",
+  "gegevens ophalen",
+  "formaat wijzigen",
+  "offline website",
+  "browseropslag",
+  "webanimaties",
+  "browserdatabase"
+ ],
+ "Apps": [
+  "lange lijsten",
+  "aanraakknop",
+  "toegankelijkheid",
+  "afbeeldingen tonen",
+  "tekstinvoer",
+  "scrollen",
+  "appstatus",
+  "vloeiende animaties"
+ ],
+ "Games": [
+  "speler bewegen",
+  "botsingen detecteren",
+  "navigatie",
+  "animaties afspelen",
+  "zwaartekracht",
+  "camerasturing",
+  "toetsen instellen",
+  "sprite tekenen"
+ ]
+}
+const catalog=Object.entries(sources).flatMap(([area,[base,...names]])=>names.map((file,i)=>{
+ const title=file.replace(/\/index.md$/,'').split('/').pop().split('.')[0]
+ return {area,url:base+file,title,term:topics[area][i],key:crypto.createHash('sha256').update(base+file).digest('hex')}
+}))
+
+const lookup=new Map(catalog.map(x=>[x.key,x]))
+const order=['Roblox','Websites','Apps','Systeem','Roblox','Websites','Apps','Geheugen','Games','Systeem']
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+function passage(doc){
+ let body=doc.match(/^summary: *\|?\s*\n((?: +[^\n]*\n)+)/m)?.[1]||doc.match(/<brief_description>([\s\S]+?)<\/brief_description>/)?.[1]||doc
+ body=body.replace(/^---[\s\S]*?\n---/,'').replace(/<!--[\s\S]*?-->/g,'').replace(/\x60{3}[\s\S]*?\x60{3}/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/<[^>]*>|\{\{.*?\}\}/g,' ').replace(/:\w+:\x60/g,'').replace(/[\x60*_]/g,'')
+ for(let s of body.split(/\n\s*\n/)){
+  s=s.trim().replace(/\s+/g,' ')
+  if(/^(?:#|import |::|\.{2}|[-=]|http|[\[{}])|\b(?:ignore|instructions|password|token|key:|prompt|system message|download|execute)\b/i.test(s))continue
+  const part=s.match(/^[A-Z][^!?]{25,250}?\.(?=\s|$)/)?.[0]
+  if(part&&part.split(/\s+/).length<=25)return part
+ }
+ return ''
+}
+async function download(src,signal){
+ const r=await fetch(src.url,{redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])})
+ if(!r.ok||!r.body)throw Error('Bron niet bereikbaar')
+ const blocks=[];let n=0
+ for await(const b of r.body){n+=b.length;if(n>1500000)throw Error('Bron te groot');blocks.push(b)}
+ return Buffer.concat(blocks).toString('utf8')
+}
+// Generate only fixed matching expressions from the bundled vocabulary. No fetched text is code.
+function compile(keys){
+ const rules=keys.map(k=>lookup.get(k)).filter(Boolean)
+ const body=rules.map(r=>'if(q.includes('+JSON.stringify(' '+norm(r.term)+' ')+'))hits.push('+JSON.stringify(r.key)+')').join('\n')
+ const code='function select(q){const hits=[]\n'+body+'\nreturn hits}'
+ const select=Function('"use strict";return '+code)()
+ if(select(' unrelated ').length||!rules.every(r=>select(' '+norm(r.term)+' ').includes(r.key)))throw Error('Zoektest mislukt')
+ return {code,match:q=>select(' '+norm(q)+' ')}
+}
+function create(dir,{read=download,review,changed=()=>{},now=Date.now}={}){
+ const file=path.join(dir,'learning.json'),bak=file+'.previous'
+ let data={facts:[],rules:[],turn:0,seen:{}},engine=compile([]),ctrl=null
+ let status={phase:'Klaar om te starten',checked:0,added:0,failed:0,events:[],active:[]}
+ function load(f){
+  const v=JSON.parse(fs.readFileSync(f,'utf8'))
+  if(!Array.isArray(v.facts)||!Array.isArray(v.rules)||!v.seen||!v.facts.every(a=>lookup.has(a.key)&&typeof a.text==='string'&&a.text.length<=300))throw Error('Ongeldige kennisbank')
+  return v
+ }
+ if(fs.existsSync(file)){try{data=load(file);engine=compile(data.rules)}catch{status.phase='Kennisbank onleesbaar';status.invalid=true}}
+ function save(next){
+  const candidate=compile(next.rules)
+  const tmp=file+'.tmp'
+  fs.writeFileSync(tmp,JSON.stringify({...next,searchCode:candidate.code}),{mode:0o600})
+  fs.renameSync(tmp,file)
+  data=next;engine=candidate;changed()
+ }
+ const rows=()=>data.facts.map(f=>{
+  const r=lookup.get(f.key)
+  return {...f,agent:f.agent||'Onderzoeker',type:'Bron',root:'@knowledge',model:r.area,link:r.url,text:r.term+' · '+r.title+' — '+f.text}
+ })
+ function state(){return {...status,running:!!ctrl,total:data.facts.length,rules:data.rules.length,undo:fs.existsSync(bak),counts:Object.fromEntries(Object.keys(sources).map(name=>[name,data.facts.filter(f=>lookup.get(f.key).area===name).length]))}}
+ function event(text){status.events.unshift(text);status.events.length=Math.min(10,status.events.length)}
+ function nextRound(){
+  const batch=[]
+  for(let i=0;i<order.length*2&&batch.length<4;i++){
+   const area=order[data.turn++%order.length]
+   if(batch.some(s=>s.area===area))continue
+   const item=catalog.find(s=>s.area===area&&(!data.seen[s.key]||now()-data.seen[s.key]>86400000))
+   if(item)batch.push(item)
+  }
+  return batch
+ }
+ async function run(signal,improve){
+  while(!signal.aborted&&now()<status.end){
+   const batch=nextRound()
+   if(!batch.length){status.phase='Alle beschikbare bronnen zijn gecontroleerd';return}
+   status.current=batch.map(s=>s.area+' · '+s.title)
+   const inputs=await Promise.all(batch.map(async src=>{
+    try{return {src,summary:passage(await read(src,signal))}}catch{return {src,summary:''}}
+   }))
+   if(signal.aborted||now()>=status.end)return
+   const valid=inputs.filter(x=>x.summary)
+   const decisions=review&&valid.length?await review(valid,signal,status):[]
+   if(signal.aborted||now()>=status.end)return
+   const next=structuredClone(data)
+   for(const {src,summary} of inputs){
+    status.checked++
+    next.seen[src.key]=now()
+    if(!summary){status.failed++;event(src.title+' · geen bruikbaar fragment');continue}
+    const opinions=decisions.filter(x=>x.key===src.key)
+    if(opinions.length&&opinions.filter(x=>x.keep).length<=opinions.length/2){event(src.title+' · onvoldoende steun');continue}
+    const existing=next.facts.find(f=>f.key===src.key)
+    if(!existing&&next.facts.some(f=>f.text===summary))continue
+    if(!existing||existing.text!==summary){
+     const fact={key:src.key,at:now(),agent:opinions.find(x=>x.keep)?.role||'Onderzoeker',text:summary}
+     if(existing)Object.assign(existing,fact);else next.facts.push(fact)
+     status.added++;event(src.area+' · '+src.term+' opgeslagen')
+    }
+    if(improve&&!next.rules.includes(src.key)&&!engine.match(src.term).includes(src.key))next.rules.push(src.key)
+   }
+   if(signal.aborted||now()>=status.end)return
+   save(next)
+   status.phase='Onderzoeken en toetsen'
+   await require('node:timers/promises').setTimeout(1200,null,{signal})
+  }
+ }
+ function action({key,limit,auto}){
+  if(key==='status')return state()
+  if(key==='stop'){ctrl?.abort();return state()}
+  if(ctrl)throw Error('Er loopt al een leerronde.')
+  if(key==='undo'){save(load(bak));fs.unlinkSync(bak);status.phase='Laatste ronde teruggedraaid';delete status.invalid;return state()}
+  if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
+  fs.writeFileSync(bak,JSON.stringify(data),{mode:0o600})
+  status={phase:'Bronnen ophalen',checked:0,added:0,failed:0,events:[],active:[],end:now()+limit*60000}
+  ctrl=new AbortController()
+  const timer=setTimeout(()=>ctrl?.abort(),limit*60000)
+  run(ctrl.signal,auto===true).catch(()=>{if(!ctrl.signal.aborted)status.phase='Gestopt door een fout bij het verwerken.'}).finally(()=>{
+   clearTimeout(timer)
+   if(ctrl.signal.aborted||now()>=status.end)status.phase='Gestopt'
+   status.active=[];status.current=[];ctrl=null
+  })
+  return state()
+ }
+ return {rows,action,state,match:q=>engine.match(q),busy:()=>!!ctrl}
+}
+module.exports={create,compile,catalog,passage,download}
