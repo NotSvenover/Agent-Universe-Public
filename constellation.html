@@ -139,7 +139,15 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  function brainSlots(){
   if(slots.length)return slots
   const used=new Set()
-  for(const density of [4,8,16,32,64,128]){
+  for(const [x,y] of [[0,0],[-.53,-.14],[.52,-.13],[-.26,-.59],[.28,-.6],[.39,.45],[-.72,.35]]){
+   let best=Infinity,index=0
+   for(let i=0;i<total;i++){
+    const k=3*i,d=(core[k]-x)**2+(core[k+1]-y)**2+.1*core[k+2]**2
+    if(d<best&&!used.has(i)){best=d;index=i}
+   }
+   slots.push(index);used.add(index)
+  }
+  for(const density of [2,4,8,16,32,64,128]){
    const cells=new Map()
    for(let i=0;i<total;i++){
     const x=Math.floor(core[3*i]*density),y=Math.floor(core[3*i+1]*density)
@@ -413,9 +421,23 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   ctx.clearRect(0,0,width,height);ctx.textBaseline='alphabetic';ctx.textAlign='left'
   const regions=[],candidates=[],show=clamp((zoom-.95)*3,0,1)
   hud=[];pins=[]
+  const senders=new Set(opt.links?links.flatMap(l=>l.roles||[]):[])
+  const priority=['Manager','Developer','Assistent','Assistant','Onderzoeker','Designer','Tester','Analist']
+  const score=g=>g.id===role?1000:g.busy?900:senders.has(g.id)?850:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
+  const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
+  const compactBrain=current==='brain'&&scale<115
+  for(const g of agents)g.busy=active.has(g.id)
+  const seats=compactBrain?[...agents].sort((a,b)=>score(b)-score(a)).filter((g,i)=>i<capacity||senders.has(g.id)||g.busy||role===g.id).sort((a,b)=>a.i-b.i):[]
   for(const g of agents){
    const pos=current==='brain'?g.center:(hash(g.id)%total)
-   const [x,y,z]=project(pos,...wander(g))
+   let [x,y,z]=project(pos,...wander(g))
+   if(compactBrain&&seats.includes(g)){
+    const blend=clamp((115-scale)/50,0,1)
+    const angle=tau*seats.indexOf(g)/max(1,seats.length)-tau/4
+    const radius=max(58,scale*1.35+26)
+    x+=blend*(originX+radius*cos(angle)-x)*.91
+    y+=blend*(originY+radius*sin(angle)-y)*.91
+   }
    Object.assign(g,{x,y,z,shown:0,hits:0,busy:active.has(g.id)})
    if(!growth||g.shown)regions.push({left:x-13,top:y-13,right:x+13,bottom:y+13})
   }
@@ -487,10 +509,6 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    for(const p of peers)if(!candidates.includes(p))candidates.push(p)
   }
-  const senders=new Set(opt.links?links.flatMap(l=>l.roles||[]):[])
-  const priority=['Manager','Developer','Assistent','Assistant','Onderzoeker','Designer','Tester','Analist']
-  const score=g=>g.id===role?1000:g.busy?900:senders.has(g.id)?850:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
-  const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
   const visible=agents.filter(g=>!growth||g.shown).sort((a,b)=>score(b)-score(a))
   for(const g of visible)if(senders.has(g.id)&&!g.busy)circle(g.x,g.y,16,'transparent',.82,g.color)
   for(const [i,g] of visible.entries())if(i<capacity||g===hover||senders.has(g.id)||g.busy||role===g.id)agent(g,regions)
@@ -500,7 +518,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    ctx.font='11px '+font
    candidates.sort((a,b)=>(b===main)-(a===main)||b.row.used-a.row.used||b.z-a.z)
    for(const item of candidates){
-    if(used>=(zoom<=1.05?min(3,maxLabels):maxLabels))break
+    if(used>=(compactBrain&&!main&&!matching?0:zoom<=1.05?min(3,maxLabels):maxLabels))break
     const text=item.row.text.replace(/[#*_>'\r\n]/g,' ').replace(/\s+/g,' ').trim()
     const l=text.slice(0,Math.floor(w/6.4)).trim()+(text.length>w/6.4?'…':'')
     const y=Math.floor(item.y)-21,sz=ctx.measureText(l).width+11
@@ -571,7 +589,9 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   cardShift+=(shift-cardShift)*step
   centerX=(width+reserve)/2+cardShift;centerY=height*.5+(height<370?4:0)
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
-  scale=max(18,base)*zoom*(current==='brain'?.56+.48*knowledgeFraction():1)
+  // Constant area per memory until the cloud approaches the viewport.
+  const extent=max(18,base),natural=8*sqrt(max(1,limit))
+  scale=zoom*(current==='brain'?natural/Math.pow(1+(natural/extent)**4,.25):extent)
   transform()
   if(focusItem){
    originX=originY=0
