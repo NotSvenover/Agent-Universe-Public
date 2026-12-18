@@ -192,13 +192,19 @@ function compile(keys){
  if(select(' unrelated ').length||!rules.every(r=>select(' '+norm(r.term)+' ').includes(r.key)))throw Error('Zoektest mislukt')
  return {code,match:q=>select(' '+norm(q)+' ')}
 }
-function create(dir,{read=download,review,changed=()=>{},now=Date.now}={}){
+const discover=require('./design-discovery.cjs'),visual=require('./design-view.cjs')
+function safeDesign(d){
+ try{return ['Webdesign','Appcode'].includes(d.area)&&visual.allowed(new URL(d.url))&&typeof d.text==='string'&&d.text.length<850&&d.key===discover.keyFor(d.area==='Webdesign'?d.url:d.repo)&&(!d.files||d.files.every(f=>f.startsWith('https://github.com/')&&visual.allowed(new URL(f))))}catch{return false}
+}
+function create(dir,{read=download,review,find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
+ const previews=new Map()
  const file=path.join(dir,'learning.json'),bak=file+'.previous'
  let data={facts:[],rules:[],turn:0,seen:{}},engine=compile([]),ctrl=null
  let status={phase:'Klaar om te starten',checked:0,added:0,failed:0,events:[],active:[]}
  function load(f){
   const v=JSON.parse(fs.readFileSync(f,'utf8'))
   if(!Array.isArray(v.facts)||!Array.isArray(v.rules)||!v.seen||!v.facts.every(a=>lookup.has(a.key)&&typeof a.text==='string'&&a.text.length<=300))throw Error('Ongeldige kennisbank')
+  v.design=(v.design||[]).filter(safeDesign)
   return v
  }
  if(fs.existsSync(file)){try{data=load(file);engine=compile(data.rules)}catch{status.phase='Kennisbank onleesbaar';status.invalid=true}}
@@ -213,7 +219,8 @@ function create(dir,{read=download,review,changed=()=>{},now=Date.now}={}){
   const r=lookup.get(f.key)
   return {...f,agent:f.agent||'Onderzoeker',type:'Bron',root:'@knowledge',model:r.area,link:r.url,text:r.term+' · '+r.title+' — '+f.text}
  })
- function state(){return {...status,running:!!ctrl,total:data.facts.length,rules:data.rules.length,undo:fs.existsSync(bak),counts:Object.fromEntries(Object.keys(sources).map(name=>[name,data.facts.filter(f=>lookup.get(f.key).area===name).length]))}}
+ function designs(){return (data.design||[]).map(d=>({...d,agent:d.area==='Webdesign'?'Designer':'Frontend',type:'Bron',root:'@knowledge',model:d.area,link:d.url,text:d.title+' · '+d.text,preview:previews.has(d.key)}))}
+ function state(){return {...status,examples:designs().slice(-5).reverse(),running:!!ctrl,total:data.facts.length+(data.design?.length||0),rules:data.rules.length,undo:fs.existsSync(bak),counts:Object.fromEntries(Object.keys(sources).map(name=>[name,data.facts.filter(f=>lookup.get(f.key).area===name).length]))}}
  function event(text){status.events.unshift(text);status.events.length=Math.min(10,status.events.length)}
  function nextRound(){
   const batch=[]
@@ -225,7 +232,50 @@ function create(dir,{read=download,review,changed=()=>{},now=Date.now}={}){
   }
   return batch
  }
- async function run(signal,improve){
+ async function inspectDesign(signal){
+  const [sites,apps]=await find(signal)
+  signal.throwIfAborted()
+  const pending=list=>list.filter(s=>!data.seen[s.key]||now()-data.seen[s.key]>7*86400000)
+  const targets=pending(sites).slice(0,6),repos=pending(apps).slice(0,3)
+  status.discovered=sites.length+apps.length
+  if(!status.discovered)event('Geen projectlijsten bereikbaar')
+  const tasks=[]
+  while(targets.length||repos.length){
+   if(targets.length)tasks.push(targets.shift())
+   if(repos.length)tasks.push(repos.shift())
+  }
+  for(const src of tasks){
+   if(signal.aborted||now()>=status.end)return
+   const web=src.area==='Webdesign'
+   status.phase=web?'Desktop en mobiel vergelijken':'Appstijl onderzoeken'
+   status.current=[src.title]
+   const stop=AbortSignal.any([signal,AbortSignal.timeout(24000)])
+   let result
+   try{result=await (web?scan:app)(web?src.url:src,stop)}catch(e){
+    event(src.title+' · '+(e.code==='MODULE_NOT_FOUND'||/executable|msedge/i.test(e.message)?'Installeer Edge en de extra onderdelen':'geen betrouwbare stijlmeting'))
+   }
+   if(signal.aborted||now()>=status.end)return
+   const next=structuredClone(data)
+   next.seen[src.key]=now();status.checked++
+   if(result){
+    const {previews:images,...meta}=result
+    const item={...src,...meta,at:now()}
+    if(!safeDesign(item))continue
+    next.design=[...(next.design||[]).filter(d=>d.key!==src.key),item].slice(-150)
+    if(images){
+     previews.set(src.key,images)
+     if(previews.size>6)previews.delete(previews.keys().next().value)
+    }
+    status.added++;event(src.title+' · stijl opgeslagen')
+   }else status.failed++
+   save(next)
+  }
+ }
+ async function run(signal,improve,design){
+  if(design){
+   status.phase='Websites en apps ontdekken'
+   try{await inspectDesign(signal)}catch{event('Stijlonderzoek onderbroken')}
+  }
   while(!signal.aborted&&now()<status.end){
    const batch=nextRound()
    if(!batch.length){status.phase='Alle beschikbare bronnen zijn gecontroleerd';return}
@@ -259,23 +309,23 @@ function create(dir,{read=download,review,changed=()=>{},now=Date.now}={}){
    await require('node:timers/promises').setTimeout(1200,null,{signal})
   }
  }
- function action({key,limit,auto}){
+ function action({key,limit,auto,design}){
   if(key==='status')return state()
   if(key==='stop'){ctrl?.abort();return state()}
   if(ctrl)throw Error('Er loopt al een leerronde.')
-  if(key==='undo'){save(load(bak));fs.unlinkSync(bak);status.phase='Laatste ronde teruggedraaid';delete status.invalid;return state()}
+  if(key==='undo'){previews.clear();save(load(bak));fs.unlinkSync(bak);status.phase='Laatste ronde teruggedraaid';delete status.invalid;return state()}
   if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
   fs.writeFileSync(bak,JSON.stringify(data),{mode:0o600})
   status={phase:'Bronnen ophalen',checked:0,added:0,failed:0,events:[],active:[],end:now()+limit*60000}
   ctrl=new AbortController()
   const timer=setTimeout(()=>ctrl?.abort(),limit*60000)
-  run(ctrl.signal,auto===true).catch(()=>{if(!ctrl.signal.aborted)status.phase='Gestopt door een fout bij het verwerken.'}).finally(()=>{
+  run(ctrl.signal,auto===true,design===true).catch(()=>{if(!ctrl.signal.aborted)status.phase='Gestopt door een fout bij het verwerken.'}).finally(()=>{
    clearTimeout(timer)
    if(ctrl.signal.aborted||now()>=status.end)status.phase='Gestopt'
    status.active=[];status.current=[];ctrl=null
   })
   return state()
  }
- return {rows,action,state,match:q=>engine.match(q),busy:()=>!!ctrl}
+ return {rows:()=>rows().concat(designs()),image:(key,n)=>previews.get(key)?.[n],action,state,match:q=>engine.match(q),busy:()=>!!ctrl}
 }
 module.exports={create,compile,catalog,passage,download}
