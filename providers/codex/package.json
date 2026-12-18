@@ -1,0 +1,7 @@
+{
+  "name": "universe-codex-access",
+  "private": true,
+  "dependencies": {
+    "@openai/codex": "0.177.4"
+  }
+}

@@ -7,6 +7,8 @@
 !/providers/
 !/providers/*.mjs
 !/providers/package*.json
+!/providers/codex/
+!/providers/codex/package*.json
 
 !VERSIES.md
 !/CODE_OF_CONDUCT.md

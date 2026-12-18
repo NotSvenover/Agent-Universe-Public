@@ -1,5 +1,5 @@
 const fs=require('fs'),p=require('path'),{spawn}=require('child_process')
-const copilot=p.join(__dirname,'providers/node_modules/@github/copilot-win32-x64/copilot.exe')
+const copilot=p.join(__dirname,'providers/node_modules/@github/copilot-win32-'+(process.arch==='arm64'?'arm64':'x64')+'/copilot.exe')
 const claude=p.join(require('os').homedir(),'.local/bin/claude.exe')
 const localAI=require('./local-ai.cjs')
 const names=['Claude','GitHub Copilot',...require('./google-models.cjs').names,...Object.keys(localAI.files)]

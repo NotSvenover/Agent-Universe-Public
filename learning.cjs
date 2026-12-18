@@ -1,4 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
+const focus=require('./learning-topics.cjs')
 const sources={
  "Systeem": [
   "https://raw.githubusercontent.com/nodejs/node/main/doc/api/",
@@ -177,6 +178,7 @@ function passage(doc){
  return ''
 }
 async function download(src,signal){
+ if(src.area==='Wikipedia')return focus.article(src,signal)
  const r=await fetch(src.url,{redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])})
  if(!r.ok||!r.body)throw Error('Bron niet bereikbaar')
  const blocks=[];let n=0
@@ -196,14 +198,16 @@ const discover=require('./design-discovery.cjs'),visual=require('./design-view.c
 function safeDesign(d){
  try{return ['Webdesign','Appcode'].includes(d.area)&&visual.allowed(new URL(d.url))&&typeof d.text==='string'&&d.text.length<850&&d.key===discover.keyFor(d.area==='Webdesign'?d.url:d.repo)&&(!d.files||d.files.every(f=>f.startsWith('https://github.com/')&&visual.allowed(new URL(f))))}catch{return false}
 }
-function create(dir,{read=download,review,find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
+function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
  const previews=new Map()
+ const session=require('./learning-session.cjs').create(dir,now)
+ let round=null
  const file=path.join(dir,'learning.json'),bak=file+'.previous'
  let data={facts:[],rules:[],turn:0,seen:{}},engine=compile([]),ctrl=null
  let status={phase:'Klaar om te starten',checked:0,added:0,failed:0,events:[],active:[]}
  function load(f){
   const v=JSON.parse(fs.readFileSync(f,'utf8'))
-  if(!Array.isArray(v.facts)||!Array.isArray(v.rules)||!v.seen||!v.facts.every(a=>lookup.has(a.key)&&typeof a.text==='string'&&a.text.length<=300))throw Error('Ongeldige kennisbank')
+  if(!Array.isArray(v.facts)||!Array.isArray(v.rules)||!v.seen||!v.facts.every(a=>(lookup.has(a.key)||focus.valid(a.page,a.key))&&typeof a.text==='string'&&a.text.length<=300))throw Error('Ongeldige kennisbank')
   v.design=(v.design||[]).filter(safeDesign)
   return v
  }
@@ -214,13 +218,14 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
   fs.writeFileSync(tmp,JSON.stringify({...next,searchCode:candidate.code}),{mode:0o600})
   fs.renameSync(tmp,file)
   data=next;engine=candidate;changed()
+  if(ctrl&&!ctrl.signal.aborted)session.persist(round,status)
  }
  const rows=()=>data.facts.map(f=>{
-  const r=lookup.get(f.key)
-  return {...f,agent:f.agent||'Onderzoeker',type:'Bron',root:'@knowledge',model:r.area,link:r.url,text:r.term+' · '+r.title+' — '+f.text}
+  const r=lookup.get(f.key)||f.page
+  return {...f,agent:f.agent||'Onderzoeker',type:'Bron',root:'@knowledge',model:r.area,link:r.url,text:(r.extra?r.title:r.term+' · '+r.title)+' — '+f.text}
  })
  function designs(){return (data.design||[]).map(d=>({...d,agent:d.area==='Webdesign'?'Designer':'Frontend',type:'Bron',root:'@knowledge',model:d.area,link:d.url,text:d.title+' · '+d.text,preview:previews.has(d.key)}))}
- function state(){return {...status,examples:designs().slice(-5).reverse(),running:!!ctrl,total:data.facts.length+(data.design?.length||0),rules:data.rules.length,undo:fs.existsSync(bak),counts:Object.fromEntries(Object.keys(sources).map(name=>[name,data.facts.filter(f=>lookup.get(f.key).area===name).length]))}}
+ function state(){return {...status,examples:designs().slice(-5).reverse(),running:!!ctrl,total:data.facts.length+(data.design?.length||0),rules:data.rules.length,undo:fs.existsSync(bak),counts:Object.fromEntries([...Object.keys(sources),'Wikipedia'].map(name=>[name,data.facts.filter(f=>(lookup.get(f.key)||f.page).area===name).length]))}}
  function event(text){status.events.unshift(text);status.events.length=Math.min(10,status.events.length)}
  function nextRound(){
   const batch=[]
@@ -232,11 +237,12 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
   }
   return batch
  }
- async function inspectDesign(signal){
-  const [sites,apps]=await find(signal)
+ let designSources
+ async function inspectDesign(signal,more=false){
+  const [sites,apps]=designSources??=await find(signal)
   signal.throwIfAborted()
   const pending=list=>list.filter(s=>!data.seen[s.key]||now()-data.seen[s.key]>7*86400000)
-  const targets=pending(sites).slice(0,6),repos=pending(apps).slice(0,3)
+  const targets=pending(sites).slice(0,more?sites.length:6),repos=pending(apps).slice(0,more?apps.length:3)
   status.discovered=sites.length+apps.length
   if(!status.discovered)event('Geen projectlijsten bereikbaar')
   const tasks=[]
@@ -245,6 +251,8 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
    if(repos.length)tasks.push(repos.shift())
   }
   for(const src of tasks){
+   if(signal.aborted||now()>=status.end)return
+   if(more)await require('node:timers/promises').setTimeout(1200,null,{signal})
    if(signal.aborted||now()>=status.end)return
    const web=src.area==='Webdesign'
    status.phase=web?'Desktop en mobiel vergelijken':'Appstijl onderzoeken'
@@ -261,24 +269,47 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
     const {previews:images,...meta}=result
     const item={...src,...meta,at:now()}
     if(!safeDesign(item))continue
-    next.design=[...(next.design||[]).filter(d=>d.key!==src.key),item].slice(-150)
+    const existing=next.design?.find(d=>d.key===src.key)
+    next.design=[...(next.design||[]).filter(d=>d.key!==src.key),item]
     if(images){
      previews.set(src.key,images)
      if(previews.size>6)previews.delete(previews.keys().next().value)
     }
-    status.added++;event(src.title+' · stijl opgeslagen')
+    if(!existing)status.added++
+    else if(existing.text!==item.text)status.updated++
+    event(src.title+' · stijl opgeslagen')
    }else status.failed++
    save(next)
   }
  }
  async function run(signal,improve,design){
+  let queue
+  if(round.topics?.length){
+   design=false
+   status.phase='Bronnen zoeken voor je onderwerpen'
+   const matched=await plan(round.topics,catalog,signal)
+   signal.throwIfAborted()
+   for(const name of matched.failed)event(name+' · extra bronnen niet bereikbaar')
+   for(const text of matched.missing)event('Geen passende bron gevonden voor '+text)
+   queue=matched.queue.filter(s=>!data.seen[s.key]||now()-data.seen[s.key]>86400000)
+   status.discovered=matched.queue.length
+   event(queue.length+' nieuwe bronnen om te controleren · '+(matched.queue.length-queue.length)+' recent bekeken')
+  }
   if(design){
    status.phase='Websites en apps ontdekken'
    try{await inspectDesign(signal)}catch{event('Stijlonderzoek onderbroken')}
   }
   while(!signal.aborted&&now()<status.end){
-   const batch=nextRound()
-   if(!batch.length){status.phase='Alle beschikbare bronnen zijn gecontroleerd';return}
+   const batch=queue?queue.splice(0,4):nextRound()
+   if(!batch.length){
+    if(design&&!signal.aborted&&now()<status.end){
+     status.phase='Volgende websites en apps onderzoeken'
+     try{await inspectDesign(signal,true)}catch{event('Stijlonderzoek onderbroken')}
+    }
+    status.phase=status.checked?'Ronde voltooid · geen nieuwe bronnen meer in deze selectie':'Geen nieuwe bronnen in deze selectie'
+    return
+   }
+   status.phase='Bronnen lezen en beoordelen'
    status.current=batch.map(s=>s.area+' · '+s.title)
    const inputs=await Promise.all(batch.map(async src=>{
     try{return {src,summary:passage(await read(src,signal))}}catch{return {src,summary:''}}
@@ -297,11 +328,13 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
     const existing=next.facts.find(f=>f.key===src.key)
     if(!existing&&next.facts.some(f=>f.text===summary))continue
     if(!existing||existing.text!==summary){
-     const fact={key:src.key,at:now(),agent:opinions.find(x=>x.keep)?.role||'Onderzoeker',text:summary}
+     const fact={key:src.key,...(src.extra?{page:src}:{}),at:now(),agent:opinions.find(x=>x.keep)?.role||'Onderzoeker',text:summary}
      if(existing)Object.assign(existing,fact);else next.facts.push(fact)
-     status.added++;event(src.area+' · '+src.term+' opgeslagen')
+     if(existing)status.updated++
+     else status.added++
+     event(src.area+' · '+src.term+' opgeslagen')
     }
-    if(improve&&!next.rules.includes(src.key)&&!engine.match(src.term).includes(src.key))next.rules.push(src.key)
+    if(improve&&!next.rules.includes(src.key)&&(src.extra||!engine.match(src.term).includes(src.key)))next.rules.push(src.key)
    }
    if(signal.aborted||now()>=status.end)return
    save(next)
@@ -309,23 +342,70 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
    await require('node:timers/promises').setTimeout(1200,null,{signal})
   }
  }
- function action({key,limit,auto,design}){
-  if(key==='status')return state()
-  if(key==='stop'){ctrl?.abort();return state()}
-  if(ctrl)throw Error('Er loopt al een leerronde.')
-  if(key==='undo'){previews.clear();save(load(bak));fs.unlinkSync(bak);status.phase='Laatste ronde teruggedraaid';delete status.invalid;return state()}
-  if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
-  fs.writeFileSync(bak,JSON.stringify(data),{mode:0o600})
-  status={phase:'Bronnen ophalen',checked:0,added:0,failed:0,events:[],active:[],end:now()+limit*60000}
-  ctrl=new AbortController()
-  const timer=setTimeout(()=>ctrl?.abort(),limit*60000)
-  run(ctrl.signal,auto===true,design===true).catch(()=>{if(!ctrl.signal.aborted)status.phase='Gestopt door een fout bij het verwerken.'}).finally(()=>{
-   clearTimeout(timer)
-   if(ctrl.signal.aborted||now()>=status.end)status.phase='Gestopt'
-   status.active=[];status.current=[];ctrl=null
+ function begin(next,resumed=false){
+  round=next;designSources=undefined
+  const {id,start,end,checked=0,added=0,failed=0,updated=0,reviews=0}=round
+  const remaining=end-now()
+  status={id,start,end,checked,added,updated,failed,reviews,topics:round.topics,phase:'Bronnen ophalen',events:[],active:[],resumed}
+  if(resumed)event('Ronde hervat tot de oorspronkelijke eindtijd.')
+  if(remaining<=0){status.phase='Eindtijd bereikt';session.persist(round,status,'timeout');return state()}
+  session.persist(round,status)
+  const controller=ctrl=new AbortController()
+  let reason='finished'
+  const timer=setTimeout(()=>controller.abort(),remaining)
+  run(controller.signal,round.auto,round.design).catch(()=>{
+   if(!controller.signal.aborted){reason='error';status.phase='Gestopt door een fout bij het verwerken.'}
+  }).finally(()=>{
+   clearTimeout(timer);finish(id)
+   if(now()>=end){status.phase='Eindtijd bereikt';reason='timeout'}
+   else if(controller.signal.aborted){status.phase='Handmatig gestopt';reason='stopped'}
+   status.active=[];status.current=[];ctrl=null;designSources=undefined
+   try{session.persist(round,status,reason)}catch{event('De voortgang kon niet worden bewaard.')}
   })
   return state()
  }
- return {rows:()=>rows().concat(designs()),image:(key,n)=>previews.get(key)?.[n],action,state,match:q=>engine.match(q),busy:()=>!!ctrl}
+ function resume(){
+  if(ctrl||status.invalid)return
+  let stored
+  try{stored=session.read()}catch{event('Opgeslagen voortgang onleesbaar. De kennis is behouden.');return}
+  if(!stored)return
+  if(stored.reason==='active'&&stored.end>now()&&fs.existsSync(bak))return begin(stored,true)
+  const {id,start,end,checked,added,updated,failed,reviews}=stored
+  const done={finished:'Vorige ronde voltooid',stopped:'Handmatig gestopt',error:'Vorige ronde onderbroken',timeout:'Eindtijd bereikt',undone:'Laatste ronde teruggedraaid'}
+  Object.assign(status,{id,start,end,checked,added,updated,failed,reviews,phase:done[stored.reason]||(end<=now()?'Eindtijd bereikt':'Herstelpunt ontbreekt')})
+  if(stored.reason==='active')session.persist(stored,status,end<=now()?'timeout':'error')
+ }
+ function action({key,limit,auto,design,topics}){
+  if(key==='status')return state()
+  if(key==='stop'){
+   if(ctrl){ctrl.abort();status.phase='Stoppen…';session.persist(round,status,'stopped')}
+   return state()
+  }
+  if(ctrl)throw Error('Er loopt al een leerronde.')
+  if(key==='undo'){
+   const previous=load(bak)
+   previews.clear();save(previous);fs.unlinkSync(bak)
+   status={phase:'Laatste ronde teruggedraaid',events:[],active:[],checked:0,added:0,updated:0,failed:0}
+   let stored=round
+   if(!stored)try{stored=session.read()}catch{}
+   if(stored)session.persist(stored,status,'undone')
+   return state()
+  }
+  if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
+  const next=session.make(limit,auto,design)
+  next.topics=focus.parse(topics)
+  fs.writeFileSync(bak+'.tmp',JSON.stringify(data),{mode:0o600})
+  fs.renameSync(bak+'.tmp',bak)
+  return begin(next)
+ }
+ function match(q){
+  const rules=new Set(data.rules)
+  const pages=data.facts.filter(f=>f.page&&rules.has(f.key)).map(f=>f.page)
+  // Remote titles are data, never interpolated into the generated search function.
+  const text=' '+norm(q)+' '
+  const exact=pages.filter(page=>norm(page.title).length>=4&&text.includes(' '+norm(page.title)+' ')).sort((a,b)=>b.title.length-a.title.length)
+  return [...new Set([...engine.match(q),...exact.map(p=>p.key),...focus.rank(q,pages).map(p=>p.key)])]
+ }
+ return {resume,rows:()=>rows().concat(designs()),image:(key,n)=>previews.get(key)?.[n],action,state,match,busy:()=>!!ctrl}
 }
 module.exports={create,compile,catalog,passage,download}

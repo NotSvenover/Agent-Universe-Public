@@ -17,6 +17,12 @@ module.exports=function({dir,base,chat,jobs,history,running,meter,save,run,deskt
  const visible=()=>all().filter(j=>!store.removed.includes(chat.rootId(j)))
  const state=()=>({trash:store.removed.map(project).filter(Boolean).map(j=>({id:j.id,title:chat.name(j)})),waiting:store.waiting,queuePaused:store.paused})
  function action({op,id,task,items,key,build,approved,selection,scope,interview,intent}){
+  if(op==='newChat'){
+   const id=uuid()
+   jobs.unshift({id,standalone:true,title:'Nieuwe chat',created:Date.now(),state:'Klaar',empty:true,task:'',
+    team:[{name:'Assistent',role:'Gesprek zonder projectmap',model:'Universe',state:'Klaar',stage:0}]})
+   save();return id
+  }
   if(op==='create'){
    if(!task?.trim()||task.length>60)throw Error('Kies een naam van maximaal 60 tekens.')
    const id=uuid(),project=p.join(base,'Projecten',id)

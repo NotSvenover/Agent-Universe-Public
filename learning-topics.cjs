@@ -1,0 +1,162 @@
+// Keep a typed focus local while matching public documentation indexes. Only
+// a general topic with no technical matches is sent to Wikipedia search.
+const {createHash}=require('node:crypto')
+const {scrub}=require('./vault.cjs')
+const hash=s=>createHash('sha256').update(s).digest('hex')
+const raw='https://raw.githubusercontent.com/'
+const indexes={
+ Roblox:['https://api.github.com/repos/Roblox/creator-docs/git/trees/main?recursive=1',raw+'Roblox/creator-docs/main/content/en-us/'],
+ Websites:['https://developer.mozilla.org/en-US/search-index.json',raw+'mdn/content/main/files/en-us/web/'],
+ Apps:['https://api.github.com/repos/react/react-native-website/git/trees/main?recursive=1',raw+'facebook/react-native-website/main/docs/']
+}
+const normalize=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim()
+function parse(s=''){
+ if(typeof s!=='string'||s.length>240||scrub(s)!==s||/[@:\/\\<>?=\x00-\x08\x0b-\x1f]|\d{8,}|[A-Za-z0-9_-]{32,}|\b(password|wachtwoord|sleutel|api[ -]?key|secret|bearer)\b/i.test(s))throw Error('Gebruik korte openbare onderwerpen zonder privégegevens, links of sleutels.')
+ const terms=new Map()
+ for(const piece of s.split(/[,;\n]+/)){
+  const term=piece.trim().replace(/\s+/g,' ')
+  if(!term)continue
+  const key=normalize(term)
+  if(term.length>70||key.length<2)throw Error('Gebruik 2 tot 70 tekens per onderwerp.')
+  terms.set(key,term)
+ }
+ if(terms.size>6)throw Error('Kies maximaal zes onderwerpen per ronde.')
+ return [...terms.values()]
+}
+const aliases=new Map()
+for(const phrase of [
+ 'roblox luau', 'website websites site sites web mdn', 'app apps applicatie applicaties', 'game games spel spellen',
+ 'css stijlen styling stijl vormgeving opmaak', 'grid rasterindeling raster', 'animation animations animatie animaties animeren animated tween tweenservice webanimaties',
+ 'layout indeling lay-out', 'design ontwerp ontwerpen', 'performance optimalisatie snelheid prestaties optimaliseren', 'local lokaal lokale',
+ 'pathfinding pathfindingservice route routes padzoeken navigatie', 'datastore datastores datastoreservice spelgegevens spelersgegevens voortgang',
+ 'save opslaan bewaren opslag', 'remoteevent remoteevents serverbericht', 'player players speler spelers', 'character personage humanoid',
+ 'inventory inventaris rugzak backpack', 'leaderboard leaderboards leaderstats ranglijst scorebord', 'npc npcs',
+ 'physics fysica natuurkunde', 'sound geluid audio', 'accessibility toegankelijkheid toegankelijk', 'camera camera3d camerasturing',
+ 'interface gui ui gebruikersinterface', 'font fonts lettertypes lettertypen lettertype typografie typography',
+ 'reactnative', 'animation appanimaties', 'button buttons knoppen knop pressable aanraakknop', 'list lijst lijsten flatlist',
+ 'color kleuren kleur colors', 'scroll scrollen scrollview', 'captions ondertiteling ondertitels webvtt subtitles',
+ 'memory geheugen geheugengebruik geheugenverbruik', 'test tests testen', 'image afbeeldingen afbeelding images',
+ 'database databases sqlite sqlite3', 'cache caching hergebruiken', 'parallel gelijktijdige concurrency concurrent worker'
+]){
+ const words=phrase.split(' ')
+ for(const w of words)aliases.set(w,words[0])
+}
+const omit=new Set('de het een voor van om en of naar aan in met hoe ik maak maken gebruik gebruiken beter betere leren verbeteren werking werkt op over the how to and for api bij wat weet je meer waarom vertel graag kan wil mijn is dat heeft hebben'.split(' '))
+function tokens(text){
+ text=text.replace(/react[ -]native/ig,'reactnative')
+ const plain=normalize(text)
+ const split=normalize(text.replace(/([a-z])([A-Z])/g,'$1 $2'))
+ return [...new Set((plain+' '+split).split(' ').filter(x=>x.length>1&&!omit.has(x)).map(x=>aliases.get(x)||x))]
+}
+function group(focus){
+ if(/\broblox\b|\bluau\b/i.test(focus))return 'Roblox'
+ if(/\b(?:websites?|sites?|web|css|html|javascript|mdn)\b/i.test(focus))return 'Websites'
+ if(/\b(?:apps?|react[ -]native)\b/i.test(focus))return 'Apps'
+ if(/\b(?:godot|games?)\b/i.test(focus))return 'Games'
+ if(/\bnode(?:\.js|js)?\b/i.test(focus))return 'Systeem'
+ if(/\bpython\b/i.test(focus))return 'Geheugen'
+ return ''
+}
+function rank(focus,docs){
+ const area=group(focus)
+ const query=tokens(focus).filter(w=>!area||!['roblox','website','app','game','reactnative','godot','python','node','nodejs','js'].includes(w))
+ const matches=[]
+ for(const s of docs){
+  if(area&&s.area!==area)continue
+  const name=tokens(s.title+' '+s.term)
+  const exact=normalize(s.title)===normalize(focus)||normalize(s.term)===normalize(focus)
+  const hits=query.filter(w=>name.some(n=>n===w||w.length>=5&&(n.startsWith(w)||n.endsWith(w))))
+  const special=query.filter(w=>!['css','design','save','local','react','html','javascript'].includes(w))
+  if(!exact&&(query.length&&!hits.length||!query.length&&!area||special.length&&!special.some(w=>hits.includes(w))))continue
+  if(!exact&&query.length>2&&hits.length<Math.ceil(query.length/2))continue
+  matches.push({s,score:(exact?100:0)+10*hits.length+Number(!s.extra)*3-name.length*.05})
+ }
+ return matches.sort((a,b)=>b.score-a.score).map(x=>x.s)
+}
+async function request(url,signal){
+ const res=await fetch(url,{headers:{'User-Agent':'AgentUniverseResearch/0.4 (+https://github.com/NotSvenover/Agent-Universe-Public)'},redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(8500)])})
+ if(!res.ok||!res.body)throw Error('Bron niet bereikbaar')
+ const blocks=[];let size=0
+ for await(const b of res.body){size+=b.length;if(size>5500000)throw Error('Bron te groot');blocks.push(b)}
+ return JSON.parse(Buffer.concat(blocks).toString('utf8'))
+}
+function source(area,url,title){
+ if(typeof title!=='string'||!title.trim()||title.length>124||/[<>\x00-\x1f]/.test(title)||scrub(title)!==title)return null
+ if(typeof url!=='string'||url.length>500||/\\|\/\.\.?\/|[?#\s]/.test(url))return null
+ const trusted=indexes[area]?.[1]
+ const wiki=area==='Wikipedia'&&/^https:\/\/(nl|en)\.wikipedia\.org\/wiki\/[^/<>]+$/.test(url)
+ if(!wiki&&(!Object.hasOwn(indexes,area)||!trusted||!url.startsWith(trusted)||!/^[-a-zA-Z0-9./_]+\.(?:md|yaml)$/.test(url.slice(trusted.length))))return null
+ return {area,url,title,term:title,key:hash(url),extra:true}
+}
+function valid(page,key){
+ const item=source(page?.area,page?.url,page?.title)
+ return item&&item.key===key
+}
+function convert(area,data){
+ const pages=[],base=indexes[area][1]
+ if(area==='Websites'){
+  for(const entry of data){
+   if(!entry.url?.startsWith('/en-US/docs/Web/'))continue
+   const slug=entry.url.slice('/en-US/docs/Web/'.length).toLowerCase()
+   const doc=source(area,base+slug+'/index.md',entry.title)
+   if(doc)pages.push(doc)
+  }
+ }else{
+  const path=area==='Roblox'?'content/en-us/':'docs/'
+  for(const entry of data.tree||[]){
+   if(entry.type!=='blob'||!entry.path?.startsWith(path)||!/\.(?:md|yaml)$/.test(entry.path))continue
+   const file=entry.path.slice(path.length)
+   const title=file.replace(/\/index\.md$/,'').split('/').pop().replace(/\.(?:md|yaml)$/,'').replace(/[-_]/g,' ')
+   const doc=source(area,base+file,title)
+   if(doc)pages.push(doc)
+  }
+ }
+ return pages
+}
+async function wiki(topic,signal,get){
+ for(const lang of ['nl','en']){
+  const base='https://'+lang+'.wikipedia.org'
+  const result=await get(base+'/w/rest.php/v1/search/page?q='+encodeURIComponent(topic)+'&limit=5',signal).catch(()=>null)
+  signal.throwIfAborted()
+  const records=(result?.pages||[]).filter(p=>typeof p.key==='string'&&!p.key.includes(':'))
+   .map(p=>source('Wikipedia',base+'/wiki/'+encodeURIComponent(p.key),p.title)).filter(Boolean)
+  const keep=rank(topic,records)
+  if(keep.length)return keep.slice(0,1)
+ }
+ return []
+}
+async function plan(terms,catalog,signal,get=request){
+ const areas=new Set()
+ for(const text of terms){
+  const area=group(text)
+  if(area&&indexes[area])areas.add(area)
+  else if(!area)for(const key of Object.keys(indexes))areas.add(key)
+ }
+ const failed=[]
+ const extra=await Promise.all([...areas].map(async area=>{
+  try{return convert(area,await get(indexes[area][0],signal))}
+  catch{failed.push(area);return []}
+ }))
+ signal.throwIfAborted()
+ const docs=[...catalog],ids=new Set(catalog.map(s=>s.key))
+ for(const item of extra.flat())if(!ids.has(item.key)){ids.add(item.key);docs.push(item)}
+ const picks=[],missing=[]
+ for(const term of terms){
+  let items=rank(term,docs)
+  if(!items.length&&!group(term))items=await wiki(term,signal,get)
+  if(!items.length)missing.push(term)
+  picks.push(items.slice(0,24))
+ }
+ const queue=[],used=new Set()
+ while(picks.some(a=>a.length))for(const list of picks){
+  const doc=list.shift()
+  if(doc&&!used.has(doc.key)){queue.push(doc);used.add(doc.key)}
+ }
+ return {queue,missing,failed}
+}
+async function article(src,signal){
+ if(!valid(src,src.key)||src.area!=='Wikipedia')throw Error('Onbekende bron')
+ const page=await request(src.url.replace('/wiki/','/api/rest_v1/page/summary/'),signal)
+ return page.type==='standard'?page.extract||'':''
+}
+module.exports={parse,plan,article,rank,source,valid}

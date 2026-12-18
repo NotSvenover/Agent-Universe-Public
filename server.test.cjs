@@ -32,6 +32,7 @@ async function fixture(t,daily=false){
   }
  }
  require('./local-ai.cjs').generate=async(model,input,signal,plan)=>{
+  if(input.includes('vier verdiepingen')&&input.includes('Klaverhorst'))return 'De toren heeft vier verdiepingen.'
   if(plan==='brief')return 'Dit tijdelijke advies wordt niet opgeslagen.'
   if(plan==='patch')return JSON.stringify({find:'',replace:'score = 7\n'})
   return 'De standaardkleur voor dit logo is paars.'
@@ -56,6 +57,46 @@ async function fixture(t,daily=false){
  const get=async name=>(await fetch(url+'/'+name)).json()
  return {url,get,action,dir}
 }
+test('Losse chats blijven gescheiden en maken geen projectmap of schrijfopdracht aan',{timeout:15000},async t=>{
+ const {action,get,dir}=await fixture(t)
+ const first=await action({op:'newChat'}),second=await action({op:'newChat'})
+ const q='Welke kleur past bij een eenvoudig logo?'
+ const m=await action({op:'chat',id:first,task:q})
+ for(let i=0;i<80&&(await get('state')).busy.length;i++)await new Promise(r=>setTimeout(r,20))
+ const state=await get('state')
+ assert.equal(state.jobs.find(j=>j.id===first).title,q)
+ assert.equal(state.jobs.find(j=>j.id===second).title,'Nieuwe chat')
+ assert.equal(state.jobs[0].state,'Klaar')
+ assert.equal(state.jobs[0].standalone,true)
+ assert.equal(state.jobs[0].explicitAsk,true)
+ assert.ok(state.jobs.every(j=>j.project==null))
+ assert.equal(fs.existsSync(path.join(dir,'Projecten',first)),false)
+ assert.ok(!JSON.stringify((await get('atlas')).rows).includes(q))
+ const chat=require('./chat.cjs')
+ const follow=chat.follow(state.jobs,m,'En wat lichter?',false,dir)
+ assert.ok(chat.prompt(state.jobs,follow).includes(q))
+ assert.ok(!chat.prompt(state.jobs,chat.follow(state.jobs,second,'En wat lichter?',false,dir)).includes(q))
+ await action({op:'chat',id:m,task:'Wijzig het bestand.',build:true},400)
+ await action({op:'chat',id:m,task:'Open bestand.',selection:['index.html']},400)
+ await action({op:'enqueue',id:first,items:['Een projecttaak']},400)
+ await action({op:'rename',id:first,task:'Losse ideeën'})
+ await action({op:'trash',id:first})
+ assert.equal((await get('state')).jobs.length,1)
+ await action({op:'restore',id:first})
+ assert.equal((await get('state')).jobs.find(j=>j.id===first).title,'Losse ideeën')
+ assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'missions.json'))).filter(j=>j.standalone).length,3)
+})
+test('Een direct bewaarde herinnering komt in het model van de volgende losse chatvraag terecht',{timeout:15000},async t=>{
+ const {action,get}=await fixture(t)
+ const id=await action({op:'newChat'})
+ const fact=await action({op:'atlas',id,task:'Klaverhorst is een toren met vier verdiepingen.',memory:{action:'add',type:'Feit'}})
+ const turn=await action({op:'chat',id,task:'Hoeveel verdiepingen heeft de toren Klaverhorst?'})
+ for(let i=0;i<80&&(await get('state')).busy.length;i++)await new Promise(r=>setTimeout(r,20))
+ const answer=(await get('state')).jobs.find(j=>j.id===turn)
+ assert.equal(answer.state,'Klaar')
+ assert.ok(answer.team.some(a=>a.result==='De toren heeft vier verdiepingen.'))
+ assert.ok((await get('atlas')).links.some(l=>l.turn===turn&&l.from.includes(fact)))
+})
 test('Ongewijzigde projectlijst kost geen herhaalde chatdownload en reageert direct op wijzigingen',{timeout:15000},async t=>{
  const {url,action}=await fixture(t)
  const poll=async tag=>fetch(url+'/state',{headers:tag?{'If-None-Match':tag}:{}})

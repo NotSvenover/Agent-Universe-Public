@@ -75,9 +75,14 @@ body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
  <div hidden data-view="team" id="netTeam"></div>
  <div hidden data-view="activity" id="netActivity"></div>
  <div hidden data-view="links" id="netLinks">
-  <div class="netIntro"><div><h3>Koppelingen</h3><p>Beheer je diensten en synchronisatie op deze computer.</p></div></div>
+  <div class="netIntro"><div><h3>Kies je AI</h3><p>Eén koppeling is genoeg om te beginnen. Onder Team kies je wie mag meewerken.</p></div></div>
+  <p id="netSetupNote" role="status" hidden></p>
   <div id="netAccounts"></div>
   <div id="netServices">
+<details id="localDetails"><summary>Modellen op deze pc</summary>
+<p>Open <a href="https://ollama.com/download/windows" target="_blank" rel="noreferrer">Ollama voor Windows</a>, kies een model en download het in Ollama. Houd Ollama open en klik hieronder op Modellen zoeken.</p>
+<button type="button" id="netFindLocal">Modellen zoeken</button> <span id="netFoundLocal" role="status"></span>
+<p>Voor een volledig lokaal gesprek kies je daarna de offline stand onder Team.</p></details>
 <details style="margin:12px 0"><summary>Pc en laptop · GitHub</summary>
 <p>Haal de code van Clipverse op uit je privérepo. Sluit Clipverse eerst. Je hebt Git voor Windows en toegang tot NotSvenover/Clipverse nodig.</p>
 <button id="syncClip">Clipverse ophalen of bijwerken</button>
@@ -108,7 +113,7 @@ body.telemetry #skyNodes button:not(.lit):not(:hover){opacity:.63}
  <button type="button" id="routerRemove" hidden>Loskoppelen</button>
  <p id="routerNote" role="status"></p>
 </details>
-<details><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Als Gemini meewerkt, ontvangt Google je opdracht en relevante bestanden of bijlagen.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details>
+<details id="gemDetails"><summary>Google Gemini koppelen</summary><p>Gebruik een eigen sleutel uit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> zonder betaalde facturering. Versleuteld opgeslagen op deze pc. Als Gemini meewerkt, ontvangt Google je opdracht en relevante bestanden of bijlagen.</p><input type="password" id="gemKey" placeholder="Gemini API-sleutel" autocomplete="off"><button id="gemConnect">Koppelen</button> <button id="gemOff">Loskoppelen</button> <span id="gemStatus"></span></details>
 </div>
   <details id="netBranches"><summary>GitHub · wijzigingen en branches</summary>
    <p>Wijzigingen gaan via een eigen branch naar development. Na controle gaat de versie naar main.</p>

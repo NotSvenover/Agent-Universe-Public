@@ -1,0 +1,39 @@
+// An unfinished round is owned by the local server. A browser tab only observes it.
+// The marker never includes prompts, provider credentials or quota exceptions.
+const fs=require('node:fs'),path=require('node:path')
+const {randomUUID}=require('node:crypto')
+const MIN=60000
+function create(dir,now){
+ const file=path.join(dir,'learning-session.json')
+ function write(value){
+  fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600})
+  fs.renameSync(file+'.tmp',file)
+ }
+ function make(limit,auto,design){
+  const start=now()
+  return {id:randomUUID(),start,end:start+limit*MIN,auto:auto===true,design:design===true}
+ }
+ function persist(round,status,reason='active'){
+  const {id,start,end,auto,design}=round
+  const {checked,added,updated=0,failed,reviews=0}=status
+  const marker={id,start,end,auto,design,reason,checked,added,updated,failed,reviews}
+  if(reason==='active'&&round.topics?.length)marker.topics=round.topics
+  write(marker)
+ }
+ function read(){
+  if(!fs.existsSync(file))return
+  const value=JSON.parse(fs.readFileSync(file,'utf8'))
+  if(!value||!/^[a-f0-9-]{36}$/.test(value.id)||!Number.isSafeInteger(value.start)||
+     !Number.isSafeInteger(value.end)||value.end-value.start<MIN||value.end-value.start>120*MIN||
+     value.start>now()||typeof value.auto!=='boolean'||typeof value.design!=='boolean'||
+     !['active','stopped','finished','error','timeout','undone'].includes(value.reason)||
+     ![value.checked,value.added,value.updated,value.failed,value.reviews].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Ongeldige voortgang')
+  if(value.topics!==undefined){
+   if(!Array.isArray(value.topics))throw Error('Ongeldig onderwerp')
+   value.topics=require('./learning-topics.cjs').parse(value.topics.join(','))
+  }
+  return value
+ }
+ return {make,persist,read}
+}
+module.exports={create}
