@@ -93,7 +93,7 @@ function describe({available,quota,gemini,copilot,offline,extras,catalog,googleU
  const known=quota.windows?.length>0
  group('codex','Codex',!known?'Meting ontbreekt':quota.dayOnly?'Dagbudget beschermd':quota.hold?'Reserve actief':!cx.length?'Modellen niet bereikbaar':'Gekoppeld',known?quota.remaining+'% over · reserve '+quota.reserve+'%':'Verbinding controleren',cx,known&&!quota.hold)
  const q=copilot?.chat
- const hasCapacity=!!q&&(q.isUnlimitedEntitlement||q.hasQuota!==false&&q.remainingPercentage!==0&&(!q.entitlementRequests||q.usedRequests<q.entitlementRequests))
+ const hasCapacity=pilotOptions.capacity(q)
  const slots=pilotOptions.choices(copilot)
  group('pilot','Copilot',!q?'Aanmelding controleren':!slots.length?'Geen gratis model':hasCapacity?'Gekoppeld':'Limiet bereikt',!q?'Aanmelden Copilot.cmd':q.isUnlimitedEntitlement?'Onbeperkt':Number.isFinite(q.remainingPercentage)?q.remainingPercentage+'% over':'Chat beschikbaar',slots,hasCapacity)
  const rest=googleUsage.filter(x=>x.reason&&gemini.models.includes(x.model)).map(x=>x.model)

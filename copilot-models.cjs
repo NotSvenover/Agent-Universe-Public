@@ -22,9 +22,13 @@ function idFor(name){
  const id=name.slice(prefix.length)
  return idPattern.test(id)&&id!=='auto'?id:null
 }
+function capacity(q){
+ return !!q&&(q.isUnlimitedEntitlement||q.hasQuota!==false&&q.remainingPercentage!==0&&(!q.entitlementRequests||q.usedRequests<q.entitlementRequests))
+}
 function flags(name,account){
+ if(!capacity(account?.chat))throw Error('GitHub Copilot heeft geen chattegoed beschikbaar.')
  const id=idFor(name)
  if(!id||!choices(account).includes(name))throw Error('Copilot-model is niet gratis beschikbaar voor deze aanmelding.')
  return ['--model',id]
 }
-module.exports={choices,freeSlot,idFor,flags}
+module.exports={choices,freeSlot,idFor,flags,capacity}

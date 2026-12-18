@@ -196,7 +196,7 @@ const discover=require('./design-discovery.cjs'),visual=require('./design-view.c
 function safeDesign(d){
  try{return ['Webdesign','Appcode'].includes(d.area)&&visual.allowed(new URL(d.url))&&typeof d.text==='string'&&d.text.length<850&&d.key===discover.keyFor(d.area==='Webdesign'?d.url:d.repo)&&(!d.files||d.files.every(f=>f.startsWith('https://github.com/')&&visual.allowed(new URL(f))))}catch{return false}
 }
-function create(dir,{read=download,review,find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
+function create(dir,{read=download,review,finish=()=>{},find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
  const previews=new Map()
  const session=require('./learning-session.cjs').create(dir,now)
  let round=null
@@ -341,7 +341,7 @@ function create(dir,{read=download,review,find=discover.find,scan=visual.scan,ap
   run(controller.signal,round.auto,round.design).catch(()=>{
    if(!controller.signal.aborted){reason='error';status.phase='Gestopt door een fout bij het verwerken.'}
   }).finally(()=>{
-   clearTimeout(timer)
+   clearTimeout(timer);finish(id)
    if(now()>=end){status.phase='Eindtijd bereikt';reason='timeout'}
    else if(controller.signal.aborted){status.phase='Handmatig gestopt';reason='stopped'}
    status.active=[];status.current=[];ctrl=null;designSources=undefined

@@ -700,20 +700,34 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    '<div id="learnSetup"><label>Maximale duur in minuten<input id="learnMinutes" type="number" min="1" max="120" step="1" value="10"></label>'+
    '<label class="amCheck"><input id="learnDesign" type="checkbox" checked>Websiteontwerp en appcode eerst</label><p>Vergelijk desktop en mobiel in Edge zonder aanmelding. Voor zichtbare stijlen worden openbare pagina’s en bestanden geladen. De laatste zes voorbeelden blijven tijdelijk zichtbaar.</p>'+
    '<label class="amCheck"><input id="learnImprove" type="checkbox" checked>Zoekcode verbeteren en testen</label>'+
-   '<p>Alleen de zoekregels veranderen. De kennis is beschikbaar in alle projecten met geheugen. Gekoppelde modellen kunnen openbare fragmenten beoordelen. Dat gebruikt hun tegoed. Codex blijft buiten deze rondes.</p></div>'+
+   '<p>De zoekregels en lokale kennis worden bijgewerkt. Verbonden AI’s beoordelen openbare fragmenten binnen hun limieten. Modellen van dezelfde aanbieder wisselen elkaar af.</p></div>'+
+   '<div id="learnBudget" class="amSub"></div>'+
    '<div id="learnLive" role="status">Status ophalen…</div><div class="amRow">'+button('researchStart','Start ronde','isLight','disabled')+button('researchStop','Stoppen','','hidden')+button('researchUndo','Vorige versie herstellen','','hidden')+'</div><div id="learnEvents"></div>'
   learningRequest('status')
  }
- async function learningRequest(key){
+ function showReviewBudget(d){
+  const node=Q('#learnBudget'),q=d.codex
+  if(!node||!q)return
+  const label=q.off?'Codex uit voor dit team':q.once?'Extra Codex toegestaan voor deze ronde':q.hold?'Codex gepauzeerd':'Codex binnen dagbudget'
+  const amount=Number.isFinite(q.used)?' · '+q.used.toLocaleString('nl-NL')+' / '+q.limit+' procentpunt':''
+  const detail=q.day?'De andere AI’s kunnen doorgaan. Geef alleen voor deze ronde extra ruimte als je meer wilt gebruiken. Je reserve blijft beschermd.':q.hold?q.reason:''
+  const content='<b>'+esc(label+amount)+'</b>'+(detail?'<p>'+esc(detail)+'</p>':'')+
+   (q.day?button('researchExtra',d.running?'Extra Codex voor deze ronde':'Start ronde met extra Codex'):'')
+  if(node.dataset.message!==content){node.innerHTML=content;node.dataset.message=content}
+  node.dataset.day=q.day||''
+  node.dataset.round=d.running?d.id:''
+  Q('[data-am="researchStart"]').textContent=q.day?'Start zonder Codex':'Start ronde'
+ }
+ async function learningRequest(key,codexOnce,id){
   const serial=++learnSerial
   clearTimeout(learnTimer)
   const target=Q('#learnLive')
   if(!target&&key!=='status')return
   const limit=Number(Q('#learnMinutes')?.value),auto=Q('#learnImprove')?.checked
   const buttons=Array.from(box.querySelectorAll('[data-am^=research]'))
-  buttons.forEach(b=>b.disabled=true)
+  if(key!=='status')buttons.forEach(b=>b.disabled=true)
   try{
-   const res=await fetch(url+'/action',{method:'POST',keepalive:key!=='status',body:JSON.stringify({op:'learning',key,limit,auto,items:{design:Q('#learnDesign')?.checked}})})
+   const res=await fetch(url+'/action',{method:'POST',keepalive:key!=='status',body:JSON.stringify({op:'learning',key,limit,auto,id,codexOnce,items:{design:Q('#learnDesign')?.checked}})})
    const d=await res.json()
    if(serial!==learnSerial)return
    if(!res.ok||!d?.phase)throw Error(typeof d==='string'?d:'Nog geen verbinding met Verbeteren.')
@@ -723,7 +737,10 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    const left=Math.max(0,Math.ceil((d.end-Date.now())/1000))
    const until=d.end?new Date(d.end).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):''
    Q('#learnSetup').hidden=d.running
-   buttons[0].hidden=d.running;buttons[1].hidden=!d.running;buttons[2].hidden=!d.undo||d.running
+   showReviewBudget(d)
+   Q('[data-am="researchStart"]').hidden=d.running
+   Q('[data-am="researchStop"]').hidden=!d.running
+   Q('[data-am="researchUndo"]').hidden=!d.undo||d.running
    target.innerHTML='<h3>'+esc(d.phase)+(d.running?' · maximaal '+Math.floor(left/60)+'m '+left%60+'s':'')+'</h3>'+
     (d.running?'<p>'+(d.resumed?'Hervat · ':'')+'Tot '+until+' · Verversen kan gewoon.</p>':'')+
     '<p>'+d.checked+' gecontroleerd · '+d.added+' toegevoegd'+(d.updated?' · '+d.updated+' bijgewerkt':'')+' · '+d.failed+' onbruikbaar</p><p>'+d.total+' bronnen in geheugen · '+d.rules+' geteste regels · '+(d.reviews||0)+' beoordelingen</p>'
@@ -919,6 +936,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   if(op==='missions')return activate(false)
   if(op==='new'){close();choose('');return}
   if(op==='learning'){open('learning');return}
+  if(op==='researchExtra'){
+   const {day,round}=Q('#learnBudget').dataset
+   if(!day)return
+   if(round)return learningRequest('allowCodex',day,round)
+   if(!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
+   return learningRequest('start',day)
+  }
   if(op==='researchStart'){
    if(!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
    return learningRequest('start')

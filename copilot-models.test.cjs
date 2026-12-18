@@ -12,4 +12,6 @@ test('Copilot toont Auto eenmaal en accepteert uitsluitend bevestigde gratis mod
  assert.deepEqual(model.choices({chat:{},models:['auto','paid']}),['GitHub Copilot'])
  assert.throws(()=>model.flags('GitHub Copilot · paid',account))
  assert.throws(()=>model.flags('GitHub Copilot · --extra-flag',account))
+ for(const chat of [{hasQuota:false},{remainingPercentage:0},{usedRequests:100,entitlementRequests:100}])assert.throws(()=>model.flags('GitHub Copilot',{...account,chat}))
+ assert.ok(model.capacity({isUnlimitedEntitlement:true,remainingPercentage:0}))
 })
