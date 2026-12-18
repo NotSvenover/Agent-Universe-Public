@@ -153,6 +153,35 @@ body.telemetry section:has(#map){background:radial-gradient(ellipse at 50% 49%,#
 #talk{width:min(92vw,510px);background:#091522;border:1px solid #396580;border-radius:20px;padding:24px;color:#edfbff}#talk::backdrop{background:#010916bb;backdrop-filter:blur(7px)}#talkLines{max-height:42dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}#talkLines p:nth-child(even),#talkStatus{color:#8cece7}#talkForm>div{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}#readOut{width:auto}#hangup{color:#ffb6ba}#openTalk{white-space:nowrap;font-size:12px;padding:7px 10px}@media(max-width:620px){header #openTalk{font-size:0}header #openTalk:before{content:'☏';font-size:19px}header{gap:5px}}
 </style>
 
+<style>
+#dayChoice{width:min(440px,calc(100vw - 28px));background:#131619;color:#f4f6fa;border:1px solid #3a4046;border-radius:17px;padding:24px;box-shadow:0 20px 80px #000b;font:14px/1.5 "Segoe UI",sans-serif}
+#dayChoice::backdrop{background:#05070abc}
+#dayChoice form{margin:0;display:grid;gap:12px}
+#dayChoice .dayHead{position:static;display:flex;align-items:center;justify-content:space-between;padding:0;border:0;background:none;height:auto}
+#dayChoice h2{margin:0;font:600 19px/1.2 "Segoe UI",sans-serif;letter-spacing:-.3px}
+#dayChoice p{margin:0;color:#c6cdd6;font:14px/1.55 "Segoe UI",sans-serif}
+#dayChoice small{color:#a7b2c2;line-height:1.55}
+#dayChoice b{font:600 14px "Segoe UI",sans-serif;color:#f7ce8a}
+#dayChoice progress{height:6px;width:100%;accent-color:#efb962;border:0;overflow:hidden;border-radius:4px}
+#dayChoice progress::-webkit-progress-bar{background:#383833}
+#dayChoice progress::-webkit-progress-value{background:#eebd75}
+#dayChoice button{font:600 14px "Segoe UI",sans-serif;border:1px solid #41464b;padding:12px 10px;border-radius:9px;color:#e8eef5;background:#202529;text-align:center}
+#dayChoice button[value=skip]{background:#aaeedb;color:#11241f}
+#dayChoice button[value=cancel]{background:transparent;border:none;padding:5px 9px;font-size:19px}
+#dayChoice button:hover{filter:brightness(1.14)}
+#dayChoice button:focus-visible{outline:2px solid #c9efeb;outline-offset:3px}
+</style>
+<dialog id="dayChoice" aria-labelledby="dayTitle" aria-describedby="dayInfo">
+ <form method="dialog">
+  <div class="dayHead"><h2 id="dayTitle">Codex voor deze opdracht?</h2><button value="cancel" aria-label="Annuleren">×</button></div>
+  <b id="dayValue"></b>
+  <progress id="dayMeter" aria-label="Dagbudget gebruikt" max="14"></progress>
+  <p id="dayInfo"></p>
+  <small>Geef je toestemming, dan mogen alle Codex-agenten op deze opdracht over het dagbudget heen. Je reserve blijft beschermd. Bij de volgende opdracht kies je opnieuw.</small>
+  <button value="skip" autofocus>Verder zonder Codex</button>
+  <button value="once">Alleen deze keer met Codex</button>
+ </form>
+</dialog>
 <dialog id="decision" aria-labelledby="question" aria-describedby="reason"><form method="dialog"><div id="symbol" style="justify-content:flex-start;margin:0"></div><h2 id="question"></h2><p id="reason"></p><div><button value="cancel" autofocus>Annuleren</button><button id="accept" value="ok"></button></div></form></dialog><dialog id="talk" aria-labelledby="talkTitle"><h2 id="talkTitle">Universe · lokaal gesprek</h2><p id="talkStatus" role="status"></p><div id="talkLines" role="log"></div><label><input id="ring" type="checkbox" style="width:auto"> Geef een belsignaal als een taak stopt door een fout of pauze</label><form id="talkForm"><input id="utterance" autocomplete="off" placeholder="Vraag iets aan je lokale AI" maxlength="4200" aria-label="Lokale vraag"><div><button type="button" id="listen">Praat</button><button id="talkGo" class="primary">Stuur</button><button type="button" id="hangup">Ophangen</button></div><label><input id="readOut" type="checkbox" checked> Antwoorden voorlezen</label></form></dialog><header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="openTalk" title="Lokaal spraakgesprek" aria-label="Lokaal spraakgesprek">☏ Gesprek</button><button id="qbadge" hidden></button><span id="live">Verbinden…</span><button id="panelSwitch" aria-controls="sidePanel" aria-expanded="false">Chat</button></header>
 <style>
 body header{height:54px;padding:0 16px;gap:12px;background:#050914}
@@ -772,13 +801,29 @@ function missionPanel(j){
 function limits(n){return [1,2,3,4,5].map(k=>'<option '+(k===n?'selected':'')+' value="'+k+'">'+k+' tegelijk</option>').join('')}
 function automatic(){return ready&&$('#mode').value==='auto'}
 let metering=false,currentQuota=null
+async function dailyChoice(root,{manual=false,force=false}={}){
+ const pref=window.projectDesk?.pref?.(root)||{}
+ if(!force&&(pref.mode==='offline'||pref.mode==='one'&&pref.model&&!/^(gpt-|Codex|Hybride)/.test(pref.model)))return {}
+ const q=await inspectQuota('refreshUsage')
+ if(!q?.dayOnly||!q.daily)return {}
+ const d=$('#dayChoice'),b=q.daily
+ if(d.open)return null
+ $('#dayValue').textContent='Vandaag '+b.used.toLocaleString('nl-NL')+'% gebruikt · dagbudget '+b.limit+'%'
+ $('#dayMeter').value=b.used
+ $('#dayInfo').textContent=(b.hard?'Je dagbudget is bereikt.':'Universe houdt het laatste procentpunt vrij omdat metingen kunnen achterlopen.')+' '+(manual?'Deze opdracht vereist Codex.':'De andere beschikbare AI’s kunnen doorgaan.')+' Om middernacht begint een nieuwe dag.'
+ d.querySelector('button[value=skip]').hidden=manual
+ d.querySelector('button[value=skip]').autofocus=!manual
+ d.returnValue='cancel'
+ d.showModal()
+ return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='once'?{codexOnce:b.day}:d.returnValue==='skip'&&!manual?{}:null),{once:true}))
+}
 function quotaUI(){
  if(!metering)return
  if(chatReady&&job())$('#sendChat').disabled=(!selfRequest($('#message').value)&&(busy.includes(id)||['Bezig','Gepauzeerd','Wacht op jou'].includes(job().state)))||sendingRoots.has(focused)
  const q=currentQuota
  const codex=automatic()||team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model))
- $('#start').disabled=!automatic()&&codex&&(!q||q.hold)&&!selfRequest($('#task').value.trim())
- if($('#resume'))$('#resume').disabled=busy.includes(id)||(!job()?.council&&(!q||q.hold)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
+ $('#start').disabled=!automatic()&&codex&&(!q||q.hold&&!q.dayOnly)&&!selfRequest($('#task').value.trim())
+ if($('#resume'))$('#resume').disabled=busy.includes(id)||(!job()?.council&&(!q||q.hold&&!q.dayOnly)&&job()?.team.some(t=>models.filter(m=>m.startsWith('gpt-')).includes(t.model)))
 }
 async function inspectQuota(op){
  try{
@@ -797,14 +842,19 @@ async function inspectQuota(op){
  $('#byAI').innerHTML=d.rows.map((row,i)=>'<div class="qrow"><div><span style="color:'+colors[i%colors.length]+'">●</span> '+esc(row.name)+'<br><small>'+esc(row.status)+(row.tokens?' · '+row.tokens.toLocaleString('nl-NL')+' tokens':'')+(row.errors?' · '+row.errors+' mislukt':'')+'</small></div><b>'+row.calls+'</b></div>').join('')
  }).catch(()=>{})
  $('#budget').hidden=false;$('#qbadge').hidden=false
- $('#qbadge').textContent=q.windows.length?'Codex · '+q.remaining+'% over':'Codex · onbekend'
+ $('#qbadge').textContent=q.daily?'Codex · '+q.daily.used.toLocaleString('nl-NL')+'/'+q.daily.limit+'%':q.windows.length?'Codex · '+q.remaining+'% over':'Codex · onbekend'
+ $('#qbadge').title=q.reason||'Vandaag gebruikt van je weektegoed. Krapste venster nog '+q.remaining+'%.'
  $('#windows').innerHTML=q.windows.map(w=>'<div class="qrow"><div>'+(w.minutes===300?'5 uur':w.minutes===10080?'Week':w.minutes+' min')+' <small> · reset '+new Date(w.reset).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</small></div><strong>'+w.left+'%</strong></div><div class="qbar '+(w.left<=q.reserve+5?'warn':'')+'"><i style="width:'+w.left+'%"></i><em style="left:'+q.reserve+'%"></em></div>').join('')
- $('#qnotice').textContent=q.reason||''
+ if(q.daily){
+  const b=q.daily
+  $('#windows').insertAdjacentHTML('afterbegin','<div class="qrow"><div>Vandaag <small> · van weektegoed</small></div><strong>'+b.used.toLocaleString('nl-NL')+' / '+b.limit+'%</strong></div><div class="qbar '+(b.hold?'warn':'')+'"><i style="width:'+Math.min(100,b.used*100/b.limit)+'%"></i></div>')
+ }
+ $('#qnotice').textContent=q.reason||(q.daily?'Accountbreed · nieuwe dag om 00.00 uur.':'')
  $('#qsummary').textContent='Reserve '+q.reserve+'% · geen nieuwe stappen bij '+(q.reserve+5)+'%'
  $('#reading').textContent='Meting '+new Date(q.at).toLocaleTimeString('nl-NL')
  $('#reserve').value=String(q.reserve)
  }catch{currentQuota=null;$('#qnotice').textContent='Geen verbinding met de verbruiksmeter.';$('#qbadge').textContent='Codex · offline';$('#windows').innerHTML=''}
- quotaUI()
+ quotaUI();return currentQuota
 }
 $('#reserve').onchange=()=>inspectQuota('reserve')
 $('#refreshQuota').onclick=()=>inspectQuota('refreshUsage')
@@ -1076,7 +1126,7 @@ function chatRender(){
  }
  if(j.state==='Wacht op jou')$('#composer').hidden=true
  const blocked=busy.includes(j.id)||['Bezig','Gepauzeerd','Wacht op jou'].includes(j.state)
- $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.hold?'Codex gepauzeerd · de andere beschikbare modellen kunnen verder.':currentQuota?.reason||''))
+ $('#chatNotice').textContent=blocked?(j.state==='Gepauzeerd'?'Hervat of stop de stap via Agents.':'Je kunt alvast je volgende bericht typen.'):(seen.get(r)||(metering&&!currentQuota?'Verbruik controleren…':currentQuota?.dayOnly?'Codex-dagbudget beschermd. Kies bij je volgende bericht of Codex meedoet.':currentQuota?.hold?'Codex gepauzeerd · de andere beschikbare modellen kunnen verder.':currentQuota?.reason||''))
  mediaRow();$('#sendChat').disabled=(blocked&&!selfRequest($('#message').value))||sendingRoots.has(r)
 }
 $('#searchProjects').oninput=sidebar
@@ -1120,7 +1170,9 @@ $('#composer').onsubmit=async e=>{
  if(!await projectDesk.permission(r,build)||focused!==r||sendingRoots.has(r))return
  cancelVoice();sendingRoots.add(r);seen.delete(r);if(staged(r).length)preparing.add(r);chatRender()
  try{
-  const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments,approved:build,...projectDesk.selected(r)})}),next=await res.json()
+  const exception=await dailyChoice(r,{manual:/^\/canva(?:\s|$)/i.test(task),force:/^\/canva(?:\s|$)/i.test(task)})
+  if(!exception||focused!==r||id!==old)return
+  const attachments=await uploadMedia(r);const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'chat',id:old,task,build,attachments,approved:build,...exception,...projectDesk.selected(r)})}),next=await res.json()
    if(!res.ok)throw Error(next)
    projectDesk.reset(r)
   if(focused===r)$('#chatIntent').value='auto';pendingMedia.delete(r);if(sessionStorage.getItem(draftKey(r))?.trim()===task)sessionStorage.removeItem(draftKey(r))
@@ -1183,7 +1235,16 @@ async function load(){
 }
 async function action(d){
  if(sending)return;sending=true;$('#msg').textContent=''
- try{let r=await fetch(url+'/action',{method:'POST',body:JSON.stringify(d)}),v=await r.json();if(!r.ok){if(metering)inspectQuota();throw Error(v)}
+ try{
+ if(d.op==='start'||d.op==='resume'){
+  const manual=d.op==='start'?!d.auto:!job()?.council
+  if(!manual||(d.team||job()?.team||[]).some(a=>a.model.startsWith('gpt-'))||d.model?.startsWith('gpt-')){
+   const extra=await dailyChoice(d.op==='start'?'default':focused,{manual,force:manual})
+   if(!extra)return
+   Object.assign(d,extra)
+  }
+ }
+ let r=await fetch(url+'/action',{method:'POST',body:JSON.stringify(d)}),v=await r.json();if(!r.ok){if(metering)inspectQuota();throw Error(v)}
  await load();if(d.op==='create')choose(v);if(d.op==='start'){choose(v);$('#task').value=''}
  }catch(e){$('#msg').textContent=e.message}finally{sending=false}
 }
