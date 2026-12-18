@@ -19,6 +19,7 @@ async function fixture(t,initial){
   assert.equal(review,true)
   const call=async()=>{
    p.calls.push(model)
+   p.lastInput=input
    if(codexModel(model)&&p.pause)await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}))
    signal.throwIfAborted()
    return '[0]'
@@ -29,6 +30,16 @@ async function fixture(t,initial){
  await meter.check()
  return Object.assign(p,{research,meter,review:(id='r1')=>research.review(batch,new AbortController().signal,stats(id))})
 }
+test('Focus permits general knowledge and sends reviewers only public excerpts',async t=>{
+ const s=await fixture(t,0)
+ const status={...stats('focused'),topics:['persoonlijk leerdoel']}
+ const excerpt={summary:'Aperture determines how much light reaches the camera.',src:{key:'photo',title:'Photography'}}
+ const votes=await s.research.review([excerpt],new AbortController().signal,status)
+ assert.ok(votes.length)
+ assert.match(s.lastInput,/non-technical subjects/)
+ assert.match(s.lastInput,/Photography/)
+ assert.doesNotMatch(s.lastInput,/persoonlijk leerdoel/)
+})
 test('Reviewers rotate across available families. Offline settings, exclusions and hard stops stay in force',async t=>{
  const s=await fixture(t,4)
  const votes=await s.review()

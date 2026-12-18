@@ -60,6 +60,32 @@ test('Completed, expired, unreadable and manually stopped rounds never start whe
  }
  assert.equal(access,0)
 })
+test('A focused round keeps the selection and deadline on restart and discards the topic after Stop',async t=>{
+ const dir=folder(t),restored=folder(t),topics=['CSS Grid','Roblox']
+ const requests=[]
+ const plan=async(terms,list)=>{
+  requests.push(terms)
+  return {queue:list.slice(0,8),failed:[],missing:[]}
+ }
+ const first=create(dir,{read,plan})
+ const start=first.action({key:'start',limit:2,topics:topics.join(', '),design:true})
+ try{
+  await tick()
+  fs.cpSync(dir,restored,{recursive:true})
+ }finally{first.action({key:'stop'});await tick()}
+ const next=create(restored,{read,plan})
+ next.resume()
+ try{
+  await tick()
+  assert.deepEqual(requests,[topics,topics])
+  assert.equal(next.state().end,start.end)
+  assert.equal(next.state().checked,8)
+  assert.equal(next.state().added,8)
+ }finally{next.action({key:'stop'});await tick()}
+ const marker=JSON.parse(fs.readFileSync(path.join(restored,'learning-session.json')))
+ assert.equal(marker.reason,'stopped')
+ assert.equal(marker.topics,undefined)
+})
 test('A source reached twice is counted as an update, never as an extra point',async t=>{
  const dir=folder(t)
  let time=Date.now(),changed=false
