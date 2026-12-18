@@ -808,7 +808,10 @@ function automatic(){return ready&&$('#mode').value==='auto'}
 let metering=false,currentQuota=null
 async function dailyChoice(root,{manual=false,force=false}={}){
  const pref=window.projectDesk?.pref?.(root)||{}
- if(!force&&(pref.mode==='offline'||pref.mode==='one'&&pref.model&&!/^(gpt-|Codex|Hybride)/.test(pref.model)))return {}
+ const selected=pref.model||routeSettings.routes?.[root]||routeSettings.routing||'Hybride'
+ const codexOnly=pref.mode==='one'&&/^(gpt-|Codex$)/.test(selected)
+ if(!force&&(pref.mode==='offline'||pref.mode==='one'&&selected!=='Hybride'&&!codexOnly))return {}
+ if(codexOnly)manual=true
  const q=await inspectQuota('refreshUsage')
  if(!q?.dayOnly||!q.daily)return {}
  const d=$('#dayChoice'),b=q.daily
