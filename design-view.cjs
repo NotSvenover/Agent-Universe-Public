@@ -104,15 +104,16 @@ async function scan(url,signal,load=loader){
    }catch{await route.abort().catch(()=>{})}
   })
   const page=await context.newPage()
-  const views=[]
+  const views=[],previews=[]
   for(const [width,height] of [[1440,900],[390,844]]){
    await page.setViewportSize({width,height})
    await page.goto(url,{waitUntil:'load',timeout:11500})
    const result=await page.evaluate(inspect)
    if(result.blocked||result.content<70||!styles&&!await page.locator('style,[style]').count())throw Error('Geen betrouwbare opmaak')
    views.push(result)
+   previews.push(await page.screenshot({type:'jpeg',quality:68,timeout:3500}))
   }
-  return {views,text:summary(...views)}
+  return {views,previews,text:summary(...views)}
  }finally{signal.removeEventListener('abort',close);await close()}
 }
 module.exports={scan,allowed,publicIP,summary}

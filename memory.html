@@ -641,7 +641,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const use=data.links.filter(l=>l.from.includes(r.key)).map(l=>rows.find(t=>t.turn===l.turn)).filter(Boolean)
   const sources=data.links.find(l=>l.turn===r.turn)?.from.map(k=>keys.get(k)).filter(Boolean)||[]
   if(r.type==='Bron'){
-   box.innerHTML='<h3>'+esc(r.model)+'</h3><p>'+esc(r.text)+'</p><p>'+esc(r.agent)+' · '+esc(when(r.at))+'</p><a href="'+esc(r.link)+'" rel="noopener noreferrer" target="_blank">Documentatie openen ↗</a><div class="amRow">'+button('hide',r.hidden?'Terugzetten':'Uit het brein halen')+'</div>'
+   box.innerHTML='<h3>'+esc(r.model)+'</h3><p>'+esc(r.text)+'</p>'+designPreview(r)+'<p>'+esc(r.agent)+' · '+esc(when(r.at))+'</p><a href="'+esc(r.link)+'" rel="noopener noreferrer" target="_blank">Bron openen ↗</a><div class="amRow">'+button('hide',r.hidden?'Terugzetten':'Uit het brein halen')+'</div>'
    return
   }
   box.innerHTML=`<div class="amMeta" style="--c:${palette(r.agent)[0]}"><i class="amDot"></i>${esc(r.agent)}${r.pinned?' ★':''}</div>
@@ -662,11 +662,19 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 
 
  let learnTimer,learnSerial=0
+ function designPreview(r){
+  const palette=r.views?.[0]?.palette||r.palette||[]
+  const colours=palette.filter(c=>/^#[0-9a-f]{6}$/i.test(c)).map(c=>'<span style="display:inline-block;width:25px;height:20px;margin-right:4px;border:1px solid #777;border-radius:4px;background:'+c+'" title="'+c+'"></span>').join('')
+  const images=r.preview?'<div style="display:grid;grid-template-columns:3fr 1fr;gap:8px;margin:12px 0">'+['Desktop','Mobiel'].map((name,i)=>'<a target="_blank" rel="noopener" href="'+url+'/design/'+r.key+'/'+i+'"><img style="width:100%" alt="'+name+'" src="'+url+'/design/'+r.key+'/'+i+'"><small>'+name+'</small></a>').join('')+'</div>':''
+  const files=(r.files||[]).map(f=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(f)+'">'+esc(f.split('/').pop())+' ↗</a>').join(' · ')
+  return images+'<div>'+colours+'</div>'+files
+ }
  function learningPanel(){
   title.textContent='Universe verbeteren'
   if(Q('#learnLive'))return
   box.innerHTML='<p>Zoek in openbare documentatie voor Roblox, websites, apps en games. Elke ronde onderzoekt ook technieken voor Universe zelf.</p>'+
    '<div id="learnSetup"><label>Maximale duur in minuten<input id="learnMinutes" type="number" min="1" max="120" step="1" value="10"></label>'+
+   '<label class="amCheck"><input id="learnDesign" type="checkbox" checked>Websiteontwerp en appcode eerst</label><p>Vergelijk desktop en mobiel in Edge zonder aanmelding. Voor zichtbare stijlen worden openbare pagina’s en bestanden geladen. De laatste zes voorbeelden blijven tijdelijk zichtbaar.</p>'+
    '<label class="amCheck"><input id="learnImprove" type="checkbox" checked>Zoekcode verbeteren en testen</label>'+
    '<p>Alleen de zoekregels veranderen. De kennis is beschikbaar in alle projecten met geheugen. Gekoppelde modellen kunnen openbare fragmenten beoordelen. Dat gebruikt hun tegoed. Codex blijft buiten deze rondes.</p></div>'+
    '<div id="learnLive" role="status">Status ophalen…</div><div class="amRow">'+button('researchStart','Start ronde','isLight','disabled')+button('researchStop','Stoppen','','hidden')+button('researchUndo','Vorige versie herstellen','','hidden')+'</div><div id="learnEvents"></div>'
@@ -681,7 +689,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const buttons=Array.from(box.querySelectorAll('[data-am^=research]'))
   buttons.forEach(b=>b.disabled=true)
   try{
-   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'learning',key,limit,auto})})
+   const res=await fetch(url+'/action',{method:'POST',body:JSON.stringify({op:'learning',key,limit,auto,items:{design:Q('#learnDesign').checked}})})
    const d=await res.json()
    if(serial!==learnSerial||view!=='learning'||!target.isConnected)return
    if(!res.ok||!d?.phase)throw Error('Herstart Universe volledig om de verbeterstand te gebruiken.')
@@ -693,6 +701,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    Q('#learnEvents').innerHTML='<p>'+Object.entries(d.counts).map(([field,n])=>esc(field)+' '+n).join(' · ')+'</p>'+
     (d.active.length?'<h3>Bezig met beoordelen</h3>'+d.active.map(name=>'<p>'+esc(name)+'</p>').join(''):'')+
     (d.current||[]).map(x=>'<div class="amTiny">'+esc(x)+'</div>').join('')+
+    (d.examples||[]).map(r=>'<div class="amSub"><h3>'+esc(r.title)+'</h3>'+designPreview(r)+'<p>'+esc(r.text)+'</p></div>').join('')+
     d.events.map(x=>'<p>'+esc(x)+'</p>').join('')+
     '<p>De ronde stopt eerder als alle bronnen aan bod kwamen. Herstellen draait de kennis en zoekregels van de laatste ronde terug.</p>'
    if(d.running)learnTimer=setTimeout(()=>learningRequest('status'),1400)
