@@ -311,6 +311,10 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   let x=g.x,y=g.y
   if(x<-45||x>width+45||y<-45||y>height+45)return
   const hi=hover===g||role===g.id||g.busy
+  if(!hi&&!g.count&&g.work?.length){
+   circle(x,y,3.8,g.color,role||matching ? .3:.84,g.color)
+   pins.push(g);return
+  }
   const dim=!!((role&&role!==g.id)||(matching&&!g.hits)||g.count&&!g.shown)
   const r=(width<600?8:10.4)+(hi?2:0)+g.z*1.35
   ctx.globalCompositeOperation='lighter'
@@ -335,7 +339,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    if(!growth||g.shown)regions.push({left:x-13,top:y-13,right:x+13,bottom:y+13})
   }
   ctx.globalCompositeOperation='lighter'
-  for(const g of agents)if(!role||role===g.id)glow(g.x,g.y,clamp(scale*.6,85,304),g.color,.088)
+  for(const g of agents)if((g.count||g.busy||role===g.id)&&(!role||role===g.id))glow(g.x,g.y,clamp(scale*.6,85,304),g.color,.088)
   for(const item of records){
    if(item.i>=limit)break
    const {row,group,h,pos}=item,drift=.007*sin(h%257+time*.46)

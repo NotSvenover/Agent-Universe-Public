@@ -71,6 +71,11 @@ function organize(j,inventory,prefs,vision=false){
  const leader=leaders[0]
  let others=options.filter(m=>m!==leader)
  if(prefs.mode==='one')others=[]
+ if(prefs.mode==='quick'){
+  const fast=['Gemini','Gemini 3.5 Flash-Lite',pilot,'Gemini 3 Flash Preview',...others]
+  const online=[...new Set(fast)].filter(m=>others.includes(m)&&!isLocal(m))
+  others=online.length?online.slice(0,2):isLocal(leader)?others.slice(0,1):[]
+ }
  if(prefs.mode==='auto'){
   others=['Gemini',pilot,j.edit?'Qwen Coder 7B':'Qwen 3 4B','Gemini 3.5 Flash-Lite','Gemma 3 4B',...others].filter((m,i,l)=>others.includes(m)&&l.indexOf(m)===i&&!codex(m)).slice(0,complex?4:2)
  }
@@ -87,8 +92,8 @@ function organize(j,inventory,prefs,vision=false){
 function wantsTeam(j){return !j.canva}
 function configure(j,prefs){
  if(!wantsTeam(j,prefs))return false
- const quick=prefs.mode==='auto'&&!j.edit&&j.task.length<180&&!/\b(onderzoek|uitgebreid|vergelijk|ontwerp|complex|uitwerken|analyse|samen)\b/i.test(j.task)
- j.council={mode:j.teamRequested?'all':quick?'one':prefs.mode,phase:'Verbindingen controleren',excluded:prefs.excluded||[]}
+ const quick=prefs.mode==='auto'&&!j.edit&&!j.media?.length&&!j.files?.length&&j.task.length<180&&!/\b(onderzoek|uitgebreid|vergelijk|ontwerp|complex|uitwerken|analyse|samen)\b/i.test(j.task)
+ j.council={mode:j.teamRequested?'all':quick?'quick':prefs.mode==='auto'?'all':prefs.mode,phase:'Verbindingen controleren',excluded:prefs.excluded||[]}
  j.team=[row('Manager','Controleert welke modellen inzetbaar zijn.','Universe',0)]
  return true
 }
@@ -164,7 +169,7 @@ function create({fleet,files,dir,allJobs,chat,running,save,checked,meter,images,
   let snapshot,dirPath,ask,blocked=false
   async function invoke(a,input,plan=false,write=false){
    const model=a.model,external=/^(Gemini|Gemma .* · Google|OpenRouter · )/.test(model)
-   const limit=write?2400000:a.stage===1?(isLocal(model)?185000:external?32000:108000):external?75000:210000
+   const limit=write?2400000:c.mode==='quick'&&a.stage===1&&!isLocal(model)?12000:a.stage===1?(isLocal(model)?185000:external?32000:108000):external?75000:210000
    const timeout=AbortSignal.timeout(limit),stop=new AbortController()
    if(codex(model)){
     if(blocked)throw Error('Codex-reserve')
