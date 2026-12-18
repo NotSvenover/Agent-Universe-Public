@@ -44,12 +44,25 @@ function describe(s){
 function create(dir){
  const file=path.join(dir,'codex-day.json')
  let state
- function read(window,at){
+ function load(){
   if(!state){
    try{state=JSON.parse(fs.readFileSync(file,'utf8'));if(!valid(state))throw Error('Ongeldige dagmeting')}
    catch(e){state=null;if(e.code!=='ENOENT')throw e}
   }
-  const next=advance(state,window,at)
+ }
+ async function readAccount(window,at,history){
+  load()
+  const day=bounds(at)
+  let seed
+  if(history&&state?.day!==day.day&&describe(advance(state,window,at)).partial){
+   const first=await history(window,at,day.start).catch(()=>null)
+   if(first)seed=advance(null,{...window,left:100-first.used},first.at)
+  }
+  return read(window,at,seed)
+ }
+ function read(window,at,seed){
+  load()
+  const next=advance(seed||state,window,at)
   if(!state||next.day!==state.day||next.high!==state.high||next.weekEnd!==state.weekEnd||
    at-state.at>=60000||next.spent!==state.spent||bounds(at).reset-at<=120000){
    fs.writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600})
@@ -58,7 +71,7 @@ function create(dir){
   }
   return describe(next)
  }
- return {read}
+ return {read,readAccount}
 }
 function combine(q,daily){
  if(q.hold||!daily.hold)return {...q,daily}
