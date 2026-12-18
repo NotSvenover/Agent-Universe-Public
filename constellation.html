@@ -304,7 +304,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    ctx.globalAlpha=.16;ctx.strokeStyle=beam;ctx.lineWidth=7;ctx.stroke()
    color=beam
   }
-  ctx.globalAlpha=amount;ctx.strokeStyle=color;ctx.lineWidth=transfer?1.8:.85;ctx.beginPath()
+  ctx.globalAlpha=amount;ctx.strokeStyle=color;ctx.lineWidth=transfer?1.8:color==='#cefff9'?1.9:.85;ctx.beginPath()
   ctx.moveTo(ax,ay);ctx.quadraticCurveTo(mx,my,bx,by);ctx.stroke()
   if(travelling&&opt.motion){
    const v=(time*.38+(a.i||0)*.09)%1,f=1-v
@@ -430,8 +430,8 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    for(const link of links){
     if(link.team){
      const members=link.team.map(id=>agents.find(g=>g.id===id)).filter(Boolean)
-     ctx.save();ctx.setLineDash([4,6])
-     for(let i=1;i<members.length;i++)arc(members[i-1],members[i],members[i].color,.78,false)
+     ctx.save();ctx.lineCap='round';ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.setLineDash([4,5])
+     for(let i=1;i<members.length;i++)arc(members[i-1],members[i],'#cefff9',.98,false)
      ctx.restore()
      continue
     }
