@@ -296,15 +296,29 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.85;ctx.stroke()}
  }
  const font='ui-monospace, "Cascadia Mono", Consolas, monospace'
- function arc(a,b,color,amount,travelling){
+ function arc(a,b,color,amount,travelling,transfer=false){
   const ax=a.x,ay=a.y,bx=b.x,by=b.y
   const dx=bx-ax,dy=by-ay,mx=(ax+bx)/2+dy*.11,my=(ay+by)/2-dx*.11
-  ctx.globalAlpha=amount;ctx.strokeStyle=color;ctx.lineWidth=.85;ctx.beginPath()
+  if(transfer){
+   const beam=ctx.createLinearGradient(ax,ay,bx,by)
+   beam.addColorStop(0,color);beam.addColorStop(.52,'#d7faff');beam.addColorStop(1,b.color)
+   ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(mx,my,bx,by)
+   ctx.globalAlpha=.16;ctx.strokeStyle=beam;ctx.lineWidth=7;ctx.stroke()
+   color=beam
+  }
+  ctx.globalAlpha=amount;ctx.strokeStyle=color;ctx.lineWidth=transfer?1.8:.85;ctx.beginPath()
   ctx.moveTo(ax,ay);ctx.quadraticCurveTo(mx,my,bx,by);ctx.stroke()
   if(travelling&&opt.motion){
    const v=(time*.38+(a.i||0)*.09)%1,f=1-v
    const x=f*f*ax+2*f*v*mx+v*v*bx,y=f*f*ay+2*f*v*my+v*v*by
-   glow(x,y,10,color,.8);circle(x,y,1.3,'#fff')
+   if(transfer){
+    for(let i=1;i<=12;i++){
+     const k=v-i*.009,l=1-k
+     if(k<0)break
+     circle(l*l*ax+2*l*k*mx+k*k*bx,l*l*ay+2*l*k*my+k*k*by,2-i*.095,'#adf7ff',1-i/13)
+    }
+   }
+   glow(x,y,transfer?19:10,transfer?b.color:color,.8);circle(x,y,transfer?2.6:1.3,'#fff')
   }
  }
  function collide(x,y,w,h,regions){
@@ -416,15 +430,22 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
     arc(a,b,c,alpha,moving)
    }
    for(const link of links){
+    if(link.team){
+     const members=link.team.map(id=>agents.find(g=>g.id===id)).filter(Boolean)
+     ctx.save();ctx.setLineDash([4,6])
+     for(let i=1;i<members.length;i++)arc(members[i-1],members[i],members[i].color,.78,false)
+     ctx.restore()
+     continue
+    }
     const b=link.target?agents.find(g=>g.id===link.target):indexByKey.get(link.to)
     if(b&&link.roles)for(const name of link.roles){
      const a=agents.find(g=>g.id===name)
-     if(a&&a!==b&&!main)arc(a,b,a.color,.68,true)
+     if(a&&a!==b)arc(a,b,a.color,.95,true,true)
     }
     for(const k of link.from){
      const a=indexByKey.get(k)
      if(link.target){
-      if(a?.i<limit&&b&&(!main||main===a))arc(a,b,b.color,.6,true)
+      if(a?.i<limit&&b&&(!main||main===a))arc(a,b,b.color,.8,true,true)
       continue
      }
      if(!main&&(!a?.hit||!b?.hit))continue
@@ -439,10 +460,12 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    for(const p of peers)if(!candidates.includes(p))candidates.push(p)
   }
+  const senders=new Set(opt.links?links.flatMap(l=>l.roles||[]):[])
   const priority=['Manager','Developer','Assistent','Assistant','Onderzoeker','Designer','Tester','Analist']
-  const score=g=>g.id===role?1000:g.busy?900:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
+  const score=g=>g.id===role?1000:g.busy?900:senders.has(g.id)?850:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
   const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
   const visible=agents.filter(g=>!growth||g.shown).sort((a,b)=>score(b)-score(a))
+  for(const g of visible)if(senders.has(g.id)&&!g.busy)circle(g.x,g.y,16,'transparent',.82,g.color)
   for(const [i,g] of visible.entries())if(i<capacity||g.busy||role===g.id)agent(g,regions)
   if(opt.labels&&(show>0||matching||main)){
    const openWidth=rightEdge-leftEdge,maxLabels=min(16,Math.round(openWidth*height/81000)+2),w=max(88,min(212,openWidth*.35))
