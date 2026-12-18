@@ -9,8 +9,8 @@ async function fixture(t){
  // The fixture uses no account, quota or GPU. It writes only to a unique, temporary project.
  const script=String.raw`
  const q={at:Date.now(),windows:[],hold:true,hard:true,reason:'Test zonder Codex',reserve:5}
- const calls=[]
- require('./usage.cjs').create=()=>({check:async()=>q,get:()=>q,set:async()=>q})
+ const usage=require('./usage.cjs'),createMeter=usage.create
+ usage.create=(dir,notify)=>createMeter(dir,notify,async()=>({}))
  const f=require('./fleet.cjs')
  f.create=({dir})=>({prefs:f.createPreferences(dir),status:async()=>({models:['Qwen 3 4B','Gemma 3 4B'],families:[],quota:q}),invalidate(){}})
  require('./local-ai.cjs').generate=async(model,input,signal,plan)=>{
