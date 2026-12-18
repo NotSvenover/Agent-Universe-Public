@@ -244,13 +244,11 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  }
  function knowledgeFraction(){
   const points=growth?limit:records.length
-  return current==='brain'?points/(points+180):1
+  return current==='brain'?1-Math.pow(1+points/100,-.55):1
  }
  function dust(){
-  const blur=current==='brain'?'blur(2.5px)':'none'
-  if(field.style.filter!==blur)field.style.filter=blur
-  const pointSize=current==='brain'?1.65:1
-  const alpha=(current==='brain'?.13+.32*knowledgeFraction():1)*(matching||role||selection ? .48:1)*(growth ? .34+.66*limit/max(1,records.length):1)
+  const pointSize=current==='brain'?1.21:1
+  const alpha=(current==='brain'?.54+.32*knowledgeFraction():1)*(matching||role||selection ? .48:1)*(growth ? .34+.66*limit/max(1,records.length):1)
   if(gl){
    gl.viewport(0,0,field.width,field.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)
    gl.uniformMatrix3fv(u.rotation,false,matrix);gl.uniform2f(u.size,width,height)
@@ -466,7 +464,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
   const visible=agents.filter(g=>!growth||g.shown).sort((a,b)=>score(b)-score(a))
   for(const g of visible)if(senders.has(g.id)&&!g.busy)circle(g.x,g.y,16,'transparent',.82,g.color)
-  for(const [i,g] of visible.entries())if(i<capacity||g.busy||role===g.id)agent(g,regions)
+  for(const [i,g] of visible.entries())if(i<capacity||g===hover||senders.has(g.id)||g.busy||role===g.id)agent(g,regions)
   if(opt.labels&&(show>0||matching||main)){
    const openWidth=rightEdge-leftEdge,maxLabels=min(16,Math.round(openWidth*height/81000)+2),w=max(88,min(212,openWidth*.35))
    let used=0
@@ -544,7 +542,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   cardShift+=(shift-cardShift)*step
   centerX=(width+reserve)/2+cardShift;centerY=height*.5+(height<370?4:0)
   const base=min((width-reserve-25)/(current==='body'?1.54:current==='brain'?2.78:3.1),(height-max(55,min(112,height*.18)))/2.13)
-  scale=max(18,base)*zoom*(current==='brain'?.62+.38*knowledgeFraction():1)
+  scale=max(18,base)*zoom*(current==='brain'?.56+.48*knowledgeFraction():1)
   transform()
   if(focusItem){
    originX=originY=0
@@ -577,6 +575,18 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   for(const p of pins){
    const dist=(x-p.x)**2+(y-p.y)**2
    if(dist<(p.row?(zoom>1.6?11:8):15)**2&&dist<best){best=dist;found=p}
+  }
+  if(found||current!=='brain'||transition<1)return found
+  // Resolve the underlying point cloud to the employee owning each sector.
+  const m=matrix,reach=clamp(scale*.015,3,7)**2
+  best=reach
+  for(const g of agents)for(const i of g.pool){
+   const k=i*3,u=core[k],v=core[k+1],w=core[k+2]
+   const r=scale*4/(4-.68*(u*m[2]+v*m[5]+w*m[8]))
+   const dx=originX+(u*m[0]+w*m[6])*r-x
+   if(dx*dx>=best)continue
+   const dy=originY+(u*m[1]+v*m[4]+w*m[7])*r-y
+   if(dx*dx+dy*dy<best){best=dx*dx+dy*dy;found=g}
   }
   return found
  }

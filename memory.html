@@ -470,7 +470,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   Q('#amScope span').textContent=scope?projectName(scope):'Alle projecten'
   Q('#amGrowthCount').textContent=fmt(groups.length)+' rollen · '+fmt(rows.length)+' kernpunten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
-  Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · stippellijn = samen · lichtspoor = overdracht':'Heldere punten zijn herinneringen. De achtergrond tekent de vorm.'
+  Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · stippellijn = samen · lichtspoor = overdracht':'Heldere punten openen kennis. Klik op een kleurgebied voor de werknemer.'
   empty.hidden=rows.length>0||!!view||activeJobs.length>0
   if(!empty.hidden)empty.innerHTML=`<b>Je eerste herinnering</b><p>Belangrijke informatie uit antwoorden en je eigen notities wordt hier zichtbaar.</p>${button(jobs.length?'add':'new',jobs.length?'Onthoud iets':'Nieuw project','isLight')}`
   if(param&&view==='detail'&&!keys.has(param))close()
