@@ -134,37 +134,40 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   return path.offset
  }
  let paletteKey='',modal=false,hoverSpeed=1
- // Progressively sample the silhouette, then the interior. Each slot needs a real row.
+ // Sample the anatomical mesh in XYZ. Never create extra visible records.
  const slots=[]
  function brainSlots(){
   if(slots.length)return slots
-  const used=new Set()
-  for(const [x,y] of [[0,0],[-.53,-.14],[.52,-.13],[-.26,-.59],[.28,-.6],[.39,.45],[-.72,.35]]){
-   let best=Infinity,index=0
+  const halves=[[],[]],used=new Uint8Array(total)
+  for(let i=0;i<total;i++)halves[Number(core[i*3+2]>=0)].push(i)
+  // Seed the extremities, then fill the largest remaining 3D gaps.
+  const nearest=new Float32Array(total).fill(Infinity)
+  let last=0
+  for(let j=0;j<min(512,total);j++){
+   const k=3*last,x=core[k],y=core[k+1],z=core[k+2]
+   let best=-1,idx=-1
    for(let i=0;i<total;i++){
-    const k=3*i,d=(core[k]-x)**2+(core[k+1]-y)**2+.1*core[k+2]**2
-    if(d<best&&!used.has(i)){best=d;index=i}
+    if(used[i])continue
+    const a=3*i,dx=core[a]-x,dy=core[a+1]-y,dz=core[a+2]-z
+    if(j)nearest[i]=min(nearest[i],dx*dx+dy*dy+dz*dz)
+    if((core[a+2]>=0)!==!!(j%2))continue
+    const d=j?nearest[i]:-core[a]
+    if(d>best){best=d;idx=i}
    }
-   slots.push(index);used.add(index)
+   if(idx<0)break
+   used[idx]=1;slots.push(idx);last=idx
   }
-  let balance=slots.reduce((n,i)=>n+(core[i*3+2]<0?-1:1),0)
-  for(const density of [2,4,8,16,32,64,128]){
-   const cells=new Map(),opposite=new Map()
-   for(let i=0;i<total;i++){
-    const x=Math.floor(core[3*i]*density),y=Math.floor(core[3*i+1]*density)
-    const key=x*4096+y
-    if(used.has(i)){cells.set(key,i);continue}
-    if(!cells.has(key))cells.set(key,i)
-    if(core[i*3+2]>=0)opposite.set(key,i)
-   }
-   for(const rim of [true,false])for(const [k,front] of cells){
-    if(used.has(front))continue
-    const i=balance<0?(opposite.get(k)??front):front
-    if(used.has(i)||rim!==[1,-1,4096,-4096].some(d=>!cells.has(k+d)))continue
-    slots.push(i);used.add(i);balance+=core[i*3+2]<0?-1:1
+  // Alternate sides at finer resolutions without a quadratic pass.
+  const tails=[[],[]]
+  for(const density of [5,10,20,40,80,160,0]){
+   const seen=new Set()
+   for(let side=0;side<2;side++)for(const i of halves[side]){
+    const a=3*i,key=(Math.floor(core[a]*density)*512+Math.floor(core[a+1]*density))*512+Math.floor(core[a+2]*density)
+    if(!used[i]&&(!density||!seen.has(key))){used[i]=1;tails[side].push(i)}
+    seen.add(key)
    }
   }
-  for(let i=0;i<total;i++)if(!used.has(i))slots.push(i)
+  for(let i=0;i<max(tails[0].length,tails[1].length);i++)for(const side of tails)if(i<side.length)slots.push(side[i])
   return slots
  }
  // Divide the same balanced sample into contiguous territories, weighted by row count.

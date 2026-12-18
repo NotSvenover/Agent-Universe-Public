@@ -20,6 +20,10 @@ test('Hersenen verdelen echte herinneringen over beide kanten',()=>{
  for(const size of [50,242,500]){
   const slots=points.slice(0,size)
   assert.equal(new Set(slots).size,size)
+  for(const axis of [0,1,2]){
+   const values=slots.map(i=>core[i*3+axis])
+   assert.ok(Math.max(...values)-Math.min(...values)>1.45)
+  }
   const left=slots.filter(i=>core[i*3+2]<0).length
   assert.ok(Math.abs(left-size/2)<=2)
  }
