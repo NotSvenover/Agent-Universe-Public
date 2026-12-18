@@ -118,24 +118,41 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   }
   return sites[slot]
  }
- function wander(g){
-  if(current!=='brain'||!opt.motion||growth)return [0,0,0]
-  let path=paths.get(g.id)
-  if(!path||path.site!==g.anchor){
-   path={site:g.anchor,at:time,duration:0,offset:[0,0,0],target:[0,0,0]}
-   paths.set(g.id,path)
+ // A moving role can visit any part of the current mesh. Knowledge positions
+ // stay put. A quadratic spline joins consecutive, non-repeating 3D waypoints.
+ function agentPosition(g){
+  if(current==='picture')return project(hash(g.id)%total)
+  let flight=paths.get(g.id)
+  const next=(prev,other)=>{
+   const pool=records.length>=12&&Math.random()<.78?records:null
+   let id
+   for(let i=0;i<8;i++){
+    id=pool?pool[Math.floor(Math.random()*pool.length)].pos:Math.floor(Math.random()*total)
+    if(id!==prev&&id!==other)break
+   }
+   return id
   }
-  if(hover===g){path.at+=time-(path.last??time);path.last=time;return path.offset}
-  path.last=time
-  if(time-path.at>=path.duration){
-   const next=g.pool[Math.floor(Math.random()*g.pool.length)]*3
-   path.start=path.offset.slice()
-   path.target=g.anchor.map((v,k)=>(core[next+k]-v)*.84)
-   path.at=time;path.duration=1.6+Math.random()*2.9
+  if(!flight){
+   const b=g.center,a=next(b)
+   flight={a,b,c:next(b,a),last:time,f:Math.random()*.38,duration:3+Math.random()*2.5}
+   paths.set(g.id,flight)
   }
-  const f=clamp((time-path.at)/path.duration,0,1),blend=f*f*(3-2*f)
-  for(let k=0;k<3;k++)path.offset[k]=path.start[k]+(path.target[k]-path.start[k])*blend
-  return path.offset
+  const elapsed=clamp(time-flight.last,0,.1)
+  flight.last=time
+  if(opt.motion&&hover!==g&&focusItem!==g&&(!growth||!growth.paused)){
+   flight.f+=elapsed/flight.duration
+   if(flight.f>=1){
+    flight.f-=1;flight.a=flight.b;flight.b=flight.c
+    flight.c=next(flight.b,flight.a);flight.duration=3+Math.random()*2.5
+   }
+  }
+  const s=flight.f,wa=.5*(1-s)**2,wc=.5*s*s
+  const offset=k=>{
+   const a=3*flight.a+k,b=3*flight.b+k,c=3*flight.c+k
+   return (1-t)*(wa*(from[a]-from[b])+wc*(from[c]-from[b]))+
+    t*(wa*(to[a]-to[b])+wc*(to[c]-to[b]))
+  }
+  return project(flight.b,offset(0),offset(1),offset(2))
  }
  let paletteKey='',modal=false,hoverSpeed=1
  // Sample the anatomical mesh in XYZ. Never create extra visible records.
@@ -489,10 +506,10 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const hi=hover===g||role===g.id||g.busy
 
   const dim=!!((role&&role!==g.id)||(matching&&!g.hits)||g.count&&!g.shown)
-  const r=(width<600?8:10.4)+(hi?2:0)+g.z*1.35
+  const r=min(width<600?8:10.4,clamp(scale*.13,5.5,10.4))+(hi?2:0)+g.z*1.35
   ctx.globalCompositeOperation='lighter'
-  glow(x,y,hi?95:69,g.color,dim ? .13:.67+.12*sin(time*1.6+g.i))
-  glow(x,y,21,g.color,dim ? .1:.78)
+  if(hi)glow(x,y,34,g.color,dim ? .1:.34+.07*sin(time*1.6+g.i))
+  glow(x,y,16,g.color,dim ? .08:.23)
   ctx.globalCompositeOperation='source-over'
   circle(x,y,r,'#090d14',dim ? .48:.89,g.color)
   if(hi)circle(x,y,r+4+.7*sin(time*4),'transparent',.65,g.color)
@@ -510,25 +527,27 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   const priority=['Manager','Developer','Assistent','Assistant','Onderzoeker','Designer','Tester','Analist']
   const score=g=>g.id===role?1000:g.busy?900:senders.has(g.id)?850:priority.includes(g.id)?800-priority.indexOf(g.id):Math.min(700,g.count+(g.work?.length||0))
   const capacity=clamp(Math.floor((rightEdge-leftEdge)*height/105000)+3,3,10)
-  const compactBrain=current!=='picture'&&scale<175
-  for(const g of agents)g.busy=active.has(g.id)
-  if(compactBrain)regions.push({left:originX-scale*1.25,top:originY-scale,right:originX+scale*1.25,bottom:originY+scale})
-  const seats=compactBrain?[...agents].sort((a,b)=>score(b)-score(a)).filter((g,i)=>i<capacity||senders.has(g.id)||g.busy||role===g.id).sort((a,b)=>a.i-b.i):[]
   for(const g of agents){
-   const pos=current==='picture'?hash(g.id)%total:g.center
-   let [x,y,z]=project(pos,...wander(g))
-   if(compactBrain&&seats.includes(g)){
-    const blend=clamp((175-scale)/42,0,1)
-    const angle=tau*seats.indexOf(g)/max(1,seats.length)-tau/4
-    const radius=max(58,scale*(current==='brain'||current==='body'?1.28:1.55)+25)
-    x+=blend*(originX+radius*cos(angle)-x)*.91
-    y+=blend*(originY+radius*sin(angle)-y)*.91
-   }
+   const [x,y,z]=agentPosition(g)
    Object.assign(g,{x,y,z,shown:0,hits:0,busy:active.has(g.id)})
-   if(!growth||g.shown)regions.push({left:x-13,top:y-13,right:x+13,bottom:y+13})
   }
+  // Separate only icons that would cover one another. No orbit or fixed seats.
+  const visible=agents.filter(g=>!growth||g.count).sort((a,b)=>score(b)-score(a))
+   .filter((g,i)=>i<capacity||g===hover||senders.has(g.id)||g.busy||role===g.id)
+  const spacing=clamp(scale*.34,14,29)
+  for(let pass=0;pass<4;pass++)for(let i=0;i<visible.length;i++){
+   const a=visible[i]
+   for(let j=i+1;j<visible.length;j++){
+    const b=visible[j]
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)
+    if(d>=spacing)continue
+    const f=(spacing-d)/2,ox=f*(d?dx/d:1),oy=f*(d?dy/d:0)
+    if(a!==hover&&a!==focusItem){a.x-=ox;a.y-=oy}
+    if(b!==hover&&b!==focusItem){b.x+=ox;b.y+=oy}
+   }
+  }
+  for(const {x,y} of visible)regions.push({left:x-13,top:y-13,right:x+13,bottom:y+13})
   ctx.globalCompositeOperation='lighter'
-  for(const g of agents)if((g.count||g.busy||role===g.id)&&(!role||role===g.id))glow(g.x,g.y,clamp(scale*.6,85,304),g.color,.088)
   for(const item of records){
    if(item.i>=limit)break
    const {row,group,h,pos}=item,drift=current!=='picture'?0:.007*sin(h%257+time*.46)
@@ -595,16 +614,15 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
    }
    for(const p of peers)if(!candidates.includes(p))candidates.push(p)
   }
-  const visible=agents.filter(g=>!growth||g.shown).sort((a,b)=>score(b)-score(a))
   for(const g of visible)if(senders.has(g.id)&&!g.busy)circle(g.x,g.y,16,'transparent',.82,g.color)
-  for(const [i,g] of visible.entries())if(i<capacity||g===hover||senders.has(g.id)||g.busy||role===g.id)agent(g,regions)
+  for(const g of visible)if(!growth||g.shown)agent(g,regions)
   if(opt.labels&&(show>0||matching||main)){
    const openWidth=rightEdge-leftEdge,maxLabels=min(16,Math.round(openWidth*height/81000)+2),w=max(88,min(212,openWidth*.35))
    let used=0
    ctx.font='11px '+font
    candidates.sort((a,b)=>(b===main)-(a===main)||b.row.used-a.row.used||b.z-a.z)
    for(const item of candidates){
-    if(used>=(!main&&!matching&&zoom<=1.05?0:maxLabels))break
+    if(used>=(main?1:matching?min(4,maxLabels):zoom>=1.8?2:0))break
     const text=item.row.text.replace(/[#*_>'\r\n]/g,' ').replace(/\s+/g,' ').trim()
     const l=text.slice(0,Math.floor(w/6.4)).trim()+(text.length>w/6.4?'…':'')
     const y=Math.floor(item.y)-21,sz=ctx.measureText(l).width+11
@@ -682,7 +700,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   if(focusItem){
    originX=originY=0
    const i=focusItem
-   const p=i.row?project(i.pos,i.dx,i.dy,i.dz):project(current==='picture'?hash(i.id)%total:i.center)
+   const p=i.row?project(i.pos,i.dx,i.dy,i.dz):agentPosition(i)
    toX=-p[0];toY=-p[1]
 
   }
