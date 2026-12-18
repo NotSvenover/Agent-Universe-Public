@@ -8,7 +8,20 @@
 
 De updater vereist Node.js 24+ en internet. Hij gebruikt de openbare main-versie. Bij een Git-clone moet main schoon zijn en vooruit kunnen zonder samenvoegconflicten. Bij een ZIP-installatie worden afwijkende programmabestanden vervangen na een reservekopie in `%LOCALAPPDATA%\ClipverseUpdates`. Extra bestanden blijven staan. Controleer alleen de versie met `.\Bijwerken.cmd --check`.
 
-Windows met Node.js 24 of hoger. Open de map en start 'Start Universe.cmd'. Voor optionele lokale modellen en Copilot voer je in providers eerst npm ci uit. Installeer de gewenste modellen apart en meld je op elk apparaat aan bij de gebruikte diensten. Gebruik alleen een apparaat waarop dit is toegestaan.
+**Opnieuw downloaden op dezelfde pc?** Gebruik bij voorkeur **Bijwerken.cmd** in je bestaande map. Als je toch opnieuw begint, pak de ZIP uit in een aparte map. Bewaar de oude map met **Projecten** en **providers/models** totdat je gecontroleerd hebt of alles nog bereikbaar is. Projectbestanden kunnen nog naar de oude locatie verwijzen. Een nieuwe download bevat alleen de programmabestanden.
+
+## Hulp bij problemen
+
+| Wat zie je? | Wat kun je doen? |
+| --- | --- |
+| Het zwarte venster verdwijnt meteen | Open de uitgepakte map, typ `cmd` in de adresbalk en druk op Enter. Voer `node -v` uit. Installeer bij een ontbrekende of te oude versie Node.js 24 of hoger. Open daarna een nieuw venster. |
+| De browser opent niet | Voer vanuit de programmamap `node universe.cjs` uit in een opdrachtprompt. Als een lokaal adres verschijnt, open dat op dezelfde pc. Laat dit venster open. |
+| Universe opent, maar geeft geen antwoord | Open **AI-netwerk → Overzicht**. Controleer of een dienst beschikbaar is en of je onder **Team** een passend model hebt geselecteerd. In **Lokaal** moet een model op de pc staan. |
+| Copilot kan het opgegeven pad niet vinden | Controleer of de map **providers** naast het startbestand staat en voer daar vanuit de programmamap `npm ci --prefix providers` uit. Probeer daarna de aanmelding opnieuw. |
+| De updater stopt bij eigen wijzigingen | Bewaar je wijzigingen en maak eerst een kopie. Bij een Git-installatie werkt de updater alleen op de hoofdbranch `main` wanneer deze zonder conflicten kan worden bijgewerkt. |
+| Op een tweede pc ontbreken mijn projecten | Meld de gewenste diensten daar apart aan. Lees [Werken op twee apparaten](#werken-op-twee-apparaten) voor de beschikbare synchronisatie. |
+
+### Wat blijft op de pc?
 
 Lokale modellen, verbruiksgegevens en accounts blijven op de oorspronkelijke computer. Voor de Clipverse-chat en code is er optionele apparaatsynchronisatie. Clone Clipverse apart om die studio te gebruiken. Gebruik op een gedeeld apparaat geen permanente aanmelding.
 De visuele breinweergave gebruikt afgeronde coördinaten van de FreeSurfer fsaverage5 pial-oppervlakken uit Nilearn (https://github.com/nilearn/nilearn/tree/main/nilearn/datasets/data/fsaverage5). De verbindingen illustreren agentactiviteit.
