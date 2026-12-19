@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.48.0
+
+- **Bouwen in Studio** geeft de agents eerst de relevante spelmappen en scripts uit de gekoppelde wereld. Bij een deels uitgevoerde opdracht zien ze welke objecten er al bij zijn gekomen.
+- **Herstel tijdens de bouw** herkent wanneer een Luau-opdracht een eigenschap van een ontbrekend object probeert te gebruiken. Met automatisch herstel kan Universe een andere, kleinere aanvulling maken en controleren. De chat toont het oorspronkelijke regelnummer.
+- **Veilig stoppen** voorkomt automatisch opnieuw verzenden bij een onduidelijk resultaat, een gewijzigd venster of een onvolledige vergelijking van de spelmappen.
+
 ## v0.47.2
 
 - **Lokale reparaties in Studio** geven een lokaal model de regels rond een fout in een lang script. Het model krijgt de oorspronkelijke regelnummers en mag alleen aaneengesloten regels aanpassen die het heeft gezien.
