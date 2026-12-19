@@ -149,11 +149,11 @@ function check(name, text) {
     throw Error('Ongeldige syntaxis in ' + name + '. Er is niets toegepast.');
   }
 }
-function apply({ root, dir, id, files }) {
+function apply({ root, dir, id, files, verifiedBatch = false }) {
   if (
     !Array.isArray(files) ||
     files.length < 1 ||
-    files.length > 10 ||
+    files.length > (verifiedBatch ? 150 : 10) ||
     !/^[a-zA-Z0-9-]{1,60}$/.test(id)
   )
     throw Error('Geef 1–10 bestanden op.');

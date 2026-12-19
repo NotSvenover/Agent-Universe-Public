@@ -1,0 +1,65 @@
+const test = require('node:test'),
+  assert = require('node:assert/strict');
+const council = require('../src/ai/council.cjs');
+const check = require('../src/projects/self-check.cjs');
+test('Een opdracht zonder Codex kan geen Codex-leider of adviseur krijgen', () => {
+  const j = { task: 'test', edit: true, withoutCodex: true };
+  const x = council.organize(
+    j,
+    { models: ['gpt-6.3-astra', 'gpt-6.1-sol', 'Gemini', 'Qwen 3 4B'] },
+    { mode: 'all', excluded: [] },
+  );
+  assert.ok(x.leaders.length);
+  assert.equal(
+    x.leaders.some((x) => x.startsWith('gpt-')),
+    false,
+  );
+  assert.equal(
+    x.team.some((x) => x.model.startsWith('gpt-')),
+    false,
+  );
+});
+test('Alleen gelezen regels mogen wijzigen en overlappende wijzigingen falen', () => {
+  const path = 'src/a.cjs',
+    files = new Map([[path, { name: path, text: 'const a=0;\nconst b=1;' }]]),
+    shown = new Map([[path, new Set([1])]]);
+  const e = { path, start: 1, end: 1, code: 'const a=3;' };
+  assert.equal(check.patch(files, [e], shown)[0].text, 'const a=3;\nconst b=1;');
+  assert.throws(() => check.patch(files, [e, e], shown));
+  assert.throws(() => check.patch(files, [{ ...e, end: 2 }], shown));
+  assert.throws(() => check.patch(files, [{ ...e, code: 'const =' }], shown));
+});
+test('Een groen testresultaat zonder bewijs voor alle doelen blijft open', async (t) => {
+  const fs = require('node:fs'),
+    path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'self-work-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const j = {
+    id: require('node:crypto').randomUUID(),
+    task: '1. MEMORY SEARCH\nImprove memory\n2. UI DESIGN\nCheck layout',
+    council: {},
+    team: [{}],
+    withoutCodex: true,
+  };
+  t.mock.method(check, 'runTests', async () => 3);
+  const active = new AbortController();
+  await assert.rejects(
+    require('../src/ai/self-work.cjs').run({
+      j,
+      dir,
+      models: ['Gemini', 'gpt-6.1-sol'],
+      signal: active.signal,
+      allowed: () => true,
+      save() {},
+      ask: async (m, s) => {
+        assert.equal(m, 'Gemini');
+        return s.startsWith('Independent')
+          ? '{"verified":false,"safe":false,"missing":"missing behavior"}'
+          : '{"edits":[],"remaining":"","test":"probe"}';
+      },
+    }),
+    /0\/2/,
+  );
+  assert.equal(j.council.steps.length, 2);
+  assert.ok(j.council.steps.every((s) => s.state === 'Open'));
+});

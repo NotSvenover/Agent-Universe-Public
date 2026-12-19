@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.0
+
+- Grote opdrachten om Universe aan te passen krijgen een lijst met onderdelen. Universe zoekt bij elk onderdeel bijpassende broncode en controleert voorgestelde wijzigingen in een aparte kopie.
+- Een testfout of ontbrekend bewijs blijft zichtbaar. De werkende installatie verandert pas na de gezamenlijke test. Hervatten gebruikt het lokale voortgangsbestand.
+- Begin een opdracht met `/universe zonder Codex` om Codex ook bij een modelwissel uit te sluiten.
+
 ## v0.49.2
 
 - **Losse chats** herkennen opdrachten voor de updateknop en korte vervolgopdrachten zoals ‘pas dit toe’ bij een recente, nog openstaande aanpassing aan Universe. De ingestelde bestandstoegang blijft gelden.
