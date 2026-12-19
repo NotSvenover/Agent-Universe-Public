@@ -2897,3 +2897,46 @@ body.panelOpen #sidePanel.threadMode:not(.showQuota) {
     border-radius: 14px 14px 0 0;
   }
 }
+
+.slashMenu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #101719;
+  color: #ecf6f7;
+  border: 1px solid #35474a;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #0009;
+  text-align: left;
+  font: 13px/1.35 system-ui;
+}
+.slashMenu [role='option'] {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 2px 8px;
+  padding: 8px;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.slashMenu [aria-selected='true'] {
+  background: #193431;
+  color: #8efbe0;
+}
+.slashMenu [role='option']:hover {
+  background: #244341;
+}
+.slashMenu span {
+  grid-row: span 2;
+  align-self: center;
+  text-align: center;
+  color: #85efd6;
+  font-size: 18px;
+}
+.slashMenu small {
+  font-size: 12px;
+  color: #b9c9cd;
+}
