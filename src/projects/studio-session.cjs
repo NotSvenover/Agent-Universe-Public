@@ -184,6 +184,32 @@ function create({
     owner = j;
     changed();
     const used = new Set();
+    const planned = new WeakMap();
+    async function readScript(file) {
+      const out = await call(
+        'script_read',
+        { target_file: file, should_read_entire_file: true },
+        'read',
+      );
+      guard();
+      return out.result;
+    }
+    async function prepareStep(name, args) {
+      guard();
+      if (name === 'script_read') require('./studio-paths.cjs').validate(args.target_file, project);
+      if (name !== 'multi_edit' && name !== 'execute_luau') return;
+      let code = args.code;
+      if (name === 'multi_edit') {
+        if (!project || !available('script_read')?.read) return;
+        const change = await require('./studio-paths.cjs').preview(args, readScript);
+        if (!change.after.trim() || change.after.length >= 28000)
+          throw Error('Lever een compleet, niet-leeg script van minder dan 28.000 tekens.');
+        planned.set(args, change);
+        code = change.after;
+      }
+      const errors = require('./studio-luau.cjs').syntax(code);
+      if (errors?.length) throw Error('Luau voor verzending corrigeren. ' + errors.join(' '));
+    }
     let writing = false,
       closed = false,
       before,
@@ -216,6 +242,8 @@ function create({
       if (!available(name === 'build_parts' ? 'execute_luau' : name) || available(name)?.read)
         throw Error('Deze actie is niet beschikbaar.');
       step.validate(name, args, j.task, policy);
+      if (name === 'multi_edit')
+        require('./studio-paths.cjs').validate(args.file_path, project, args.edits);
       if (used.has(step.identity(name, args)))
         throw Error(
           'Deze wijziging is al uitgevoerd. Controleer het resultaat en ga door met een andere stap of rond af.',
@@ -292,6 +320,20 @@ function create({
           );
         }
       }
+      const expected = planned.get(args);
+      if (expected) {
+        if (expected.before) {
+          const current = require('../ai/studio-repair.cjs').readSource(
+            await readScript(args.file_path),
+          );
+          if (current !== expected.before)
+            throw Error('Het script is intussen veranderd. Er is niets overschreven.');
+        } else {
+          const now = await scan();
+          if (!now) throw Error('Het nieuwe pad kon niet worden gecontroleerd.');
+          require('./studio-paths.cjs').validate(args.file_path, now, args.edits);
+        }
+      }
       used.add(step.identity(name, args));
       writing = true;
       const previous = before;
@@ -308,6 +350,15 @@ function create({
         const snapshot = await context();
         if (patch) {
           await qa.verify(patch.path, patch.after);
+          item.check = 'Hele script teruggelezen';
+        } else if (expected) {
+          const applied = require('../ai/studio-repair.cjs').readSource(
+            await readScript(args.file_path),
+          );
+          if (applied.replace(/\n$/, '') !== expected.after.replace(/\n$/, ''))
+            throw Error(
+              'Het verstuurde script kwam niet volledig terug. De wijziging wordt niet herhaald.',
+            );
           item.check = 'Hele script teruggelezen';
         } else if (name === 'multi_edit' && available('script_read')?.read) {
           const content = await read('script_read', { target_file: args.file_path });
@@ -349,7 +400,17 @@ function create({
         }
         item.checked = true;
         changed();
-        return { ...action, snapshot, check: item.check };
+        // Give the next planner concrete path changes even when Luau returns
+        // nil. This evidence never becomes a stored prompt or script.
+        const oldPaths = new Set((previous || '').split('\n'));
+        const added = before
+          .split('\n')
+          .filter((line) => /^[\w]+\..+ \[\w+\]$/.test(line) && !oldPaths.has(line))
+          .slice(0, 8);
+        const changes = added.length
+          ? step.safeOutput('Nu ook zichtbaar: ' + added.join(', '), 450)
+          : '';
+        return { ...action, snapshot, check: item.check, changes };
       } catch (e) {
         // A transport failure may conceal a successful write. Only consider
         // a distinct continuation on a confirmed failure of the command itself.
@@ -406,6 +467,7 @@ function create({
       execute,
       perform,
       preflight,
+      prepareStep,
       close,
     };
   }

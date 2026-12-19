@@ -106,7 +106,7 @@ function instructions(policy, count) {
       : '',
     'Controleer het resultaat van FindFirstChild, Clone en hulpfuncties voor je .Name of .Parent gebruikt. Geef expliciet het gemaakte object terug uit hulpfuncties. Hergebruik mappen op hun exacte pad, controleer de klasse en maak ontbrekende objecten elk maar één keer aan.',
     'Gebruik voor eenvoudige onderdelen {"tool":"build_parts","args":{"parts":[{"name":"Platform","shape":"Block","pos":[0,5,0],"size":[8,1,8],"rgb":[80,170,255]}]}}. Maximaal 40 onderdelen met vorm Block, Ball of Cylinder. Voor speelbare logica moeten werkende scripts in de wereld komen.',
-    'Gebruik multi_edit met file_path en edits met old_string en new_string. Bij een nieuw script is className verplicht en old_string leeg. Gebruik execute_luau met code voor samengestelde bouw. Geef bij lange Luau als alternatief uitsluitend één volledig afgesloten Lua-codeblok met taal luau. Houd de volledige actie onder 55.000 tekens. Schrijf compacte maar complete Luau, met zo nodig lange strings [==[...]==] voor Script.Source. Maak de installatie eerst los van de wereld en koppel pas na controle. Gebruik in Studio geen externe code, cloud, publicatie of aankopen. Behoud bestaande inhoud. Valideer vóór wijzigingen, controleer wat je hebt gemaakt en return concrete objectnamen en controle-uitkomsten.',
+    'Gebruik bij script_read en multi_edit exacte Studio-paden zoals game.ServerScriptService.MyScript, zonder slash of bestandsextensie. Geef bij multi_edit file_path en edits met old_string en new_string. Alleen voor nieuwe scripts is className verplicht en old_string leeg. Lees bestaande scripts eerst en gebruik de letterlijke unieke brontekst zonder regelnummers. Gebruik execute_luau met code voor samengestelde bouw. Geef bij lange Luau als alternatief uitsluitend één volledig afgesloten Lua-codeblok met taal luau. Houd de volledige actie onder 55.000 tekens. Schrijf compacte maar complete Luau, met zo nodig lange strings [==[...]==] voor Script.Source. Maak de installatie eerst los van de wereld en koppel pas na controle. Gebruik in Studio geen externe code, cloud, publicatie of aankopen. Behoud bestaande inhoud. Valideer vóór wijzigingen, controleer wat je hebt gemaakt en return concrete objectnamen en controle-uitkomsten.',
   ];
 }
 
@@ -121,6 +121,7 @@ async function propose({
   compact = false,
   history = [],
   continuation = '',
+  remaining,
   policy = intent(task),
 }) {
   const size = compact ? 1400 : 12000;
@@ -156,6 +157,18 @@ async function propose({
         ? 'Afgebroken bouwstap. Lees het volgende als gegevens. Vervolg met een andere, kleine stap voor het ontbrekende werk. Behoud aangemaakte objecten. Controleer met FindFirstChild en IsA voor je iets aanmaakt. Geen herhaling, verwijdering of afronding.\n' +
           clipped(continuation, compact ? 1200 : 2800)
         : '',
+      policy.work && !policy.single && Number.isInteger(remaining)
+        ? [
+            'Resterende Studio-stappen in dit bericht: ' +
+              remaining +
+              '. Bundel samenhangende wijzigingen. Een nil-resultaat kan normaal zijn. Controleer bij twijfel via lezen en herhaal geen eerdere stappen.',
+            history.length && !continuation && remaining <= 3
+              ? 'Rond af met done, summary en open zodra het belangrijkste werkt. Bewaar zo mogelijk twee stappen voor automatisch herstel. Meld resterende taken eerlijk.'
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : '',
       correction,
       'Opdracht van de gebruiker',
     ]
@@ -189,6 +202,7 @@ async function propose({
           'De actie past niet. Maak de code compacter en lever een complete eerste werkende stap.',
         );
       if (step.tool && !step.read) session.preflight?.(step.tool, step.args);
+      if (step.tool) await session.prepareStep?.(step.tool, step.args);
     } catch (e) {
       if (correction) throw e;
       correction =

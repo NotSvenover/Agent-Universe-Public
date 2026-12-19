@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.48.2
+
+- **Scriptpaden** laat het model bestandspaden corrigeren voordat Studio een wijziging ontvangt. Universe vergelijkt het doel met de spelstructuur en controleert de aangeleverde tekst van een bestaande scriptbewerking.
+- **Bouwen in meerdere stappen** geeft aan hoeveel stappen nog beschikbaar zijn en welke objecten zichtbaar zijn geworden. Na de laatste stap kan de uitvoerder binnen het bestaande modelbudget een verslag geven zonder extra bewerking.
+
 ## v0.48.1
 
 - **Eerste script in een lege wereld** herkent de tekstmelding van Studio wanneer er nog geen scripts bestaan. Universe kan meteen beginnen en daarna de nieuw geplaatste scripts testen. Een mislukte of onvolledige zoekopdracht blijft het bouwen onderbreken.

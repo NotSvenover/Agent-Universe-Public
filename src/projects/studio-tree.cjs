@@ -72,6 +72,7 @@ async function inspect(read) {
   return {
     text: body.slice(0, 7700) + (body.length > 7700 ? '\n[…]' : ''),
     entries: lines,
+    completeRoots: roots.filter((root) => !missing.includes(root) && !truncated.includes(root)),
     complete: !missing.length && !truncated.length,
   };
 }

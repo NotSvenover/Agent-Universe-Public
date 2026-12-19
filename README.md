@@ -184,6 +184,8 @@ Universe gebruikt je normale teamkeuze en verbruikslimieten. Online AI’s kunne
 - **Direct** laat Universe ook gamescripts aanpassen en door een model geschreven Luau uitvoeren in de gekoppelde wereld. Die code kan bestaande inhoud veranderen of verwijderen. Bewaar een kopie van belangrijk werk. Wil je één wijziging vooraf bekijken, schrijf dan bijvoorbeeld _Bouw de brug pas na mijn akkoord_.
 - Bij een gewone vraag blijft Studio ongewijzigd. Een bouwopdracht kan uit meerdere stappen bestaan. In de chat zie je per stap wat Studio teruggaf en welke controle volgde. Na een onderbreking kun je de wereld controleren. Universe probeert een onzekere schrijfactie niet vanzelf opnieuw. Voor een speltest zie je per ronde een apart verslag.
 
+Geef scripts aan met het pad uit de Studio-verkenner, bijvoorbeeld `ServerScriptService.Demo`. Een voorstel met een bestandspad zoals `ServerScriptService/Demo.lua` stuurt Universe ter correctie terug naar het model. Bij een gerichte scriptbewerking controleert Universe de bestaande tekst en leest het waar mogelijk het hele script terug.
+
 ### Zelf testen en herstellen
 
 Schakel **Direct uitvoeren** in en laat **Testen en herstellen** aan. Bij scriptwijzigingen kan Universe nu een lokale Play-sessie starten, je speler en de uitvoer controleren en de betrokken scripts herstellen. Je kunt ook zelf een proef starten in de gekoppelde chat.
@@ -200,7 +202,7 @@ Na een mislukte controle kan Universe maximaal drie reparaties proberen met deze
 
 **Optionele extra controle op Windows**. Universe kan vóór elke reparatie alle betrokken scripts lokaal op syntaxis controleren. Gebruik hiervoor alleen `luau-compile.exe` uit `luau-windows.zip` van [Luau 0.751](https://github.com/luau-lang/luau/releases/tag/0.751). Zet het bestand in `%LOCALAPPDATA%\AgentUniverse\tools\luau\0.751\`. Universe controleert de hash en voert alleen de compilatiestap uit. Zonder deze extra tool blijven de Play-tests werken.
 
-De adviseurs hebben bij een bewerkopdracht samen 12 seconden met een online uitvoerder of 24 seconden met een lokale uitvoerder. Uitvoeren en controleren kosten extra tijd. Per Studio-bericht zijn er maximaal 12 uitvoerstappen en 32 modelaanroepen voor de uitvoerder. Daarna blijven de stappen zichtbaar en kun je gericht verdergaan. De beschikbaarheid en limieten van de gekozen AI’s blijven gelden.
+De adviseurs hebben bij een bewerkopdracht samen 12 seconden met een online uitvoerder of 24 seconden met een lokale uitvoerder. Uitvoeren en controleren kosten extra tijd. Universe geeft de uitvoerder na elke actie de resterende ruimte door. Na de laatste toegestane actie kan de uitvoerder nog een verslag geven als er modelaanroepen over zijn. Per Studio-bericht zijn er maximaal 12 uitvoerstappen en 32 modelaanroepen voor de uitvoerder. Daarna blijven de stappen zichtbaar en kun je gericht verdergaan. De beschikbaarheid en limieten van de gekozen AI’s blijven gelden.
 
 In **Brein** zie je de huidige stap en de actieve rollen. Een draaiende ring markeert de agent die werkt. Stippellijnen verbinden gelijktijdige bijdragen en lichtsporen tonen de overdracht aan de agent die antwoordt. Een agent zonder eigen kennispunten krijgt tijdelijk een icoon.
 
