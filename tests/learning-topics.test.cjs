@@ -235,6 +235,7 @@ test('Empty selections explain if a subject is unknown or has only recent source
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const opts = {
     plan: (terms, list, sig, _, recent) => focus.plan(terms, list, sig, fake, recent),
+    follow: async () => [],
   };
   const docs = await focus.plan(['Roblox pathfinding'], catalog, signal, fake);
   fs.writeFileSync(
@@ -253,8 +254,49 @@ test('Empty selections explain if a subject is unknown or has only recent source
   ]) {
     engine.action({ key: 'start', limit: 1, topics, withoutCodex: true });
     await tick();
-    assert.equal(engine.state().running, false);
+    assert.equal(engine.state().running, true);
     assert.equal(engine.state().checked, 0);
-    assert.match(engine.state().phase, msg);
+    assert.ok(engine.state().events.some((e) => msg.test(e)));
+    engine.action({ key: 'stop' });
+    await tick();
+  }
+});
+
+test('Vervolg zoekt documentatie en slaat bekende adressen over', async () => {
+  const get = async (url) =>
+    url.includes('playwright')
+      ? {
+          tree: [
+            { type: 'blob', path: 'docs/src/debugging.md' },
+            { type: 'blob', path: 'docs/src/debug.md' },
+          ],
+        }
+      : {};
+  const found = await focus.follow(['Autonomous debugging'], [], signal, new Set(), 0, get);
+  assert.equal(found.length, 2);
+  assert.ok(found.every((p) => focus.valid(p, p.key)));
+  assert.equal(
+    (await focus.follow(['Autonomous debugging'], [], signal, new Set([found[0].key]), 0, get))
+      .length,
+    1,
+  );
+});
+test('Een lege selectie gaat zonder Codex door naar nieuwe bronnen en kan stoppen', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'follow-topic-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const e = create(dir, {
+    plan: async () => ({ queue: [], failed: [], missing: ['debugging'] }),
+    follow: async () => [catalog[0]],
+    read: async () => 'Debugging breaks down failures into reproducible cases.',
+  });
+  try {
+    e.action({ key: 'start', limit: 90, topics: 'debugging', withoutCodex: true });
+    await tick();
+    assert.equal(e.state().added, 1);
+    assert.equal(e.state().withoutCodex, true);
+    assert.equal(e.state().running, true);
+  } finally {
+    e.action({ key: 'stop' });
+    await tick();
   }
 });
