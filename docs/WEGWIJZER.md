@@ -4,26 +4,28 @@ Open de map met **Start Universe.cmd** in je editor. In VS Code kun je met **Ctr
 
 ## Veelgebruikte aanpassingen
 
-| Ik wil iets wijzigen aan              | Bestand                                                                          | Zoek naar                               |
-| ------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------- |
-| De kleuren van de agents              | [ui/brain/memory.js](../ui/brain/memory.js)                                      | `const colours`                         |
-| De standaarddikte van de punten       | [ui/brain/memory.js](../ui/brain/memory.js)                                      | `clampSize`                             |
-| De zwevende agents en de vormen       | [ui/brain/scene.js](../ui/brain/scene.js)                                        | `agentPosition` of `brainSlots`         |
-| De levels en beoordelingen            | [ui/brain/memory.js](../ui/brain/memory.js)                                      | `levelData`                             |
-| De voortgang tijdens Verbeteren       | [ui/brain/memory.js](../ui/brain/memory.js)                                      | `showResearch`                          |
-| De stijl van de zijbalk en het brein  | [ui/brain/memory.css](../ui/brain/memory.css)                                    | `#atlasRail` of `#atlasShell`           |
-| De chatbalk en de invoer              | [ui/app/index.html](../ui/app/index.html) en [ui/app/app.css](../ui/app/app.css) | `composer`                              |
-| Het open- en dichtklappen van de chat | [ui/app/app.js](../ui/app/app.js)                                                | `function panel(`                       |
-| Het AI-netwerk                        | [ui/network](../ui/network)                                                      | `studio.js` en `studio.css`             |
-| De bestandskiezer                     | [ui/workspace](../ui/workspace)                                                  | `files.html`, `files.css` en `files.js` |
-| De updateknop                         | [ui/updates/update.js](../ui/updates/update.js)                                  | `programButton`                         |
-| De eerste start | [ui/app/eerste-start.js](../ui/app/eerste-start.js) en [src/ai/eerste-start.cjs](../src/ai/eerste-start.cjs) | `showForm` en `save` |
-| Claude en Fable | [src/ai/claude-code.cjs](../src/ai/claude-code.cjs) | `probe`, `prepare` en `decide` |
-| De zes lokale downloads | [src/ai/model-downloads.cjs](../src/ai/model-downloads.cjs) | `manifest` en `one` |
-| Inklapbare onderdelen | [ui/app/panelen.js](../ui/app/panelen.js) | `toggle` en `panelen.css` |
-| Roblox Studio in de chat | [ui/workspace/roblox.js](../ui/workspace/roblox.js) en [src/projects/studio-session.cjs](../src/projects/studio-session.cjs) | Koppelen, tijdelijk akkoord en stoppen |
-| AI-team voor Roblox | [src/ai/studio-plan.cjs](../src/ai/studio-plan.cjs) en [src/projects/roblox.cjs](../src/projects/roblox.cjs) | `propose`, `submit` en `studio-mcp.cjs` |
-| Onderwerpen herkennen | [src/learning/learning-topics.cjs](../src/learning/learning-topics.cjs) | `rank` en `plan` |
+| Ik wil iets wijzigen aan              | Bestand                                                                                                                      | Zoek naar                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| De kleuren van de agents              | [ui/brain/memory.js](../ui/brain/memory.js)                                                                                  | `const colours`                                  |
+| De standaarddikte van de punten       | [ui/brain/memory.js](../ui/brain/memory.js)                                                                                  | `clampSize`                                      |
+| De zwevende agents en de vormen       | [ui/brain/scene.js](../ui/brain/scene.js)                                                                                    | `agentPosition` of `brainSlots`                  |
+| De levels en beoordelingen            | [ui/brain/memory.js](../ui/brain/memory.js)                                                                                  | `levelData`                                      |
+| De voortgang tijdens Verbeteren       | [ui/brain/memory.js](../ui/brain/memory.js)                                                                                  | `showResearch`                                   |
+| De stijl van de zijbalk en het brein  | [ui/brain/memory.css](../ui/brain/memory.css)                                                                                | `#atlasRail` of `#atlasShell`                    |
+| De chatbalk en de invoer              | [ui/app/index.html](../ui/app/index.html) en [ui/app/app.css](../ui/app/app.css)                                             | `composer`                                       |
+| Het open- en dichtklappen van de chat | [ui/app/app.js](../ui/app/app.js)                                                                                            | `function panel(`                                |
+| Het AI-netwerk                        | [ui/network](../ui/network)                                                                                                  | `studio.js` en `studio.css`                      |
+| De bestandskiezer                     | [ui/workspace](../ui/workspace)                                                                                              | `files.html`, `files.css` en `files.js`          |
+| De updateknop                         | [ui/updates/update.js](../ui/updates/update.js)                                                                              | `programButton`                                  |
+| De eerste start                       | [ui/app/eerste-start.js](../ui/app/eerste-start.js) en [src/ai/eerste-start.cjs](../src/ai/eerste-start.cjs)                 | `showForm` en `save`                             |
+| Claude en Fable                       | [src/ai/claude-code.cjs](../src/ai/claude-code.cjs)                                                                          | `probe`, `prepare` en `decide`                   |
+| De zes lokale downloads               | [src/ai/model-downloads.cjs](../src/ai/model-downloads.cjs)                                                                  | `manifest` en `one`                              |
+| Inklapbare onderdelen                 | [ui/app/panelen.js](../ui/app/panelen.js)                                                                                    | `toggle` en `panelen.css`                        |
+| Roblox Studio in de chat              | [ui/workspace/roblox.js](../ui/workspace/roblox.js) en [src/projects/studio-session.cjs](../src/projects/studio-session.cjs) | Koppelen, direct uitvoeren, voorbeeld en stoppen |
+| Studio-opdrachten                     | [src/ai/studio-work.cjs](../src/ai/studio-work.cjs) en [src/projects/studio-step.cjs](../src/projects/studio-step.cjs)       | Uitvoering, controles en overdracht              |
+| Projectopdrachten                     | [src/chat/project-edit.cjs](../src/chat/project-edit.cjs)                                                                    | Herkennen van bewerkverzoeken in de chat         |
+| AI-team voor Roblox                   | [src/ai/studio-plan.cjs](../src/ai/studio-plan.cjs) en [src/projects/roblox.cjs](../src/projects/roblox.cjs)                 | `propose`, `submit` en `studio-mcp.cjs`          |
+| Onderwerpen herkennen                 | [src/learning/learning-topics.cjs](../src/learning/learning-topics.cjs)                                                      | `rank` en `plan`                                 |
 
 Na een wijziging in **ui** kun je doorgaans meteen verversen met **Ctrl+F5**. Bewaar eerst je conceptbericht. Een eerder gekozen puntdikte in de instellingen heeft voorrang op de standaardwaarde.
 

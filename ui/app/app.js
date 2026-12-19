@@ -1865,43 +1865,9 @@ function selfRequest(text) {
   );
 }
 function wantsChanges(text) {
-  if (job()?.standalone) return false;
-  if ($('#chatIntent').value === 'ask') return false;
-  if ($('#chatIntent').value === 'edit') return true;
-  const t = text
-    .trim()
-    .toLowerCase()
-    .replace(/^\/interview\b\s*/, '')
-    .replace(/^(?:(?:nou|oke|oké|ja|even|effe|hoi|hey|dus|graag|ehm|uhm|yo)[, ]+)+/, '')
-    .replace(/^ik wil (?:graag )?dat (?:je|jij) (?:even |effe )?/, '')
-    .replace(/\s+/g, ' ');
-  if (
-    !job()?.project ||
-    /^(hoe |waarom |waar |wat |welke |leg |analyseer |controleer |schrijf (?:een |een grote |een mega )?prompt|explain |how |why |what )|\b(niet (?:aanpassen|wijzigen|bouwen|verwijderen|uitvoeren)|geen wijzigingen|niets wijzigen|no edits|without changing|alleen uitleg|alleen advies|doe dit niet|do not change|don't change)\b/.test(
-      t,
-    )
-  )
-    return false;
-  if (
-    /\b(niet|nooit)\b/.test(t) &&
-    !/(werkt|doet|gaat|lukt|kan) (?:nog steeds |nog |meer |het |weer )*niet/.test(t)
-  )
-    return false;
-  if (
-    /\bik wil (?:graag )?dat (?:je|jij)\b/i.test(text) &&
-    /\b(aanpast|maakt|fixt|toevoegt|verbetert|bouwt|verandert|herstelt|implementeert|schrijft|vervangt|ontwerpt|bijwerkt|opslaat|wijzigt|optimaliseert)\b[.!? ]*$/.test(
-      t,
-    )
-  )
-    return true;
-  return (
-    /^(?:(?:kun|kan|wil|zou) (?:je|jij) |(?:can|could|would) you |please |graag |ik wil (?:dat je )?)?(?:maak|fix|bouw|voeg|pas|verander|verbeter|herstel|implementeer|verwijder|vervang|zet|update|schrijf|ontwerp|optimaliseer|add|build|create|implement|change|remove|replace|refactor|write|improve)\b/.test(
-      t,
-    ) ||
-    /^(kan|kun|wil|zou) (je|jij) .+ (aanpassen|maken|fixen|toevoegen|verbeteren|bouwen|veranderen|herstellen|implementeren|schrijven|vervangen|ontwerpen|bijwerken|opslaan|wijzigen|optimaliseren)[?.! ]*$/.test(
-      t,
-    )
-  );
+  const mode = $('#chatIntent').value;
+  if (!job()?.project || job().standalone || mode === 'ask') return false;
+  return mode === 'edit' || window.projectEdit(text);
 }
 $('#chatIntent').onchange = () => {
   hint();
@@ -1911,7 +1877,7 @@ $('#task').addEventListener('input', quotaUI);
 function hint() {
   if (window.studioChat?.forRoot(focused)) {
     $('#message').placeholder = 'Wat wil je in Roblox Studio doen?';
-    $('#help').textContent = 'Studio · gebruik deze chat voor vragen en opdrachten';
+    $('#help').textContent = 'Studio · stel een vraag of geef een bouwopdracht';
     return;
   }
   $('#message').placeholder = 'Stuur een bericht aan Universe…';
@@ -2203,7 +2169,11 @@ function chatRender() {
       list
         .map(
           (t) =>
-            t.id + t.state + (t.council?.phase || '') + t.team.map((a) => a.state + a.model).join(),
+            t.id +
+            t.state +
+            (t.council?.phase || '') +
+            (t.studio?.steps?.map((step) => (step.checked ? 'c' : 'p')).join('') || '') +
+            t.team.map((a) => a.state + a.model).join(),
         )
         .join();
   if (key !== messagesKey) {
@@ -2265,6 +2235,28 @@ function chatRender() {
           '</small>' +
           (window.projectDesk?.trace(t) || '') +
           progressClock(t) +
+          (t.studio?.steps?.length
+            ? '<details class="rbSteps"' +
+              (t.state === 'Bezig' ? ' open' : '') +
+              '><summary>Studio · ' +
+              t.studio.steps.length +
+              (t.studio.steps.length === 1 ? ' stap' : ' stappen') +
+              '</summary><ol>' +
+              t.studio.steps
+                .map(
+                  (step) =>
+                    '<li>' +
+                    esc(step.label) +
+                    '<small>' +
+                    esc(
+                      step.check ||
+                        (t.state === 'Bezig' ? 'Controleren…' : 'Controle niet afgerond'),
+                    ) +
+                    '</small></li>',
+                )
+                .join('') +
+              '</ol></details>'
+            : '') +
           '<p>' +
           formatAnswer(answer) +
           '</p><button class="copyTurn" data-copy="' +

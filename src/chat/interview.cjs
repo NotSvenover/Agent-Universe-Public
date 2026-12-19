@@ -40,9 +40,11 @@ function questions(j, settings = {}) {
     /(?:[\u3400-\u9fff\u0600-\u06ff\u0980-\u09ff]{1,18}).{0,80}\b(ik|wil|dat|maak|mijn|moet|het)\b/u.test(
       t,
     );
+  // A long brief can contain independent keep/remove instructions for different
+  // objects. Avoid turning two unrelated sentences into a blocking interview.
   const conflicting =
-    /\b(?:verwijder|overschrijf|wis|delete)\b.*\b(?:bewaar|behoud|niet verwijderen|keep|laten staan)\b/i.test(
-      t,
+    /\b(?:verwijder|overschrijf|wis|delete)\b(?!\s+(?:geen|niks|niets|nooit)\b)[^.!?\n]{0,160}\b(?:bewaar|behoud|niet verwijderen|keep|laten staan)\b/i.test(
+      input,
     );
   const choices = [];
   const add = (id, label, prompt, options = []) => {
@@ -74,6 +76,7 @@ function questions(j, settings = {}) {
     add('purpose', 'Doel', 'Voor wie is dit en wat moet die persoon ermee kunnen doen?');
   if (
     (game || app) &&
+    !j.studio &&
     (choices.length || explicit) &&
     !/\b(web|browser|telefoon|mobiel|laptop|mac|pc|ios|windows|android|html|godot|unity|roblox)\b/.test(
       t,

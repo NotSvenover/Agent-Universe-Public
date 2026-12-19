@@ -1,4 +1,5 @@
 // Independent readers share one snapshot. Only the final editor gets write access.
+const adviceTimeout = 'Adviesronde gesloten';
 const { codex, pilot } = require('./fleet.cjs');
 const local = require('./local-ai.cjs'),
   source = require('../projects/project-files.cjs');
@@ -176,12 +177,13 @@ function organize(j, inventory, prefs, vision = false) {
     j.edit
       ? 'Verwerk de adviezen, pas bestanden aan en controleer het resultaat.'
       : j.studio
-        ? 'Combineer de adviezen tot een antwoord of één gecontroleerde Studio-actie.'
+        ? 'Voer de opdracht in Studio uit en controleer elke stap. Beantwoord gewone vragen rechtstreeks.'
         : 'Weeg alle bijdragen en maak één onderbouwd antwoord.',
     leader,
     2,
   );
-  writer.readOnly = !j.edit;
+  writer.readOnly =
+    !j.edit && !(j.studio && require('../projects/studio-intent.cjs').intent(j.task).work);
   return { team: [...readers, writer], leaders };
 }
 function wantsTeam(j) {
@@ -295,9 +297,9 @@ function singlePrompt(j, target, facts = '', recent = '') {
 }
 function finalPrompt(j, context, patch = false, facts = '') {
   const action = patch
-    ? 'Geef uitsluitend een geldig JSON-object. Schema {"files":[{"path":"src/app.js","find":"uniek letterlijk origineel fragment","replace":"nieuwe tekst"}],"summary":"samenvatting"}. Voor een nieuw bestand is find leeg en replace de volledige inhoud. Een vervanging per bestand. Geef geen verzonnen bestandspaden voor bestaande bestanden. Geen tests claimen. Als de opdracht wezenlijke details mist, geef een lege files-lijst en stel een gerichte vraag in summary.'
+    ? 'Voer de gevraagde wijziging direct uit via de bestanden in je antwoord. Vraag niet of je mag beginnen. Geef uitsluitend een geldig JSON-object. Schema {"files":[{"path":"src/app.js","find":"uniek letterlijk origineel fragment","replace":"nieuwe tekst"}],"summary":"samenvatting"}. Voor een nieuw bestand is find leeg en replace de volledige inhoud. Een vervanging per bestand. Geef geen verzonnen bestandspaden voor bestaande bestanden. Geen tests claimen. Als de opdracht wezenlijke details mist, geef een lege files-lijst en stel een gerichte vraag in summary.'
     : j.edit
-      ? 'Je bent de enige uitvoerder met schrijftoegang. Maak het gevraagde resultaat in deze werkmap. Inspecteer de actuele code, volg lokale projectafspraken, voer gerichte tests uit, herstel fouten en geef de oplevering. Vraag bij een onduidelijk doel eerst om verduidelijking. Geen wijzigingen buiten het project, geen systeemwijzigingen, externe publicaties of geheimen. Meld eerlijk welke bestanden en tests je hebt gecontroleerd.'
+      ? 'Je bent de enige uitvoerder met schrijftoegang. Voer de concrete opdracht nu uit in deze werkmap. Werk zelfstandig verder tot de opdracht is uitgevoerd en gecontroleerd of een echt obstakel overblijft. Vraag niet of je mag beginnen. Lever geen plan in plaats van de wijziging. Inspecteer de actuele code, volg lokale projectafspraken, voer gerichte tests uit, herstel fouten en geef de oplevering. Vraag bij een onduidelijk doel eerst om verduidelijking. Geen wijzigingen buiten het project, geen systeemwijzigingen, externe publicaties of geheimen. Meld eerlijk welke bestanden en tests je hebt gecontroleerd.'
       : 'Beantwoord de gebruiker direct. Geen tools of bestandswijzigingen. Respecteer de gevraagde lengte.';
   return [
     instructions,
@@ -321,6 +323,7 @@ async function pool(items, n, live, run) {
 }
 function create({
   studioChat,
+  studioAdviceMs,
   fleet,
   files,
   dir,
@@ -352,6 +355,8 @@ function create({
     const live = () => j.state === 'Bezig' && !ctrl.signal.aborted;
     let snapshot,
       studio,
+      studioPolicy,
+      adviceWindow,
       dirPath,
       ask,
       blocked = false;
@@ -369,7 +374,9 @@ function create({
                 ? 32000
                 : 108000
             : external
-              ? 75000
+              ? studioPolicy?.work && j.task.length > 8000
+                ? 150000
+                : 75000
               : 210000;
       const timeout = AbortSignal.timeout(limit),
         stop = new AbortController();
@@ -379,7 +386,9 @@ function create({
         if (q.hold) throw Error('Stap nog niet gestart. ' + (q.reason || 'Codex-reserve'));
         codexControllers.set(stop, j);
       }
-      const signal = AbortSignal.any([ctrl.signal, timeout, stop.signal]);
+      const signals = [ctrl.signal, timeout, stop.signal];
+      if (a.stage === 1 && adviceWindow) signals.push(adviceWindow.signal);
+      const signal = AbortSignal.any(signals);
       try {
         signal.throwIfAborted();
         const result = await ask(
@@ -412,7 +421,8 @@ function create({
         throw Error('Geef eerst toestemming voor het aanpassen van bestanden.');
       if (j.studio) {
         if (j.edit || !studioChat) throw Error('Controleer de Studio-koppeling.');
-        studio = studioChat.begin(j, ctrl.signal);
+        studioPolicy = require('../projects/studio-intent.cjs').intent(j.task);
+        studio = studioChat.begin(j, ctrl.signal, studioPolicy);
         c.phase = 'Studio-wereld lezen';
         save();
         const info = await studio.context();
@@ -467,8 +477,9 @@ function create({
       c.localLanes = inventory.lanes?.capacity || 2;
       c.phase = 'Onafhankelijke bijdragen';
       save();
+      const receiving = () => live() && !adviceWindow?.signal.aborted;
       const task = async (a) => {
-        if (!live()) return;
+        if (!receiving()) return;
         if (!layout.team.some((t) => t.model === a.model) && !layout.leaders.includes(a.model)) {
           a.state = 'Overgeslagen';
           a.reason = 'Niet beschikbaar';
@@ -485,80 +496,129 @@ function create({
             briefing(j, a, briefContext(isLocal(a.model) ? 3200 : 6200)),
             'brief',
           );
-          if (!ctrl.signal.aborted) {
+          if (receiving()) {
             a.result = excerpt(answer, 1800);
             a.state = 'Klaar';
           }
         } catch (e) {
-          if (!ctrl.signal.aborted) {
+          if (receiving()) {
             a.state = 'Overgeslagen';
             a.reason = failure(e);
             if (codex(a.model) && meter.get(j).dayOnly) c.daySkipped = true;
           }
         } finally {
-          a.end = Date.now();
-          save();
+          if (receiving()) {
+            a.end = Date.now();
+            save();
+          }
         }
       };
-      await Promise.all([
-        pool(
-          readers.filter((a) => codex(a.model)),
-          3,
-          live,
-          task,
-        ),
-        pool(
-          readers
-            .filter((a) => isLocal(a.model))
-            .sort(
-              (a, b) => Number(b.model === 'DeepSeek R1 7B') - Number(a.model === 'DeepSeek R1 7B'),
-            ),
-          c.localLanes,
-          live,
-          task,
-        ),
-        pool(
-          readers.filter((a) => !codex(a.model) && !isLocal(a.model)),
-          4,
-          live,
-          task,
-        ),
-      ]);
+      const collection = () =>
+        Promise.all([
+          pool(
+            readers.filter((a) => codex(a.model)),
+            3,
+            receiving,
+            task,
+          ),
+          pool(
+            readers
+              .filter((a) => isLocal(a.model))
+              .sort(
+                (a, b) =>
+                  (studio ? -1 : 1) *
+                  (Number(b.model === 'DeepSeek R1 7B') - Number(a.model === 'DeepSeek R1 7B')),
+              ),
+            c.localLanes,
+            receiving,
+            task,
+          ),
+          pool(
+            readers.filter((a) => !codex(a.model) && !isLocal(a.model)),
+            4,
+            receiving,
+            task,
+          ),
+        ]);
+      if ((!studio && !j.edit) || !readers.length) await collection();
+      else {
+        // A single deadline covers the entire group, including readers still
+        // queued behind local CPU/GPU slots. The writer has a separate signal.
+        adviceWindow = new AbortController();
+        const signal = AbortSignal.any([ctrl.signal, adviceWindow.signal]);
+        const duration = studioAdviceMs ?? (isLocal(layout.leaders[0]) ? 24000 : 12000);
+        const timer = setTimeout(() => adviceWindow.abort(), duration);
+        let done;
+        const closed = new Promise((resolve) => {
+          done = resolve;
+          signal.addEventListener('abort', done, { once: true });
+        });
+        try {
+          await Promise.race([collection(), closed]);
+        } finally {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', done);
+          adviceWindow.abort();
+        }
+        if (!live()) return;
+        for (const a of readers) {
+          if (a.state !== 'Wacht' && a.state !== 'Bezig') continue;
+          a.state = 'Overgeslagen';
+          a.reason = adviceTimeout;
+          a.end = Date.now();
+        }
+      }
       if (!live()) return;
       const leader = j.team.at(-1),
         complete = j.team.filter((a) => a.stage === 1 && a.result);
       leader.sources = [...new Set(complete.map((a) => a.model))];
-      c.phase = j.edit ? 'Samenvoegen en uitvoeren' : 'Eindantwoord maken';
+      c.phase = j.edit || studioPolicy?.work ? 'Samenvoegen en uitvoeren' : 'Eindantwoord maken';
       leader.state = 'Bezig';
       leader.start = Date.now();
       leader.attempts = [];
       const choices = [...new Set([...layout.leaders])].filter(
-        (m) => !j.team.some((a) => a.model === m && a.state === 'Overgeslagen'),
+        (m) =>
+          !j.team.some(
+            (a) => a.model === m && a.state === 'Overgeslagen' && a.reason !== adviceTimeout,
+          ),
       );
       let answer,
         applying = false;
-      for (const m of choices) {
-        if (ctrl.signal.aborted) return;
+      const eligible = (m) => {
         if (codex(m) && (blocked || meter.get(j).hold)) {
           if (meter.get(j).dayOnly) c.daySkipped = true;
-          continue;
+          return false;
         }
-        leader.model = m;
-        leader.attemptStart = Date.now();
-        save();
-        const write = j.edit && codex(m),
-          patch = j.edit && !write;
-        try {
-          if (studio) {
-            const phase = (value) => {
-              c.phase = value;
-              save();
-            };
-            const compact = isLocal(m);
-            const plan = await require('./studio-plan.cjs').propose({
-              task: j.task,
+        return true;
+      };
+      if (studio) {
+        answer = await require('./studio-work.cjs').work({
+          task: j.task,
+          session: studio,
+          policy: studioPolicy,
+          signal: ctrl.signal,
+          models: choices,
+          eligible,
+          phase(value) {
+            c.phase = value;
+            save();
+          },
+          failed(model, e) {
+            leader.attempts.push({
+              model,
+              reason: failure(e),
+              ms: Date.now() - leader.attemptStart,
+            });
+            save();
+          },
+          options(model, current) {
+            leader.model = model;
+            leader.attemptStart = Date.now();
+            const compact = isLocal(model);
+            return {
+              compact,
               context: [
-                excerpt(snapshot.context, compact ? 1300 : 6000),
+                excerpt(current || snapshot.context, compact ? 1300 : 6000),
                 excerpt(common, compact ? 600 : 2100),
                 excerpt(memory, compact ? 400 : 1600),
                 excerpt(media, compact ? 500 : 2100),
@@ -566,23 +626,28 @@ function create({
                 .filter(Boolean)
                 .join('\n'),
               advice: contributions(j.team, compact ? 950 : 4000),
-              session: studio,
-              phase,
-              compact,
-              signal: ctrl.signal,
               ask: (input) => invoke(leader, input),
-            });
-            if (!live()) return;
-            if (plan.answer) answer = plan.answer + '\n\nStudio · Alleen gelezen.';
-            else {
-              applying = true;
-              phase('Studio-actie · ' + plan.tool);
-              answer = await studio.execute(plan.tool, plan.args);
-              if (!live()) return;
-            }
-            break;
-          }
+            };
+          },
+        });
+        if (!live()) return;
+      }
+      for (const m of studio ? [] : choices) {
+        if (ctrl.signal.aborted) return;
+        if (!eligible(m)) continue;
+        leader.model = m;
+        leader.attemptStart = Date.now();
+        save();
+        const write = j.edit && codex(m),
+          patch = j.edit && !write;
+        try {
           const target = patch && isLocal(m) && oneFile(j, snapshot);
+          if (
+            j.edit &&
+            (files.pathFor(root, j.folder) !== dirPath || fleet.prefs.read(root).access === 'read')
+          )
+            throw Error('Bestandstoegang veranderd.');
+          const before = write ? source.revision(dirPath) : null;
           const raw = await invoke(
             leader,
             target
@@ -595,7 +660,24 @@ function create({
             ? JSON.stringify({ files: [{ ...JSON.parse(raw), path: target.name }] })
             : raw;
           if (ctrl.signal.aborted) return;
-          if (patch) {
+          if (write) {
+            applying = true;
+            c.phase = 'Opgeslagen bestanden controleren';
+            save();
+            if (
+              files.pathFor(root, j.folder) !== dirPath ||
+              fleet.prefs.read(root).access === 'read'
+            )
+              throw Error('Bestandstoegang veranderd.');
+            const changed = source.differences(before, source.revision(dirPath));
+            if (!changed.length)
+              throw Error(
+                'Geen wijziging in de zichtbare projectbestanden vastgesteld. ' +
+                  text.slice(0, 200),
+              );
+            c.changed = changed.slice(0, 100);
+            answer = text;
+          } else if (patch) {
             const body = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
             if (
               Array.isArray(body.files) &&
@@ -603,8 +685,7 @@ function create({
               typeof body.summary === 'string' &&
               body.summary.includes('?')
             ) {
-              answer = body.summary.slice(0, 800);
-              break;
+              throw Error('Geen wijziging geleverd. Geef een concreet bestandsvoorstel.');
             }
             const changes = source.unpack(text, snapshot);
             if (
@@ -612,6 +693,8 @@ function create({
               fleet.prefs.read(root).access === 'read'
             )
               throw Error('Bestandstoegang veranderd.');
+            c.phase = 'Bestanden opslaan en teruglezen';
+            save();
             const result = source.apply({ root: dirPath, dir, id: root, files: changes });
             c.changed = result.changed;
             answer =
@@ -660,11 +743,16 @@ function create({
     } catch (e) {
       if (!ctrl.signal.aborted && j.state !== 'Gepauzeerd') {
         const a = j.team.at(-1);
-        a.state = 'Fout';
-        a.error = e.message.slice(0, 320);
         a.end = Date.now();
-        c.phase = 'Aandacht nodig';
-        j.state = 'Fout';
+        if (studio && e.declined) {
+          a.result = e.message;
+          a.state = j.state = 'Gestopt';
+          c.phase = 'Stap geweigerd of verlopen';
+        } else {
+          a.state = j.state = 'Fout';
+          a.error = e.message.slice(0, 320);
+          c.phase = 'Aandacht nodig';
+        }
       }
     } finally {
       studio?.close();
