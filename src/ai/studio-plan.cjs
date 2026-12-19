@@ -176,7 +176,14 @@ async function propose({
       .join('\n');
     const prompt =
       before + '\n' + (compact ? clipped(task, Math.max(1800, 11400 - before.length)) : task);
-    const result = await ask(prompt);
+    const format =
+      compact && policy.work
+        ? require('./studio-output.cjs').proposal(tools, {
+            allowFinish: history.length > 0 && !continuation && !policy.single,
+            read: observations.length < 3,
+          })
+        : false;
+    const result = await ask(prompt, format);
     signal.throwIfAborted();
     let step;
     try {
