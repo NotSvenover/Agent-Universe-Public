@@ -1911,7 +1911,7 @@ $('#task').addEventListener('input', quotaUI);
 function hint() {
   if (window.studioChat?.forRoot(focused)) {
     $('#message').placeholder = 'Wat wil je in Roblox Studio doen?';
-    $('#help').textContent = 'Studio · gebruik deze chat voor vragen en opdrachten';
+    $('#help').textContent = 'Studio · stel een vraag of geef een bouwopdracht';
     return;
   }
   $('#message').placeholder = 'Stuur een bericht aan Universe…';
@@ -2203,7 +2203,11 @@ function chatRender() {
       list
         .map(
           (t) =>
-            t.id + t.state + (t.council?.phase || '') + t.team.map((a) => a.state + a.model).join(),
+            t.id +
+            t.state +
+            (t.council?.phase || '') +
+            (t.studio?.steps?.map((step) => (step.checked ? 'c' : 'p')).join('') || '') +
+            t.team.map((a) => a.state + a.model).join(),
         )
         .join();
   if (key !== messagesKey) {
@@ -2265,6 +2269,28 @@ function chatRender() {
           '</small>' +
           (window.projectDesk?.trace(t) || '') +
           progressClock(t) +
+          (t.studio?.steps?.length
+            ? '<details class="rbSteps"' +
+              (t.state === 'Bezig' ? ' open' : '') +
+              '><summary>Studio · ' +
+              t.studio.steps.length +
+              (t.studio.steps.length === 1 ? ' stap' : ' stappen') +
+              '</summary><ol>' +
+              t.studio.steps
+                .map(
+                  (step) =>
+                    '<li>' +
+                    esc(step.label) +
+                    '<small>' +
+                    esc(
+                      step.check ||
+                        (t.state === 'Bezig' ? 'Controleren…' : 'Controle niet afgerond'),
+                    ) +
+                    '</small></li>',
+                )
+                .join('') +
+              '</ol></details>'
+            : '') +
           '<p>' +
           formatAnswer(answer) +
           '</p><button class="copyTurn" data-copy="' +

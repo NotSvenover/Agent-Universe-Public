@@ -44,6 +44,8 @@
       : job()
         ? projectName(rootOf(job()))
         : 'Nieuwe chat';
+    el('rbDirect').checked = routeSettings.crew?.default?.studioAuto === true;
+    el('rbDirect').disabled = !!link?.busy;
     el('rbChoose').hidden = true;
     el('rbHow').open = false;
     el('rbConnect').textContent = 'Verbinden';
@@ -181,6 +183,12 @@
     el('rbActive').classList.toggle('rbLost', !link.connected);
     el('rbLabel').textContent = (link.connected ? 'Studio · ' : 'Verbinding weg · ') + link.label;
     el('rbLabel').title = el('rbLabel').textContent;
+    el('rbMode').textContent = link.automatic ? 'Direct' : 'Voorbeeld';
+    el('rbMode').title = link.automatic
+      ? 'Direct uitvoeren staat aan. Open Studio-instellingen.'
+      : 'Toon een voorbeeld voor code. Open Studio-instellingen.';
+    el('rbMode').setAttribute('aria-label', el('rbMode').title);
+    if (link.busy) el('rbDirect').disabled = true;
     el('rbDetach').disabled = link.busy;
     el('rbDetach').title = link.busy ? 'Stop de opdracht om te ontkoppelen' : 'Studio ontkoppelen';
     el('chatIntent').hidden = el('deskOpen').hidden = el('queueMsg').hidden = true;
@@ -190,6 +198,38 @@
     if (opening) e.preventDefault();
   };
   rail.onclick = quick.onclick = show;
+  el('rbMode').onclick = show;
+  el('rbDirect').onchange = async (e) => {
+    const field = e.target,
+      wanted = field.checked;
+    field.disabled = true;
+    el('rbConnect').disabled = true;
+    try {
+      const res = await fetch(url + '/action', {
+        method: 'POST',
+        body: JSON.stringify({
+          op: 'strategy',
+          id: 'default',
+          items: { studioAuto: wanted },
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw Error(result);
+      (routeSettings.crew ??= {}).default = result;
+      message(
+        wanted
+          ? 'Direct uitvoeren staat aan op deze pc.'
+          : 'Voor code krijg je weer een voorbeeld.',
+      );
+      await load();
+    } catch (e) {
+      field.checked = routeSettings.crew?.default?.studioAuto === true;
+      message(e.message, true);
+    } finally {
+      field.disabled = !!state()?.busy;
+      el('rbConnect').disabled = opening;
+    }
+  };
   el('rbExit').onclick = () => win.close();
   el('rbGo').onclick = () => {
     if (state()) go(state().root);

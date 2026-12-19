@@ -13,11 +13,21 @@
     </p>
     <div id="rbExample">Bouw een blauwe brug naast het startpunt.</div>
     <p>
-      Je gekozen AI’s kunnen relevante spelgegevens en scripts lezen. Eenvoudige blokken plaatsen ze
-      op je verzoek. Voor code uitvoeren, verwijderen en publiceren vraagt Universe eerst je
-      akkoord.
+      Je gekozen AI’s kunnen relevante spelgegevens en scripts lezen. Gewone vragen veranderen je
+      wereld niet.
     </p>
   </div>
+  <label class="rbMode">
+    <input type="checkbox" id="rbDirect" aria-describedby="rbDirectHelp" />
+    <span
+      ><strong>Direct uitvoeren</strong>
+      <small id="rbDirectHelp"
+        >Laat Universe bij een opdracht objecten en scripts aanpassen en Luau uitvoeren zonder extra
+        bevestiging. Geldt voor gekoppelde werelden op deze pc. Bij uit blijft een voorbeeld
+        verplicht voor code.</small
+      ></span
+    >
+  </label>
   <label id="rbChoose" hidden
     >Welke wereld wil je koppelen?
     <select id="rbPlace"></select>
@@ -41,6 +51,7 @@
   <header>
     <span id="rbIndicator" aria-hidden="true"></span>
     <strong id="rbLabel"></strong>
+    <button type="button" id="rbMode" title="Studio-instellingen">Instellingen</button>
     <button type="button" id="rbDetach">Ontkoppelen</button>
   </header>
   <section id="rbConsent" hidden aria-labelledby="rbAction">
