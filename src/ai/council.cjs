@@ -374,7 +374,7 @@ function create({
                 ? 32000
                 : 108000
             : external
-              ? studioPolicy?.work && j.task.length > 8000
+              ? studioPolicy?.work && (j.task.length > 8000 || input.length > 18000)
                 ? 150000
                 : 75000
               : 210000;
