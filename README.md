@@ -22,19 +22,21 @@ Download [Node.js voor Windows](https://nodejs.org/en/download) en kies de **LTS
 
 Dubbelklik op **Start Universe.cmd**. Laat het geminimaliseerde venster open. De browser opent vanzelf. Het adres begint met `http://127.0.0.1:` en hoort bij je eigen pc. Houd het volledige adres privé. Start een volgende keer weer met het startbestand.
 
-### 4. Kies één AI om te beginnen
+### 4. Kies je AI’s en lokale modellen
 
-Klik in het welkomstscherm op **AI koppelen**, of ga naar **AI-netwerk → Koppelingen**. Eén werkend model volstaat. Kies een van deze routes.
+1. Vink één of meer diensten aan of kies **Alle vier kiezen**. Laat ze uit als je alleen lokaal wilt werken. De keuze schakelt diensten in. Aanmelden doe je daarna per account.
+2. Kies bij de eerste start **Nu downloaden** of **Later**. De zes lokale modellen vragen samen ongeveer 19,4 GiB. Met **Later** sla je de download over. Je kunt later via **AI instellen** op elk moment de ontbrekende bestanden ophalen.
+3. Klik op **Opslaan en verder**. Open de dienst die je wilt koppelen en volg de stappen hieronder. Kies na het aanmelden **Modellen vernieuwen** en daarna **Klaar**.
 
-| Dienst         | Wat je in Universe doet                                                                                                                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex          | Klik zo nodig op **Installeren**, daarna op **Aanmelden**. Rond de [ChatGPT-aanmelding](https://learn.chatgpt.com/docs/cli/reference) af in je browser. Je hebt een account met toegang tot Codex nodig.                               |
-| Google Gemini  | Klik op **Sleutel invoeren** en open [Google AI Studio](https://aistudio.google.com/apikey). Gebruik een eigen project met gratis toegang zonder betaalde facturering. Plak de sleutel in het beveiligde veld en klik op **Koppelen**. |
-| GitHub Copilot | Klik zo nodig op **Installeren**. Wacht tot de knop **Aanmelden** verschijnt en volg de [GitHub-aanmelding](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) in de browser.         |
-| OpenRouter     | Klik op **Sleutel invoeren**. Lees welke gegevens worden gedeeld en koppel je eigen sleutel voor de gratis modellen.                                                                                                                   |
-| Op deze pc     | Klik op **Modellen instellen**. Kies een model in Ollama, laat het programma open en klik op **Modellen zoeken**.                                                                                                                      |
+| Dienst | Wat je in Universe doet |
+| --- | --- |
+| ChatGPT | Installeer indien nodig de onderdelen voor Codex en kies **Aanmelden in de browser**. Je account moet toegang hebben tot Codex. |
+| Google Gemini | Open [Google AI Studio](https://aistudio.google.com/apikey). Gebruik een eigen project met gratis toegang zonder betaalde facturering. Plak je sleutel in het beveiligde veld en kies **Sleutel controleren en opslaan**. |
+| GitHub Copilot | Installeer zo nodig de onderdelen en rond de [GitHub-aanmelding](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) in je browser af. |
+| Claude | Installeer [Claude Code](https://code.claude.com/docs/en/setup) zo nodig via WinGet en kies **Aanmelden bij Claude**. Een geschikte Claude-aanmelding is vereist. |
+| OpenRouter of Ollama | Deze extra opties blijven beschikbaar onder **AI-netwerk → Koppelingen**. |
 
-Controleer bij **Overzicht** of je model beschikbaar is. Bij online modellen kunnen je vraag, relevante herinneringen, projectcontext en geselecteerde bestanden naar de gekozen dienst gaan. Houd je sleutels privé. De download bevat geen persoonlijke accounts of modellen.
+Via **AI instellen → Keuzes wijzigen** kun je diensten uitzetten. Dat verwijdert de bestaande aanmeldingen niet. Kijk bij **AI-netwerk → Team** welke modellen kunnen meewerken. De modellen die een dienst meldt, kunnen meer varianten omvatten dan je met je account of huidige tegoed kunt gebruiken.
 
 ### 5. Stel je eerste vraag
 
@@ -110,7 +112,7 @@ De metingen gaan over de zichtbare pagina met scripts uit. Externe lettertypen e
 
 ### Zelf verbeteren
 
-1. Ga naar **Brein → Verbeteren**. Laat **Onderwerpen** leeg voor een brede ronde, of vul maximaal zes onderwerpen in, gescheiden door komma’s. Bijvoorbeeld `Roblox pathfinding, CSS Grid, React Native knoppen`.
+1. Ga naar **Brein → Verbeteren**. Laat **Onderwerpen** leeg voor een brede ronde, of vul maximaal zes onderwerpen in, gescheiden door komma’s. Voorbeelden zijn `Roblox pathfinding, CSS Grid, React Native knoppen` of `leren coderen voor Roblox games en programmeren in het algemeen`. Bij die laatste zin wisselt Universe lessen over Roblox en algemeen programmeren af. Bronnen van de afgelopen 24 uur worden overgeslagen.
 2. Gebruik alleen openbare trefwoorden. Universe vergelijkt ze met documentatie en openbare indexen van Roblox, MDN en React Native. Voor een algemeen onderwerp zonder passende documentatie kan de zoekterm naar Wikipedia gaan. Laat privégegevens en sleutels weg.
 3. Kies 1 tot 120 minuten. Wil je het Codex-tegoed sparen? Vink **Deze ronde zonder Codex** aan. Klik op de startknop en daarna op **Volg in brein**. Bekijk de gecontroleerde, nieuwe en bijgewerkte bronnen. Een wijziging aan een bestaande bron telt niet als extra punt.
 4. Met F5 open je dezelfde ronde opnieuw. Na volledig afsluiten hervat Universe bij de volgende start tot de oorspronkelijke eindtijd. Tijd dat de pc uitstaat telt mee. Met **Stoppen** beëindig je de ronde definitief. De ronde kan eerder klaar zijn als er geen nieuwe passende bronnen meer zijn.
@@ -165,7 +167,14 @@ Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vand
 - **Google** gebruikt een sleutel uit een AI Studio-project zonder betaalde facturering. De ingestelde maxima zijn een lokaal profiel. Controleer de [limieten van je project](https://ai.google.dev/gemini-api/docs/rate-limits). De lokale telling ziet alleen aanvragen vanuit deze installatie. Ondersteuning en beschikbaarheid kunnen per model verschillen.
 - **GitHub Copilot** toont Auto en eventuele varianten die de aangemelde dienst als kosteloos opgeeft. Vernieuw de status na het aanmelden. Verschillende rollen geven je geen extra accounttegoed.
 - **OpenRouter** is optioneel. Onder **Koppelingen** kun je het [gratis aanbod](https://openrouter.ai/collections/free-models) controleren. Voor daadwerkelijk gebruik heb je een [eigen sleutel](https://openrouter.ai/settings/keys) nodig. Universe gebruikt uitsluitend gratis varianten met een prijsplafond van nul. Grok verschijnt alleen bij een passende gratis variant. Universe koopt geen tegoed. De [rechtstreekse Grok-API](https://docs.grok.com/developers/quickstart) gebruikt API-tegoed.
-- **Lokale modellen** vereisen geen cloudtegoed. Plaats de GGUF-bestanden in `providers/models`. De extra Q4_K_M-versies zijn Qwen/Qwen2.5-Coder-3B-Instruct-GGUF (`coder.gguf`), Qwen/Qwen2.5-Coder-7B-Instruct-GGUF (`coder7.gguf`), bartowski/Mistral-7B-Instruct-v0.3-GGUF (`mistral.gguf`) en bartowski/DeepSeek-R1-Distill-Qwen-7B-GGUF (`deepseek.gguf`). Het laden van modellen kost tijd en werkgeheugen. Ook een actieve lokale Ollama-installatie kan modellen aanbieden.
+- **Claude** toont de versies die de geïnstalleerde CLI meldt. Kies in **AI instellen** welke modelreeksen mogen meewerken. Opus kan direct meewerken als het is ingeschakeld. Fable wordt overgeslagen bij automatische opdrachten en bij **Verbeteren**. Voor een afzonderlijke vraag open je **Claude → Eenmalige Fable-opdracht**. Controleer je tekst en de versie voordat je akkoord geeft. Dat akkoord is één keer geldig, maximaal 90 seconden. Lees meer over de [modelkeuze van Claude Code](https://code.claude.com/docs/en/model-config).
+- **Lokale modellen** gebruiken geen cloudtegoed. Onder **AI instellen** kun je Qwen 3 4B, Gemma 3 4B, Qwen Coder 3B en 7B, Mistral 7B en DeepSeek R1 7B ophalen. Universe controleert bestandsgrootte en SHA-256. Bestaande bestanden met een afwijkende inhoud blijven staan. Controleer die zelf voordat je opnieuw probeert. De bestanden staan in `providers/models`. De modelpagina’s en voorwaarden staan bij **Bekijk de zes modellen**.
+
+## Roblox Studio
+
+1. Open je plaats in Studio en activeer de [MCP-verbinding van Roblox Studio](https://create.roblox.com/docs/studio/mcp). Ga in de zijbalk van Universe naar **Roblox Studio → Verbinden**. Kies het juiste venster en begin met **Projectstructuur lezen**.
+2. Kies **Alleen lezen** voor informatie. Met **Lezen en bouwen** kun je eenvoudige onderdelen toevoegen. Voor een opdracht in gewone taal selecteer je een geïnstalleerd lokaal model. Probeer bijvoorbeeld *Bouw een blauw platform van 12 bij 1 bij 8 op positie 2, 6, 1*. Test eerst in een kopie van je plaats.
+3. De beschikbare handelingen hangen af van Studio. Universe mag voor nieuwe blokken een vast, gecontroleerd bouwscript uitvoeren. Vrije code, verwijderen, publiceren en overige wijzigingen vragen apart akkoord. Controleer de gekozen plaats en de volledige handeling. Gebruik **Verbinding verbreken** zodra je klaar bent.
 
 ## Koppelingen en computerbediening
 

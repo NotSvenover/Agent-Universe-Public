@@ -180,6 +180,9 @@ async function executeModel(
   images = [],
   retry = true,
 ) {
+  firstStart.permit(model);
+  if (model === 'Claude' || model.startsWith('Claude · '))
+    return firstStart.claude.generate(model, input, signal);
   if (freeModels.idFor(model)) return router.generate(model, input, signal);
   if (google.variants.has(model))
     return google.generate({ model, input, images, key: geminiKey, counters, signal });
@@ -216,46 +219,38 @@ async function executeModel(
     return d.response;
   }
   const pilot = copilotOptions.idFor(model);
-  if (!pilot && model !== 'Claude' && !codexModel(model))
-    throw Error('Geen uitvoerder voor dit model.');
+  if (!pilot && !codexModel(model)) throw Error('Geen uitvoerder voor dit model.');
   const pilotFlags = pilot
     ? copilotOptions.flags(model, await require('../usage/measure.cjs').copilot(true))
     : [];
   signal.throwIfAborted();
   return new Promise((ok, no) => {
-    let claude = model === 'Claude',
-      out = '',
+    let out = '',
       err = '';
     const modern = desktop.extra.includes(model);
-    const cli = pilot || claude ? null : desktop.runtime(modern);
-    if (!pilot && !claude && !cli) throw Error('Koppel Codex via AI-netwerk → Koppelingen.');
+    const cli = pilot ? null : desktop.runtime(modern);
+    if (!pilot && !cli) throw Error('Koppel Codex via AI-netwerk → Koppelingen.');
     const statsFile = pilot ? p.join(dir, 'usage-' + uuid() + '.json') : null;
     const c = spawn(
-      pilot
-        ? providers.copilot
-        : claude
-          ? p.join(require('os').homedir(), '.local/bin/claude.exe')
-          : cli.file,
+      pilot ? providers.copilot : cli.file,
       pilot
         ? [...pilotFlags, ...providers.args, '--usage-output-file', statsFile]
-        : claude
-          ? ['-p', '--tools', '', '--strict-mcp-config', '--no-session-persistence']
-          : [
-              ...cli.args,
-              ...flags,
-              'exec',
-              '--json',
-              '--ignore-user-config',
-              '--ephemeral',
-              '--skip-git-repo-check',
-              '-s',
-              ...permissions,
-              '-m',
-              model,
-              ...images.flatMap((path) => ['-i', path]),
-              '-',
-            ],
-      { cwd: pilot || claude ? cwd : project || cwd, env, windowsHide: true },
+        : [
+            ...cli.args,
+            ...flags,
+            'exec',
+            '--json',
+            '--ignore-user-config',
+            '--ephemeral',
+            '--skip-git-repo-check',
+            '-s',
+            ...permissions,
+            '-m',
+            model,
+            ...images.flatMap((path) => ['-i', path]),
+            '-',
+          ],
+      { cwd: pilot ? cwd : project || cwd, env, windowsHide: true },
     );
     c.stdout.setEncoding('utf8').on('data', (s) => (out += s));
     c.stderr.setEncoding('utf8').on('data', (s) => (err = (err + s).slice(-2000)));
@@ -289,7 +284,7 @@ async function executeModel(
             fs.unlinkSync(statsFile);
           } catch {}
         }
-      } else if (!claude) {
+      } else {
         const result = require('../usage/measure.cjs').codexResult(out);
         counters.tokens(model, result.tokens);
         out = result.answer || '';
@@ -301,9 +296,7 @@ async function executeModel(
           Error(
             pilot
               ? 'Copilot gaf geen antwoord. Controleer AI-netwerk → Koppelingen en je limiet.'
-              : claude && /auth|login/i.test(err + out)
-                ? 'Meld je opnieuw aan met claude auth login.'
-                : (out || err || 'Geen antwoord').slice(-450),
+              : (out || err || 'Geen antwoord').slice(-450),
           ),
         );
     });
@@ -482,6 +475,8 @@ const mix = require('../ai/team.cjs');
 const answers = require('../ai/answers.cjs');
 const fleet = require('../ai/fleet.cjs').create({
   catalog: models,
+  selected: (id) => firstStart.selected(id),
+  filter: (data) => firstStart.filter(data),
   meter,
   key: () => geminiKey,
   dir,
@@ -496,6 +491,17 @@ const setup = require('../ai/provider-setup.cjs').create({
     meter.check().catch(() => {});
   },
 });
+const firstStart = require('../ai/eerste-start.cjs').create({
+  dir,
+  setup,
+  counters,
+  existing: () => !!geminiKey || allJobs().length > 0,
+  refresh: () => {
+    fleet.invalidate();
+    stateRevision++;
+  },
+});
+const roblox = require('../projects/roblox.cjs').create({ counters });
 const projectFiles = require('../projects/project-files.cjs').create({
   base,
   dir,
@@ -801,7 +807,8 @@ function updateBlock() {
     jobs.some((j) => j.state === 'Bezig')
   )
     return 'Er loopt nog een opdracht.';
-  if (setup.status().busy || devices.state().busy)
+  if (roblox.busy()) return 'Rond eerst de Studio-opdracht af.';
+  if (firstStart.busy() || setup.status().busy || devices.state().busy)
     return 'Wacht tot het koppelen of synchroniseren klaar is.';
   if (requests > 1) return 'Er worden nog wijzigingen opgeslagen.';
   return '';
@@ -1010,6 +1017,10 @@ const server = http
         throw Error(
           'Gebruik de koppeling in AI-netwerk voor sleutels. Verwijder de sleutel uit je bericht.',
         );
+      if (op === 'studio')
+        return send(await roblox.action({ key, items, task, id, approved, model }));
+      if (op === 'eersteStart')
+        return send(await firstStart.action({ key, items, task, id, approved, model }));
       if (op === 'programUpdate') return send(await programUpdate(key, id, res));
       if (op === 'respond') {
         if (
@@ -1394,6 +1405,8 @@ const server = http
       if (
         !running.size &&
         !learning.busy() &&
+        !roblox.busy() &&
+        !firstStart.busy() &&
         !setup.status().busy &&
         !devices.state().busy &&
         !projects.hasWork() &&

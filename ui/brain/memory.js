@@ -1117,6 +1117,7 @@
         : '';
       Q('#learnIntro').textContent =
         d.transferWarning ||
+        (!d.running && d.topics?.length && !d.checked && d.discovered !== undefined ? d.phase : '') ||
         (roundViewer
           ? 'Livevenster van deze ronde. Gebruik je gewone venster voor gesprekken.'
           : d.external
@@ -1139,6 +1140,9 @@
         (d.running ? ' · maximaal ' + Math.floor(left / 60) + 'm ' + (left % 60) + 's' : '') +
         '</h3>' +
         (d.topics?.length ? '<p><b>Onderwerpen</b> · ' + esc(d.topics.join(' · ')) + '</p>' : '') +
+        (d.topics?.length && d.discovered
+          ? '<p>' + fmt(d.discovered) + ' passende bronnen · ' + fmt(d.recent || 0) + ' recent bekeken</p>'
+          : '') +
         (d.running
           ? '<p>' + (d.resumed ? 'Hervat · ' : '') + 'Tot ' + until + ' · Verversen kan gewoon.</p>'
           : '') +

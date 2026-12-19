@@ -473,17 +473,26 @@ function create(
     if (round.topics?.length) {
       design = false;
       status.phase = 'Bronnen zoeken voor je onderwerpen';
-      const matched = await plan(round.topics, catalog, signal);
+      const recent = new Set(
+        Object.keys(data.seen).filter((k) => now() - data.seen[k] <= 86400000),
+      );
+      const matched = await plan(round.topics, catalog, signal, undefined, recent);
       signal.throwIfAborted();
       for (const name of matched.failed) event(name + ' · extra bronnen niet bereikbaar');
       for (const text of matched.missing) event('Geen passende bron gevonden voor ' + text);
-      queue = matched.queue.filter((s) => !data.seen[s.key] || now() - data.seen[s.key] > 86400000);
-      status.discovered = matched.queue.length;
+      queue = matched.queue.filter((s) => !recent.has(s.key));
+      status.discovered = matched.total ?? matched.queue.length;
+      status.recent = status.discovered - queue.length;
+      if (!queue.length && !status.checked) {
+        status.phase = status.discovered
+          ? 'Alle passende bronnen zijn de afgelopen 24 uur al bekeken.'
+          : matched.failed.length
+            ? 'Bronnen niet bereikbaar. Probeer het later opnieuw.'
+            : 'Geen passende bron gevonden. Probeer kortere trefwoorden of scheid onderwerpen met komma’s.';
+        return;
+      }
       event(
-        queue.length +
-          ' nieuwe bronnen om te controleren · ' +
-          (matched.queue.length - queue.length) +
-          ' recent bekeken',
+        queue.length + ' nieuwe bronnen om te controleren · ' + status.recent + ' recent bekeken',
       );
     }
     if (design) {

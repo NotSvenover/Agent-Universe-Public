@@ -1,0 +1,87 @@
+<dialog id="uvStart" aria-labelledby="uvTitle" class="uvWindow">
+  <div class="uvTop">
+    <div>
+      <small>Universe &nbsp; / &nbsp; Aan de slag</small>
+      <h2 id="uvTitle">Welke AI’s wil je koppelen?</h2>
+    </div>
+    <button type="button" id="uvExit" aria-label="Instellingen sluiten" hidden>×</button>
+  </div>
+  <form id="uvChoose">
+    <p>Vink er gerust meerdere aan. Je kunt ook alleen op je eigen pc werken.</p>
+    <fieldset class="uvChoices">
+      <legend class="uvSr">Online diensten</legend>
+      <label
+        ><input type="checkbox" name="ai" value="claude" /><span
+          >Claude<small>Via Claude Code</small></span
+        ></label
+      >
+      <label
+        ><input type="checkbox" name="ai" value="codex" /><span
+          >ChatGPT<small>Via Codex</small></span
+        ></label
+      >
+      <label
+        ><input type="checkbox" name="ai" value="gemini" /><span
+          >Gemini<small>Google AI Studio</small></span
+        ></label
+      >
+      <label
+        ><input type="checkbox" name="ai" value="pilot" /><span
+          >GitHub Copilot<small>Via GitHub</small></span
+        ></label
+      >
+    </fieldset>
+    <fieldset id="uvClaudeOptions" hidden>
+      <legend>Claude-modellen</legend>
+      <div class="uvLine">
+        <label><input type="checkbox" name="variant" value="opus" />Opus</label>
+        <label><input type="checkbox" name="variant" value="sonnet" />Sonnet</label>
+        <label><input type="checkbox" name="variant" value="haiku" />Haiku</label>
+        <label><input type="checkbox" name="variant" value="fable" />Fable met toestemming</label>
+      </div>
+      <small
+        >Geselecteerde modellen kunnen direct meewerken binnen je abonnement. Elke opdracht voor
+        Fable vraagt apart akkoord.</small
+      >
+    </fieldset>
+    <fieldset>
+      <legend>Alle zes lokale modellen <small>Verplichte keuze</small></legend>
+      <p id="uvSpace"></p>
+      <div class="uvLine">
+        <label><input type="radio" name="lokaal" value="nu" required />Nu downloaden</label>
+        <label><input type="radio" name="lokaal" value="later" required />Later</label>
+      </div>
+      <small
+        >Met Nu downloaden installeer je ook de ontbrekende lokale onderdelen. De modelvoorwaarden
+        van de makers gelden.</small
+      >
+      <details>
+        <summary>Bekijk de zes modellen</summary>
+        <div id="uvSources"></div>
+      </details>
+    </fieldset>
+    <div class="uvFoot">
+      <button type="button" id="uvAll">Alle vier kiezen</button
+      ><button type="submit" class="uvPrimary">Opslaan en verder</button>
+    </div>
+  </form>
+  <section id="uvLinks" hidden>
+    <p>Open een dienst om in te loggen. Via AI-netwerk → Team kies je de modellen die meewerken.</p>
+    <div id="uvCards"></div>
+    <details open>
+      <summary>Modellen op deze pc</summary>
+      <p id="uvLocalNews"></p>
+      <progress id="uvProgress" aria-label="Voortgang lokaal model" hidden></progress>
+      <div class="uvLine">
+        <button id="uvDownload">Ontbrekende modellen downloaden</button>
+        <button id="uvStop" hidden>Download stoppen</button>
+      </div>
+    </details>
+    <p id="uvSetupNews" role="status"></p>
+    <div class="uvFoot">
+      <button id="uvBack">Keuzes wijzigen</button><button id="uvCheck">Modellen vernieuwen</button>
+      <button id="uvDone" class="uvPrimary">Klaar</button>
+    </div>
+  </section>
+  <div id="uvNote" role="status" aria-live="polite"></div>
+</dialog>

@@ -157,7 +157,10 @@ async function google(key) {
       };
     const entries = (await res.json()).models || [];
     const models = googleModels.available(entries);
-    return { models, status: models.length ? 'Gekoppeld' : 'Geen ondersteund model' };
+    const offered = entries
+      .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => m.name.replace(/^models\//, ''));
+    return { models, offered, status: models.length ? 'Gekoppeld' : 'Geen ondersteund model' };
   } catch {
     return { status: 'Google onbereikbaar', models: [] };
   }
@@ -289,7 +292,16 @@ function describe({
     at: Date.now(),
   };
 }
-function create({ catalog, meter, key, dir, counters, router }) {
+function create({
+  catalog,
+  meter,
+  key,
+  dir,
+  counters,
+  router,
+  selected = () => true,
+  filter = (data) => data,
+}) {
   const prefs = createPreferences(dir);
   const cache = new Map();
   function invalidate() {
@@ -306,9 +318,9 @@ function create({ catalog, meter, key, dir, counters, router }) {
     if (!entry || Date.now() - entry.at > (fresh ? 3000 : 180000)) {
       const at = Date.now();
       const pending = Promise.all([
-        withoutCodex ? [] : listCodex(),
-        google(key()),
-        measure.copilot(fresh),
+        withoutCodex || !selected('codex') ? [] : listCodex(),
+        google(selected('gemini') ? key() : ''),
+        selected('pilot') ? measure.copilot(fresh) : null,
         ollama(),
       ]).then(([available, gemini, copilot, extras]) => ({
         available,
@@ -328,7 +340,12 @@ function create({ catalog, meter, key, dir, counters, router }) {
       quotaRequest,
       router?.status(fresh),
     ]);
-    return {
+    return filter({
+      discovered: {
+        codex: values.available || [],
+        gemini: values.gemini.offered || [],
+        pilot: values.copilot?.models || [],
+      },
       ...describe({
         ...values,
         quota,
@@ -339,7 +356,7 @@ function create({ catalog, meter, key, dir, counters, router }) {
       }),
       at: values.at,
       lanes: local.stats(),
-    };
+    });
   }
   return { status, prefs, invalidate };
 }

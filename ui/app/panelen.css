@@ -1,0 +1,114 @@
+:is(#atlasRail, #atlasShell, #sourceDesk, #dash) button.uvToggle {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: #b7bfcc;
+  background: #07090c;
+  border: 1px solid #343841;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+:is(#atlasRail, #atlasShell, #sourceDesk, #dash) .uvToggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(#atlasRail, #atlasShell, #sourceDesk, #dash) button.uvToggle:hover,
+:is(#atlasRail, #atlasShell, #sourceDesk, #dash) button.uvToggle[aria-expanded='false'] {
+  color: #90f4d5;
+  border-color: #427f6f;
+}
+.uvToggle span {
+  display: none;
+}
+.uvToggle:focus-visible {
+  outline: 2px solid #90f4d5;
+  outline-offset: 2px;
+}
+#atlasShell.uvHideLegend .amLegend,
+#atlasShell .uvHideShapes .amForms,
+#sourceDesk.uvFilesClosed .sdSide,
+#dash.uvMapClosed #netMapBox,
+#dash:not(:has([data-view='overview']:not([hidden]))) #uvMap {
+  display: none !important;
+}
+#sourceDesk.uvFilesClosed .sdBody,
+#dash.uvMapClosed .netSplit {
+  grid-template-columns: minmax(0, 1fr);
+}
+#atlasShell .amFloor {
+  gap: 8px;
+}
+#atlasShell .amFloor .amAsk {
+  margin-left: auto;
+}
+#atlasRail .amLogo {
+  margin-bottom: 10px;
+}
+@media (min-width: 561px) {
+  body.atlasMode.uvCompact {
+    --rail: 58px;
+  }
+  body.uvCompact #atlasRail {
+    padding: 14px 9px;
+  }
+  body.uvCompact #atlasRail :is(.amLogo span, .amNav span, .amNav b, #amStatus span, .amMeter em) {
+    display: none;
+  }
+  body.uvCompact #atlasRail :is(.amNav, .amLogo, #amStatus, .amMeter, #uvMenu) {
+    justify-content: center;
+  }
+  body.uvCompact #atlasRail #uvMenu {
+    align-self: center;
+  }
+  body.uvCompact #atlasRail .amNav svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  body.atlasMode:not(.uvCompact) {
+    --rail: clamp(176px, 13vw, 214px);
+  }
+  body:not(.uvCompact) #atlasRail :is(.amLogo span, .amNav span, #amStatus span, .amMeter em) {
+    display: inline;
+  }
+  body:not(.uvCompact) #atlasRail :is(.amLogo, .amNav, #amStatus, .amMeter, #uvMenu) {
+    justify-content: flex-start;
+  }
+  body:not(.uvCompact) #atlasRail #uvMenu {
+    width: 100%;
+    gap: 12px;
+    border: 0;
+    background: transparent;
+  }
+  body:not(.uvCompact) #atlasRail #uvMenu span {
+    display: inline;
+  }
+}
+@media (max-width: 560px) {
+  #atlasRail #uvMenu {
+    display: none;
+  }
+  #sourceDesk .sdTop #sdLink {
+    font-size: 11px;
+    padding: 4px;
+  }
+  #atlasShell .amFloor {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+}
+@container (max-width:750px) or (max-height:460px) {
+  #atlasShell #uvLegend {
+    display: none;
+  }
+}
