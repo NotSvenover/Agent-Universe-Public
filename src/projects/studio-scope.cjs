@@ -14,6 +14,13 @@ const noRepair =
   /\b(?:niet (?:herstellen|repareren|verbeteren)|zonder reparaties?|geen (?:reparatie|herstel)|alleen (?:een )?(?:controle|test)|test only|do not fix)\b/i;
 const strip = (s) => String(s || '').replace(/^game\./, '');
 const scriptsIn = (info) => {
+  // For zero matches Studio can return a plain-text sentinel instead of [].
+  // Timeouts, truncated lists and unknown responses cannot prove an empty scope.
+  if (
+    typeof info === 'string' &&
+    info.trim() === "No instances found matching type 'LuaSourceContainer'"
+  )
+    return [];
   let list;
   try {
     list = JSON.parse(info);
