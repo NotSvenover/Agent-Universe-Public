@@ -1412,6 +1412,89 @@ body.atlasMode.drawer #projects:not([hidden]) {
   }
 }
 
+#atlasShell #amChatLive {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  max-width: min(52%, 480px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #32625e;
+  border-radius: 12px;
+  background: #070f13ed;
+  color: #cefff2;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 8px 15px;
+  pointer-events: none;
+}
+#atlasShell #amChatLive[hidden] {
+  display: none;
+}
+#amChatLive span {
+  min-width: 0;
+}
+#amChatLive :is(b, small):not([hidden]) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#amChatLive small {
+  color: #aec8ca;
+  font-size: 11px;
+}
+#amChatLive i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid #6affd5;
+}
+#amChatLive[data-state='busy'] i {
+  border-right-color: #32625e;
+}
+#amChatLive[data-state='waiting'] i {
+  border-color: #ffcf79;
+}
+#amChatLive[data-state='done'] i {
+  background: #6affd5;
+}
+@keyframes amLiveTurn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #amChatLive:not([data-motion='false']):is([data-state='busy'], [data-state='sending']) i {
+    animation: amLiveTurn 1.1s linear infinite;
+  }
+}
+#atlasShell #amResearchLive:not([hidden]) + #amChatLive {
+  top: 144px;
+}
+@container (max-width:780px) {
+  #atlasShell #amChatLive {
+    max-width: 88%;
+    top: 55px;
+  }
+  #atlasShell #amResearchLive:not([hidden]) + #amChatLive {
+    top: 124px;
+  }
+}
+@container (max-height:420px) {
+  #atlasShell #amChatLive {
+    top: 46px;
+    padding: 4px 10px;
+  }
+  #atlasShell #amResearchLive:not([hidden]) + #amChatLive {
+    top: 94px;
+  }
+}
+
 #atlasShell #amResearchLive {
   position: absolute;
   z-index: 5;

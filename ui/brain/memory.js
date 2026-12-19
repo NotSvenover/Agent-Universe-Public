@@ -1,4 +1,41 @@
 (() => {
+  // Use only observed stages. A queued advisor has not started yet.
+  function chatSignal(turns, approval) {
+    const active = turns.filter((j) => j.state === 'Bezig');
+    const agents = active.flatMap((j) => {
+      const working = j.team.filter((a) => a.state === 'Bezig');
+      if (working.length) return working;
+      return j.team.filter((a) => a.stage === 0 && a.state === 'Wacht' && a.model === 'Universe');
+    });
+    const names = [...new Set(agents.map((a) => a.name).filter(Boolean))];
+    const waiting = active.some((j) => j.id === approval?.job);
+    const turn = active[0];
+    const sources = [
+      ...new Set(
+        active.flatMap((j) =>
+          j.team
+            .filter(
+              (a) =>
+                a.state === 'Klaar' &&
+                a.result &&
+                j.team.some((b) => b.state === 'Bezig' && b.sources?.includes(a.model)),
+            )
+            .map((a) => a.name),
+        ),
+      ),
+    ];
+    const phase = waiting
+      ? 'Wacht op je akkoord in de chat'
+      : turn?.council?.phase || (names.length ? 'Antwoord maken' : 'Chat voorbereiden');
+    const label = (list) =>
+      list.slice(0, 3).join(' · ') + (list.length > 3 ? ' +' + (list.length - 3) : '');
+    const model = agents.length === 1 && agents[0].state === 'Bezig' ? agents[0].model : '';
+    const details = sources.length
+      ? label(sources) + ' → ' + label(names)
+      : [label(names), model].filter(Boolean).join(' · ');
+    return { active, names, waiting, phase, details };
+  }
+
   const roundViewer = location.hash === '#live-verbeteren';
   if (roundViewer) {
     document.body.classList.add('roundViewer');
@@ -76,6 +113,7 @@
   <canvas id="amField" aria-hidden="true"></canvas>
   <canvas id="amInk" tabindex="0" role="img" aria-label="Geheugen in 3D. Sleep om te draaien, scrol om in te zoomen. Gebruik de pijltjes, plus, min of Home. Alle punten zijn ook beschikbaar onder Geheugen."></canvas>
   <button hidden id="amResearchLive" data-am="learning"><i aria-hidden="true"></i><span><b></b><small></small></span><strong><span id="amBrainTotal"></span><small id="amRoundAdded"></small></strong></button>
+  <div id="amChatLive" role="status" aria-atomic="true" hidden><i aria-hidden="true"></i><span><b></b><small></small></span></div>
   <div class="amBar">
    <button class="amHeading" data-am="brain" title="Overzicht herstellen">${icon('brain')}<span>Brein</span></button>
    <div class="spacer"></div>
@@ -371,6 +409,57 @@
     }
     return born;
   }
+  const liveBar = Q('#amChatLive');
+  let liveKey = '',
+    seenTurns,
+    fadeLive;
+  function currentSignal() {
+    return chatSignal(
+      jobs.filter((j) => !scope || scope === rootOf(j)),
+      routeSettings.studioChat?.approval,
+    );
+  }
+  function showSignal(signal) {
+    const { active, waiting, phase, details } = signal;
+    const done =
+      seenTurns &&
+      jobs.find(
+        (j) =>
+          !j.empty &&
+          j.task &&
+          (!scope || scope === rootOf(j)) &&
+          j.state === 'Klaar' &&
+          (!seenTurns.has(j.id) || seenTurns.get(j.id) === 'Bezig'),
+      );
+    if (previous) seenTurns = new Map(jobs.map((j) => [j.id, j.state]));
+    if (!active.length && !done) {
+      if (!fadeLive) liveBar.hidden = true;
+      return;
+    }
+    clearTimeout(fadeLive);
+    fadeLive = null;
+    const finished = !active.length;
+    const heading = finished ? 'Antwoord klaar' : phase;
+    const text = finished
+      ? [...new Set(done.team.filter((a) => a.state === 'Klaar').map((a) => a.name))].join(' · ')
+      : details;
+    liveBar.dataset.state = finished ? 'done' : waiting ? 'waiting' : 'busy';
+    liveBar.dataset.motion = String(settings.motion);
+    for (const [part, value] of [
+      ['b', heading],
+      ['small', text],
+    ]) {
+      const el = liveBar.querySelector(part);
+      if (el.textContent !== value) el.textContent = value;
+      el.hidden = !value;
+    }
+    liveBar.hidden = false;
+    if (finished)
+      fadeLive = setTimeout(() => {
+        fadeLive = null;
+        liveBar.hidden = true;
+      }, 2600);
+  }
   function update(born) {
     if (scope && !rootJob(scope)) scope = '';
     if (growing) stopGrowth();
@@ -391,15 +480,14 @@
       }
     }
     for (const row of rows) counts.set(row.agent, (counts.get(row.agent) || 0) + 1);
-    const activeJobs = jobs.filter((j) => j.state === 'Bezig' && (!scope || scope === rootOf(j)));
-    liveNames = activeJobs.flatMap((j) =>
-      j.team.filter((a) => a.state === 'Bezig').map((a) => a.name),
-    );
+    const signal = currentSignal();
+    showSignal(signal);
+    const activeJobs = signal.active;
     for (const j of activeJobs)
       for (const a of j.team)
         if (a.model !== 'Universe' && !counts.has(a.name)) counts.set(a.name, 0);
-    liveNames = [...new Set([...liveNames, ...researchRoles])];
-    for (const name of researchRoles) if (!counts.has(name)) counts.set(name, 0);
+    liveNames = [...new Set([...signal.names, ...researchRoles])];
+    for (const name of liveNames) if (!counts.has(name)) counts.set(name, 0);
     for (const name of history.keys()) if (!counts.has(name)) counts.set(name, 0);
     const order = Object.keys(colours);
     groups = [...counts]
@@ -505,6 +593,21 @@
     decorate();
   }
   async function refresh(force = false) {
+    // The full library request may still be in flight when the next chat stage starts.
+    const signal = currentSignal();
+    const key = JSON.stringify([
+      scope,
+      signal.waiting,
+      signal.active.map((j) => [
+        j.id,
+        j.council?.phase,
+        j.team.map((a) => [a.name, a.state, a.model, a.sources]),
+      ]),
+    ]);
+    if (key !== liveKey) {
+      liveKey = key;
+      update();
+    }
     const next = JSON.stringify([
       routeSettings.atlasRevision,
       jobs.map((j) => [
@@ -1751,6 +1854,20 @@
     filter = '';
     open('find');
   };
+  window.addEventListener('universe:chat-send', ({ detail }) => {
+    if (!detail.pending) {
+      if (liveBar.dataset.state === 'sending') liveBar.hidden = true;
+      return;
+    }
+    if ((scope && scope !== detail.root) || currentSignal().active.length) return;
+    clearTimeout(fadeLive);
+    fadeLive = null;
+    liveBar.dataset.state = 'sending';
+    liveBar.dataset.motion = String(settings.motion);
+    liveBar.querySelector('b').textContent = 'Bericht versturen…';
+    liveBar.querySelector('small').hidden = true;
+    liveBar.hidden = false;
+  });
   window.addEventListener('universe:state', () => refresh());
   window.addEventListener('universe:project', () => {
     decorate();

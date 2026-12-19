@@ -101,11 +101,13 @@ function create({
     current = [],
     pending,
     running = false,
+    pinned = false,
     ctrl,
     expiry;
   const tool = (name) => link?.tools.find((t) => t.name === name);
   function disconnect() {
     clearTimeout(expiry);
+    pinned = false;
     ctrl?.abort();
     pending = null;
     current = [];
@@ -156,10 +158,11 @@ function create({
     if (JSON.stringify(safe).length > 60000) throw Error('Splits deze stap op.');
     return { name, args: safe };
   }
-  async function execute(target, step, automatic = false) {
+  async function execute(target, step, automatic = false, signal) {
     const studio = await verify(target);
     if (automatic && studio.mode !== 'Edit')
       throw Error('Stop eerst de speelsessie. Bouwen kan alleen in Edit.');
+    signal?.throwIfAborted();
     const result = await link.call(step.name, step.args);
     if (result.isError) throw Error('Studio · ' + text(result).slice(0, 1000));
     const image = result.content?.find(
@@ -173,19 +176,25 @@ function create({
       image: image ? 'data:' + image.mimeType + ';base64,' + image.data : undefined,
     };
   }
-  async function submit(target, name, args, canBuild) {
+  async function submit(target, name, args, canBuild, signal) {
     if (name === 'build_parts') {
       if (!canBuild) throw Error('Kies Lezen en bouwen voor nieuwe onderdelen.');
       const code = build(args?.parts);
-      return execute(target, specification(target, 'execute_luau', { code }), true);
+      return execute(target, specification(target, 'execute_luau', { code }), true, signal);
     }
     const step = specification(target, name, args);
-    if (reads.has(name)) return execute(target, step);
+    if (reads.has(name)) return execute(target, step, false, signal);
     if (!canBuild) throw Error('Bij Alleen lezen zijn wijzigingen geblokkeerd.');
     // Alleen dit object blijft bij de server. Bij akkoord neemt hij geen nieuwe actie van de browser aan.
     pending = { ticket: randomUUID(), until: clock() + 90000, target, step };
     return {
-      proposal: { ticket: pending.ticket, studio: target.name, tool: name, arguments: step.args },
+      proposal: {
+        ticket: pending.ticket,
+        studio: target.name,
+        tool: name,
+        arguments: step.args,
+        until: pending.until,
+      },
     };
   }
   async function plan(target, task, model, canBuild) {
@@ -253,7 +262,7 @@ function create({
       );
     }
   }
-  async function action({ key, items = {}, task, model, id, approved }) {
+  async function action({ key, items = {}, task, model, id, approved }, cancel) {
     if (key === 'status') return status();
     if (key === 'close') {
       disconnect();
@@ -285,24 +294,33 @@ function create({
         pending = null;
         if (approved !== true) return { result: 'Geannuleerd.' };
         if (clock() >= saved.until) throw Error('Toestemming verlopen. Start de stap opnieuw.');
-        return await execute(saved.target, saved.step);
+        return await execute(saved.target, saved.step, false, cancel);
       }
       pending = null;
       const target = current.find((s) => s.id === items?.studio);
       if (!target) throw Error('Kies eerst je Studio-venster.');
       const write = items.mode === 'build';
-      if (key === 'tool') return await submit(target, items.name, items.args, write);
+      if (key === 'tool') return await submit(target, items.name, items.args, write, cancel);
       if (key === 'plan') return await plan(target, task, model, write);
       throw Error('Onbekende Studio-actie.');
     } finally {
       running = false;
       ctrl = null;
-      if (link) {
+      if (link && !pinned) {
         expiry = setTimeout(disconnect, 15 * 60000);
         expiry.unref();
       }
     }
   }
-  return { action, busy: () => running, disconnect };
+  return {
+    action,
+    busy: () => running,
+    alive: () => !!link?.alive(),
+    pin() {
+      pinned = true;
+      clearTimeout(expiry);
+    },
+    disconnect,
+  };
 }
 module.exports = { studios, create, build };

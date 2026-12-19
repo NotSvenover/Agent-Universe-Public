@@ -1,74 +1,54 @@
 <dialog id="rbWindow" class="uvWindow" aria-labelledby="rbTitle">
   <div class="uvTop">
     <div>
-      <small>Universe &nbsp; / &nbsp; Werkruimte</small>
+      <small id="rbChatTitle">Huidige chat</small>
       <h2 id="rbTitle">Roblox Studio</h2>
     </div>
-    <button id="rbExit" aria-label="Studio-paneel sluiten">×</button>
+    <button id="rbExit" aria-label="Sluiten">×</button>
   </div>
-  <p>
-    Open een plaats in Studio en zet de MCP-koppeling aan. Kies hier het venster waarin je wilt
-    werken.
-  </p>
-  <div class="uvLine">
-    <button id="rbConnect" class="uvPrimary">Verbinden</button>
-    <button id="rbClose" hidden>Verbinding verbreken</button>
-  </div>
-  <div id="rbNotice" role="status"></div>
-  <div id="rbWork" hidden>
-    <label for="rbPlace">Studio-venster</label>
-    <select id="rbPlace" required></select>
-    <div class="uvLine">
-      <label><input type="radio" name="rbAccess" value="read" checked />Alleen lezen</label>
-      <label><input type="radio" name="rbAccess" value="build" />Lezen en bouwen</label>
-    </div>
-    <small
-      >Nieuwe blokken kunnen direct worden geplaatst. Vrije code, verwijderen, publiceren en overige
-      wijzigingen vragen eerst je akkoord.</small
-    >
-    <div class="uvLine">
-      <button id="rbRead">Projectstructuur lezen</button>
-      <button id="rbPart">Voorbeeldblok toevoegen</button>
-    </div>
-    <details open>
-      <summary>Opdracht voor een lokale AI</summary>
-      <p>Alleen een model op deze pc krijgt je opdracht en de opgevraagde Studio-informatie.</p>
-      <select id="rbModel" aria-label="Lokaal Studio-model"></select>
-      <textarea
-        id="rbTask"
-        maxlength="2800"
-        placeholder="Maak een blauw platform van 12 bij 1 bij 8 op positie 0, 5, 0."
-        aria-label="Opdracht voor Studio"
-      ></textarea>
-      <button id="rbPlan" class="uvPrimary">Opdracht uitvoeren</button>
-    </details>
-    <details>
-      <summary id="rbAdvanced">Alle Studio-functies</summary>
-      <p>
-        Voor gevorderden. Gebruik alleen invoer die je begrijpt. Controleer bij cloudacties de
-        bestemming, kosten en inhoud.
-      </p>
-      <select id="rbTool" aria-label="Studio-functie"></select>
-      <p id="rbDescription"></p>
-      <details>
-        <summary>Functievelden</summary>
-        <pre id="rbSchema"></pre>
-      </details>
-      <textarea id="rbArgs" spellcheck="false" aria-label="JSON-argumenten">{}</textarea>
-      <button id="rbSubmit">Stap controleren</button>
-    </details>
-  </div>
-  <div id="rbConsent" hidden>
-    <h3>Deze ene actie toestaan?</h3>
+  <div id="rbIntro">
     <p>
-      Controleer het venster en de volledige opdracht. Deze stap kan blijvende gevolgen hebben. Na
-      90 seconden vervalt het verzoek.
+      Open je wereld in Studio en verbind deze met je chat. Daarna kun je gewoon typen wat je wilt
+      maken.
     </p>
-    <pre id="rbPreview" tabindex="0"></pre>
-    <div class="uvLine">
-      <button id="rbNo">Annuleren</button><button id="rbYes">Eenmaal toestaan</button>
-    </div>
+    <div id="rbExample">Bouw een blauwe brug naast het startpunt.</div>
+    <p>
+      Je gekozen AI’s kunnen relevante spelgegevens en scripts lezen. Eenvoudige blokken plaatsen ze
+      op je verzoek. Voor code uitvoeren, verwijderen en publiceren vraagt Universe eerst je
+      akkoord.
+    </p>
   </div>
-  <output id="rbOutput" tabindex="0"></output>
-  <img id="rbImage" style="max-width: 100%" alt="Studio-opname" hidden />
+  <label id="rbChoose" hidden
+    >Welke wereld wil je koppelen?
+    <select id="rbPlace"></select>
+  </label>
+  <p id="rbNotice" role="status"></p>
+  <details id="rbHow">
+    <summary>Studio verbinden lukt niet</summary>
+    <p>
+      Open in Studio de Assistant, klik op de drie puntjes en kies
+      <strong>Manage MCP Servers</strong>. Zet <strong>Enable Studio as MCP server</strong> aan en
+      probeer opnieuw.
+    </p>
+  </details>
+  <div class="uvFoot">
+    <button type="button" id="rbClose" hidden>Ontkoppelen</button>
+    <button type="button" id="rbGo" class="uvPrimary" hidden>Naar gekoppelde chat</button>
+    <button type="button" id="rbConnect" class="uvPrimary">Verbinden</button>
+  </div>
 </dialog>
+<section id="rbActive" aria-label="Gekoppeld aan Roblox Studio" hidden>
+  <header>
+    <span id="rbIndicator" aria-hidden="true"></span>
+    <strong id="rbLabel"></strong>
+    <button type="button" id="rbDetach">Ontkoppelen</button>
+  </header>
+  <section id="rbConsent" hidden aria-labelledby="rbAction">
+    <strong id="rbAction"></strong>
+    <pre id="rbArgs" tabindex="0"></pre>
+    <p>Controleer de actie. Je akkoord geldt één keer voor deze wereld.</p>
+    <button type="button" id="rbNo">Weigeren</button>
+    <button type="button" id="rbYes">Eenmalig toestaan</button>
+  </section>
+  <span id="rbError" role="status"></span>
+</section>

@@ -172,9 +172,15 @@ Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vand
 
 ## Roblox Studio
 
-1. Open je plaats in Studio en activeer de [MCP-verbinding van Roblox Studio](https://create.roblox.com/docs/studio/mcp). Ga in de zijbalk van Universe naar **Roblox Studio → Verbinden**. Kies het juiste venster en begin met **Projectstructuur lezen**.
-2. Kies **Alleen lezen** voor informatie. Met **Lezen en bouwen** kun je eenvoudige onderdelen toevoegen. Voor een opdracht in gewone taal selecteer je een geïnstalleerd lokaal model. Probeer bijvoorbeeld *Bouw een blauw platform van 12 bij 1 bij 8 op positie 2, 6, 1*. Test eerst in een kopie van je plaats.
-3. De beschikbare handelingen hangen af van Studio. Universe mag voor nieuwe blokken een vast, gecontroleerd bouwscript uitvoeren. Vrije code, verwijderen, publiceren en overige wijzigingen vragen apart akkoord. Controleer de gekozen plaats en de volledige handeling. Gebruik **Verbinding verbreken** zodra je klaar bent.
+1. Open je wereld in Studio en zet de [MCP-server van Studio](https://create.roblox.com/docs/studio/mcp) aan via **Assistant → … → Manage MCP Servers → Enable Studio as MCP server**.
+2. Open een losse chat of een projectgesprek in Universe. Klik op **Studio → Verbinden**. Met één open wereld gaat dit automatisch. Bij meerdere vensters kies je de juiste wereld. Boven het tekstvak zie je waar je werkt.
+3. Typ je opdracht in hetzelfde tekstvak. Probeer eerst *Welke objecten staan in Workspace?* en daarna in een testwereld *Bouw een blauw platform van 12 bij 1 bij 8 op positie 2, 6, 1.* Met **Ontkoppelen** maak je van dit gesprek weer een gewone chat.
+
+Universe gebruikt je normale teamkeuze en verbruikslimieten. Online AI’s kunnen bij een opdracht relevante namen, spelgegevens en scriptfragmenten ontvangen. Kies vooraf **Lokaal** als je de verwerking op je pc wilt houden. De verbinding geldt voor één gesprek en blijft bij F5 behouden. Verbind opnieuw na het herstarten van de server.
+
+Universe mag de wereld lezen en op je verzoek eenvoudige onderdelen toevoegen met een vast bouwscript. Voor andere wijzigingen zoals scripts bewerken, vrije code uitvoeren, verwijderen en publiceren krijg je de actie in de chat te zien. Je kunt één keer toestemming geven of weigeren. Na 90 seconden verloopt het verzoek. De beschikbare handelingen hangen af van je Studio-versie. Controleer bij een onderbreking in Studio of de wijziging al is uitgevoerd.
+
+In **Brein** zie je de huidige stap en de actieve rollen. Een draaiende ring markeert de agent die werkt. Stippellijnen verbinden gelijktijdige bijdragen en lichtsporen tonen de overdracht aan de agent die antwoordt. Een agent zonder eigen kennispunten krijgt tijdelijk een icoon.
 
 ## Koppelingen en computerbediening
 
@@ -215,7 +221,9 @@ https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repos
 
 ## GitHub
 
-Het [openbare netwerk](https://github.com/NotSvenover/Agent-Universe-Public/network) laat zien hoe functies en hun onderdelen worden samengevoegd. Werk per functie vanuit `development`, maak daar zo nodig kleinere branches voor en voeg deze met `git merge --no-ff` terug. Test de combinatie op `development` met `node --test *.test.cjs` en controleer de wijzigingen met `git diff --check main..development`. Neem de geteste versie daarna op in `main`. Publiceer alleen de bedoelde codebranches. Houd de synchronisatiebranch privé.
+Het [openbare netwerk](https://github.com/NotSvenover/Agent-Universe-Public/network) laat zien hoe functies en hun onderdelen worden samengevoegd. Werk per functie vanuit `development`, maak daar zo nodig kleinere branches voor en voeg deze met `git merge --no-ff` terug. Test de combinatie op `development` met `node --test "tests/*.test.cjs"` en controleer de wijzigingen met `git diff --check main..development`. Neem de geteste versie daarna op in `main`. Publiceer alleen de bedoelde codebranches. Houd de synchronisatiebranch privé.
+
+[Bekijk alle codebranches](https://github.com/NotSvenover/Agent-Universe-Public/branches/all). [GitHub Network](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/understanding-connections-between-repositories) toont maximaal 100 recent gepushte branches. Het [overzicht van de vertakkingen](docs/BRANCHES.md) laat zien hoe de onderdelen van de update samenkomen en hoe je de geschiedenis zelf bekijkt.
 
 [Bekijk de wijzigingen](https://github.com/NotSvenover/Agent-Universe-Public/commits/main/) per commit. [Traffic](https://github.com/NotSvenover/Agent-Universe-Public/graphs/traffic) toont bezoeken en clones voor beheerders.
 

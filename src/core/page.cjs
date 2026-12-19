@@ -26,6 +26,7 @@ scripts.push('app/panelen');
 styles.push('app/panelen');
 styles.push('app/eerste-start');
 panels.push('app/eerste-start');
+styles.push('workspace/roblox');
 panels.push('workspace/roblox');
 scripts.push('workspace/roblox');
 

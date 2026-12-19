@@ -895,7 +895,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       [g.pref, 1.7],
       [-g.pref, -1.7],
     ]) {
-      const distance = compact ? 16 : 21;
+      const distance = g.busy ? 27 : compact ? 16 : 21;
       const ex = Math.round(tx + side * distance),
         ey = Math.round(ty + v * distance);
       const left = side > 0 ? ex : ex - w,
@@ -972,7 +972,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     if (x < -45 || x > width + 45 || y < -45 || y > height + 45) return;
     const hi = hover === g || role === g.id || g.busy;
 
-    const dim = !!((role && role !== g.id) || (matching && !g.hits) || (g.count && !g.shown));
+    const dim =
+      !g.busy && !!((role && role !== g.id) || (matching && !g.hits) || (g.count && !g.shown));
     const r =
       min(width < 600 ? 8 : 10.4, clamp(scale * 0.13, 5.5, 10.4)) + (hi ? 2 : 0) + g.z * 1.35;
     ctx.globalCompositeOperation = 'lighter';
@@ -981,9 +982,24 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     ctx.globalCompositeOperation = 'source-over';
     circle(x, y, r, '#090d14', dim ? 0.48 : 0.89, g.color);
     if (hi) circle(x, y, r + 4 + 0.7 * sin(time * 4), 'transparent', 0.65, g.color);
-    if (g.busy && !dim && opt.motion && !reduced.matches) {
-      const beat = (time * 0.65 + g.i * 0.37) % 1;
-      circle(x, y, r + 6 + beat * 10, 'transparent', 0.8 * (1 - beat), g.color);
+    if (g.busy) {
+      const moving = opt.motion && !reduced.matches;
+      const angle = moving ? time * 3.2 + g.i : -Math.PI / 2;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2.4;
+      ctx.shadowColor = g.color;
+      ctx.shadowBlur = 7;
+      ctx.strokeStyle = '#e5fff9';
+      ctx.beginPath();
+      ctx.arc(x, y, r + 6, angle, angle + Math.PI * 0.78);
+      ctx.stroke();
+      ctx.restore();
+      if (moving) {
+        const beat = (time * 0.85 + g.i * 0.37) % 1;
+        circle(x, y, r + 8 + beat * 14, 'transparent', 0.9 * (1 - beat), g.color);
+      }
     }
     ctx.save();
     ctx.translate(x, y);
@@ -1036,15 +1052,39 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       Object.assign(g, { x, y, z, shown: 0, hits: 0, busy: active.has(g.id) });
     }
     // Resolve overlap in the labels. Moving projected icons would put them in other sectors.
-    const placed = (g) => current === 'picture' || g.placed;
+    // A worker can contribute before its first memory. Give only those live
+    // icons a temporary position, without adding points or moving a sector.
+    const guests = agents.filter((g) => !g.placed && (g.busy || senders.has(g.id)));
+    const span = max(60, rightEdge - leftEdge - 60);
+    const columns = max(1, Math.floor(span / 64) + 1);
+    for (const [i, g] of guests.entries()) {
+      const n = min(columns, guests.length - Math.floor(i / columns) * columns);
+      g.x =
+        (leftEdge + rightEdge) / 2 + ((i % columns) - (n - 1) / 2) * min(90, span / max(1, n - 1));
+      const row = Math.floor(i / columns);
+      g.y = records.length
+        ? clamp(height * 0.25 + 46 * row, min(155, height * 0.42), height - 55)
+        : height / 2 + (row - Math.floor((guests.length - 1) / columns) / 2) * 55;
+      g.z = 0;
+    }
+    const placed = (g) => current === 'picture' || g.placed || g.busy || senders.has(g.id);
+    const participants = agents.filter((g) => g.busy || senders.has(g.id));
     const visible = agents
       .filter(placed)
+      .filter(
+        (g) =>
+          g.busy ||
+          senders.has(g.id) ||
+          !participants.some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38),
+      )
       .sort((a, b) => score(b) - score(a))
       .filter(
         (g, i) => i < capacity || g === hover || senders.has(g.id) || g.busy || role === g.id,
       );
-    for (const { x, y } of visible)
-      regions.push({ left: x - 13, top: y - 13, right: x + 13, bottom: y + 13 });
+    for (const { x, y, busy } of visible) {
+      const gap = busy ? 20 : 13;
+      regions.push({ left: x - gap, top: y - gap, right: x + gap, bottom: y + gap });
+    }
     ctx.globalCompositeOperation = 'lighter';
     for (const item of records) {
       if (item.i >= limit) break;
@@ -1065,10 +1105,21 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           ? max(0, 1 - abs(age - (clamp(core[pos * 3], -1, 1) + 1) * 1450 - 500) / 620)
           : clamp(1 - age / 4000, 0, 1);
       const arrival = growth ? 0 : pulse;
+      if (!hit) continue;
+      // Pulse the working role's existing colour sector. Only a source that was
+      // actually read gets a transfer line. Keep every memory in its own place.
+      const energy =
+        group.busy && !growth
+          ? opt.motion && !reduced.matches
+            ? max(0, sin(time * 3.1 - Math.hypot(x - group.x, y - group.y) * 0.045))
+            : 0.55
+          : 0;
       const a = focus
         ? 1
-        : max(arrival, clamp(0.59 + z * 1.06 + 0.03 * sin(time * 1.35 + (h % 543)), 0.105, 1));
-      if (!hit) continue;
+        : max(
+            arrival,
+            clamp(0.59 + z * 1.06 + 0.03 * sin(time * 1.35 + (h % 543)) + energy * 0.32, 0.105, 1),
+          );
       const radius =
         (opt.pointSize || 1) *
         clamp(
@@ -1081,7 +1132,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           4.2,
         ) *
         min(2.2, sqrt(zoom));
-      const r = (focus ? max(3.2, radius * 1.4) : radius) * clamp(scale / 320, 0.85, 1);
+      const r =
+        (focus ? max(3.2, radius * 1.4) : radius * (1 + energy * 0.25)) *
+        clamp(scale / 320, 0.85, 1);
       const color = group.color;
       if (hit && (focus || radius > 1.17 || item.i % 3 === 0))
         glow(x, y, r * (focus ? 9 : 5.7), color, a * (focus ? 1 : 0.6));
@@ -1173,7 +1226,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     }
     for (const g of visible)
       if (senders.has(g.id) && !g.busy) circle(g.x, g.y, 16, 'transparent', 0.82, g.color);
-    for (const g of visible) if (!growth || g.shown) agent(g, regions);
+    for (const g of visible) if (!growth || g.shown || g.busy) agent(g, regions);
     if (opt.labels && (show > 0 || matching || main)) {
       const openWidth = rightEdge - leftEdge,
         maxLabels = min(16, Math.round((openWidth * height) / 81000) + 2),

@@ -13,7 +13,10 @@ test('The local page assembles all UI modules in dependency order', () => {
   assert.equal((html.match(/id="rbWindow"/g) || []).length, 1);
   assert.equal((html.match(/id="uvStart"/g) || []).length, 1);
   for (const [, body] of scripts) new vm.Script(body);
-  assert.equal((html.match(/<style>/g) || []).length, 8);
+  assert.equal((html.match(/<style>/g) || []).length, 9);
+  assert.match(html, /id="rbActive"/);
+  assert.match(html, /id="rbConnect"/);
+  assert.doesNotMatch(html, /id="rb(?:Model|Plan|Task|Tool)"/);
   assert.equal((html.match(/id="programDialog"/g) || []).length, 1);
   const geometry = html.match(/id="cortex">([^<]+)<\/script>/)[1];
   assert.ok(atob(geometry).length > 60000);
