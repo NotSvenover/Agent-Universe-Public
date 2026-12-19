@@ -78,3 +78,16 @@ test('Een vervolg mag een concrete zelfwijziging oppakken maar geen afgeronde ac
   assert.ok(!requested('doe dat', [{ ...previous, studio: {} }]));
   assert.ok(!requested('kan je uitleggen hoe Universe werkt?'));
 });
+
+test('Een waarschuwing met een pad beperkt een samengestelde opdracht niet', () => {
+  const plan = require('../src/projects/self-plan.cjs');
+  const task =
+    '/universe Improve Universe\n1. SHARED MEMORY\nDo not assume src/ai/studio-policy.cjs is responsible.\n2. KNOWLEDGE COLLECTION\nExplore sources\n3. PROGRAM UPDATES\nDetect changes';
+  assert.equal(plan.split(task).length, 3);
+  const names = snapshot(task).files.map((f) => f.name);
+  assert.ok(names.includes('src/memory/memory.cjs'));
+  assert.ok(names.includes('src/learning/learning.cjs'));
+  assert.ok(names.includes('src/core/program-updates.cjs'));
+  assert.ok(!names.includes('src/ai/studio-policy.cjs'));
+  assert.ok(!names.some((n) => /vault|secrets|node_modules/.test(n)));
+});
