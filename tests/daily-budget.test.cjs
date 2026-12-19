@@ -114,17 +114,17 @@ test('Begin van de accountweek vandaag, afgeronde metingen, gedeeltelijke dag en
   assert.ok(day.describe(unknown).partial);
   assert.equal(unknown.spent, 0);
 });
-test('Een reset van het weekvenster ververst het dagbudget niet', () => {
+test('Een reset van het weekvenster ververst het dagbudget', () => {
   let s = day.advance(null, w(80, at + hr), at);
   s = day.advance(s, w(89, at + hr + 1000), at + 1000);
   assert.equal(s.spent, 9);
   s = day.advance(s, w(2, at + hr + week + 1000), at + hr + 2000);
-  assert.equal(s.spent, 11);
+  assert.equal(s.spent, 2);
   s = day.advance(s, w(5, at + hr + week + 1000), at + hr + 3000);
-  assert.equal(s.spent, 14);
+  assert.equal(s.spent, 5);
   assert.throws(() => day.advance(s, w(1), at));
 });
-test('Alleen lokale middernacht vernieuwt het budget, ook op een dag met klokverzet', () => {
+test('Lokale middernacht vernieuwt het budget, ook op een dag met klokverzet', () => {
   const end = day.bounds(at).reset;
   let s = day.advance(null, w(16), end - 20000);
   s = day.advance(s, w(17), end + 30000);
@@ -292,4 +292,22 @@ test('Een latere start herkent eerder accountverbruik vandaag en negeert vreemde
   assert.equal(next.used, 15);
   assert.equal(calls, 1);
   assert.ok(!fs.readFileSync(path.join(root, 'codex-day.json'), 'utf8').includes('privébericht'));
+});
+
+test('Vroege weekreset herstelt een gemengde meting en bewaart nieuw verbruik', (t) => {
+  const dir = temp(t),
+    file = path.join(dir, 'codex-day.json');
+  const old = { ...day.advance(null, w(58), at), spent: 36, carry: 8 };
+  fs.writeFileSync(file, JSON.stringify(old));
+  const now = day.create(dir).read(w(1), at + 1000);
+  assert.deepEqual([now.used, now.carry, now.left], [1, 0, 13]);
+  assert.equal(day.create(dir).read(w(2), at + 2000).used, 2);
+  assert.equal(day.create(dir).read(w(1), at + 3000).used, 2);
+  const prev = { ...old, weekEnd: at + 2 * hr };
+  assert.equal(day.describe(day.advance(prev, w(1), at + 3000)).used, 44);
+});
+
+test('Een vervroegd nieuw weekvenster telt meteen vanaf de nieuwe meting', () => {
+  const old = day.advance(null, w(58, at + 3 * hr), at - 2 * hr);
+  assert.equal(day.describe(day.advance(old, w(1), at)).used, 1);
 });

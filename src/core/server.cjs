@@ -1465,7 +1465,8 @@ const server = http
         if (j.studio) studioChat.validate(j);
         else if (studioChat.has(chat.rootId(j)))
           throw Error('Ontkoppel eerst Studio om dit bericht te hervatten.');
-        if (codexOnce || !j.council) await meter.check(1500);
+        if (items?.codexAssist === true) await meter.check();
+        else if (codexOnce || !j.council) await meter.check(1500);
         if (running.has(id) || !['Gepauzeerd', 'Fout'].includes(j.state))
           throw Error('Status veranderd');
         if (allJobs().find((x) => chat.rootId(x) === chat.rootId(j))?.id !== id)
@@ -1478,7 +1479,21 @@ const server = http
           !models.slice(0, models.indexOf('Claude')).includes(model)
         )
           throw Error('Kies een ChatGPT-model voor bouwen.');
-        meter.permit(j, codexOnce);
+        if (items?.codexAssist === true) {
+          if (
+            codexOnce ||
+            !j.selfEdit ||
+            !j.council ||
+            j.studio ||
+            !j.withoutCodex ||
+            !j.council.withoutCodex
+          )
+            throw Error('Alleen voor een zelfupdate zonder Codex binnen het dagbudget.');
+          const budget = meter.get();
+          if (budget.hold) throw Error(budget.reason);
+          j.withoutCodex = j.council.withoutCodex = false;
+          j.codexAssist = true;
+        } else meter.permit(j, codexOnce);
         if (
           !j.council &&
           (j.team.some((a) => codexModel(a.model)) || codexModel(model)) &&

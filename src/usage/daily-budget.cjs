@@ -62,7 +62,7 @@ function advance(previous, window, at) {
   // Small changes to the reset timestamp must not charge the same usage twice.
   const previousWeek =
     previous &&
-    at >= previous.weekEnd &&
+    (at >= previous.weekEnd || window.reset - weekMinutes * 60000 >= previous.at) &&
     window.reset > previous.weekEnd + 60000 &&
     window.reset - weekMinutes * 60000 >= previous.at - 60000;
   const knownStart = window.reset - weekMinutes * 60000;
@@ -71,8 +71,26 @@ function advance(previous, window, at) {
   let since = rolling ? previous.since : weekBeganToday || nearMidnight ? start : at;
   let high = used,
     spent = rolling ? previous.spent : 0;
-  if (previousWeek) {
-    spent += used;
+  // Legacy readings could keep the previous week's high and debt after an
+  // early account reset. On the first day the entire new week belongs to today.
+  const mixed =
+    rolling &&
+    weekBeganToday &&
+    previous.weekEnd === window.reset &&
+    (carried(previous) > 0 ||
+      previous.spent > previous.high ||
+      (previous.high > previous.spent && used < previous.spent && previous.since === start));
+  if (previousWeek || mixed) {
+    return {
+      v: 2,
+      day,
+      since: weekBeganToday ? start : at,
+      at,
+      weekEnd: window.reset,
+      high: used,
+      spent: used,
+      carry: 0,
+    };
   } else if (rolling || nearMidnight) {
     high = Math.max(used, previous.high);
     spent += high - previous.high;
@@ -140,6 +158,7 @@ function create(dir) {
       next.weekEnd !== state.weekEnd ||
       at - state.at >= 60000 ||
       next.spent !== state.spent ||
+      next.carry !== state.carry ||
       bounds(at).reset - at <= 120000
     ) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
