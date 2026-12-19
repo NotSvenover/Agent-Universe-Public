@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.49.1
+
+- Bij complexe Roblox-opdrachten krijgen sterkere beschikbare modellen voorrang. De keuze voor één model en de verbruikslimieten blijven gelden.
+- Universe vraagt voor visuele opdrachten een Studio-beeld op. Bij ontbrekend bewijs of openstaande doelen meldt het dat het werk nog niet af is. Het tijdelijke beeld wordt na controle verwijderd.
+- De opdrachtregel in losse chats gebruikt dezelfde tekst als de server. Stoppen tijdens het wachten op een bronbeoordeling maakt direct plek voor de volgende ronde.
+
 ## v0.49.0
 
 - Start maximaal drie leerrondes tegelijk. Een volgende ronde wacht op een vrije plek. Elke ronde heeft een eigen stopknop en eigen toestemming voor extra Codex. Terugdraaien geldt voor de groep.
