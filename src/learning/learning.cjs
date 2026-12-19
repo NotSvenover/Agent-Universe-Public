@@ -592,7 +592,10 @@ function create(
               continue;
             }
             const existing = next.facts.find((f) => f.key === src.key);
-            if (!existing && next.facts.some((f) => f.text === summary)) continue;
+            if (require('./duplicate.cjs').duplicate(next.facts, src.key, summary)) {
+              event(src.title + ' · dubbele kennis overgeslagen');
+              continue;
+            }
             if (!existing || existing.text !== summary) {
               const fact = {
                 key: src.key,
