@@ -24,7 +24,13 @@ function identity(name, args) {
   );
 }
 
-function validate(name, args, task) {
+function validate(name, args, task, policy = {}) {
+  const installation =
+    policy.single &&
+    /\b(?:speelba\w*|playable)\b/i.test(task) &&
+    /\b(?:scripts?|luau)\b/i.test(task);
+  if (installation && (name === 'build_parts' || name === 'start_stop_play'))
+    throw Error('De volledige wijziging moet ook de gevraagde speelbare scripts bevatten.');
   if (!allowed(name))
     throw Error('Deze actie valt buiten het bewerken van de gekoppelde Studio-wereld.');
   if (name === 'build_parts') {
@@ -64,6 +70,21 @@ function validate(name, args, task) {
     code = args.edits.map((e) => e.new_string).join('\n');
   }
   if (typeof code !== 'string' || !code.trim()) throw Error('Geen uitvoerbare code ontvangen.');
+  if (
+    name === 'execute_luau' &&
+    installation &&
+    !/(?:\.Source\s*=|UpdateSourceAsync\s*\(|\[["']Source["']\]\s*=)/.test(code)
+  )
+    throw Error('De volledige wijziging moet de gamescripts ook in de wereld installeren.');
+  if (name === 'execute_luau' && installation && !/\breturn\b/.test(code))
+    throw Error('Geef na de installatie de gemaakte objecten en controles terug met return.');
+  if (
+    name === 'execute_luau' &&
+    /^(?:return\b|(?:print|warn)\s*\()/i.test(code.trim()) &&
+    /^(?:bouw|maak|plaats|voeg|pas|create|build|add|fix)\b/i.test(task.trim()) &&
+    !/Instance\.new|:Clone\(|:Destroy\(|:SetAttribute\(/.test(code)
+  )
+    throw Error('Geen uitvoerbare wijziging. Alleen tekst tonen past de wereld niet aan.');
   if (external.test(code))
     throw Error(
       'Beperk de wijziging tot deze game. Laat externe acties en het leegmaken van de wereld weg.',

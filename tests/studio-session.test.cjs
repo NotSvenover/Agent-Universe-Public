@@ -47,7 +47,7 @@ function sandbox(multiple = false, auto = false) {
     }),
   });
   const session = create({ studio, clock: () => now, automatic: () => auto });
-  const j = { id: 'a', rootId: 'chat', task: 'Bouw een brug' };
+  const j = { id: 'a', rootId: 'chat', task: auto ? 'Voer de controle uit' : 'Bouw een brug' };
   const ctrl = new AbortController();
   return {
     session,
@@ -228,4 +228,21 @@ test('Studio limits direct changes to an actual task and refuses unrelated cloud
     /vraag/,
   );
   next.close();
+});
+
+test('A requested single playable installation cannot complete with a label or just decorative blocks', async () => {
+  const { begin, actions, j } = sandbox(false, true);
+  j.task = 'Bouw een speelbaar spel met scripts in één actie.';
+  const run = await begin({ work: true, single: true });
+  await assert.rejects(
+    run.perform('build_parts', { parts }, () => {}),
+    /scripts/,
+  );
+  await assert.rejects(
+    run.perform('execute_luau', { code: 'return "Klaar"' }, () => {}),
+    /gamescripts/,
+  );
+  assert.equal(j.studio.attempted, undefined);
+  assert.equal(actions.length, 0);
+  run.close();
 });
