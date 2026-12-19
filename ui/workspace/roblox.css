@@ -156,12 +156,44 @@
   border-radius: 9px;
   cursor: pointer;
 }
+#rbWindow #rbChecks,
 #rbWindow #rbDirect {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
   accent-color: var(--amHi, #78e1be);
 }
+#rbCheckMode[hidden] {
+  display: none;
+}
+#dialog .rbTests {
+  padding: 8px 11px;
+  border-left: 2px solid #5ecdbb;
+  background: #10191c;
+  border-radius: 0 6px 6px 0;
+}
+#dialog .rbTests.rbNeedsWork {
+  border-color: #e7ad66;
+}
+#dialog .rbTests.rbNeedsWork summary,
+#dialog .rbTests .rbFailed {
+  color: #ffd19c;
+}
+#dialog .rbTests ul {
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+#dialog .rbTests li {
+  margin: 4px 0;
+}
+#dialog .rbTests li b {
+  color: #81d9c9;
+}
+#dialog .rbTests .rbFailed b {
+  color: inherit;
+}
+#rbChecksHelp,
 #rbDirectHelp,
 .rbSteps small {
   display: block;
