@@ -103,3 +103,33 @@ test('Late resultaten na stoppen of de tijdslimiet worden niet opgeslagen', asyn
     assert.equal(e.rows().length, 0);
   }
 });
+
+test('Drie aparte live onderwerpen en wachtende ronde met eigen bediening', async (t) => {
+  const dir = fixture(t);
+  const engine = create(dir, {
+    plan: async (topics, sources, signal) =>
+      new Promise((resolve) =>
+        signal.addEventListener('abort', () => resolve({ queue: [], missing: [], failed: [] })),
+      ),
+  });
+  const start = (topics) =>
+    engine.action({ key: 'enqueue', topics, limit: 10, withoutCodex: true }).startedId;
+  const ids = ['modellen', 'scripting', 'ontwerp', 'spelregels'].map(start);
+  assert.deepEqual(
+    engine.state().rounds.map((r) => r.id),
+    ids.slice(0, 3),
+  );
+  assert.equal(engine.state().waiting[0].id, ids[3]);
+  assert.throws(() => engine.action({ key: 'undo' }));
+  engine.action({ key: 'stop', id: ids[1] });
+  await tick();
+  await tick();
+  assert.deepEqual(
+    engine.state().rounds.map((r) => r.id),
+    [ids[0], ids[3], ids[2]],
+  );
+  assert.equal(engine.state().waiting.length, 0);
+  engine.action({ key: 'stop' });
+  await tick();
+  assert.equal(engine.busy(), false);
+});

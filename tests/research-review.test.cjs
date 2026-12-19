@@ -170,3 +170,15 @@ test('Learning may use enabled Claude reviewers but never a Fable ticket, includ
     fs.rmdirSync(dir);
   }
 });
+
+test('Extra dagruimte is geïsoleerd per actieve ronde', async (t) => {
+  const { research: r } = await fixture(t, 14);
+  r.allow('a', r.status().day);
+  assert.equal(r.status('a').once, true);
+  assert.equal(r.status('b').once, false);
+  await r.review(batch, new AbortController().signal, stats('b'));
+  r.finish('b');
+  assert.equal(r.status('a').once, true);
+  r.finish('a');
+  assert.equal(r.status('a').once, false);
+});

@@ -135,11 +135,11 @@
   </div>
   <div class="amFloor">
    <div class="amForms" aria-label="Vorm">${Object.entries(forms)
-      .map(
-        ([id, name]) =>
-          `<button data-form="${id}" aria-pressed="${id === 'brain'}">${name}</button>`,
-      )
-      .join('')}</div>
+     .map(
+       ([id, name]) =>
+         `<button data-form="${id}" aria-pressed="${id === 'brain'}">${name}</button>`,
+     )
+     .join('')}</div>
    <form class="amAsk" id="amAsk"><input type="search" autocomplete="off" maxlength="160" placeholder="Zoek in je geheugen…" aria-label="Zoek in je geheugen" id="amQuick"><button class="amBtn amIcon" title="Zoeken" aria-label="Zoeken">${icon('search')}</button></form>
   </div>
   <div id="amPlayback" hidden><div class="amRow"><span></span><button data-am="playback" id="amPause">Pauze</button></div><input type="range" min="0" max="1000" value="0" aria-label="Groeimoment"></div>
@@ -258,7 +258,7 @@
   };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(confKey) || '{}'));
-  } catch { }
+  } catch {}
   const clampSize = (n) => (Number.isFinite(n) ? Math.min(1.15, Math.max(0.45, n)) : 0.82);
   settings.pointSize = clampSize(settings.pointSize);
   const scene = createAtlasScene({
@@ -537,10 +537,10 @@
       g.work.sort((a, b) => b.at - a.at);
       g.label = g.work.length
         ? fmt(g.work.length) +
-        (g.work.length === 1 ? ' stap' : ' stappen') +
-        ' · ' +
-        fmt(g.count) +
-        ' in geheugen'
+          (g.work.length === 1 ? ' stap' : ' stappen') +
+          ' · ' +
+          fmt(g.count) +
+          ' in geheugen'
         : g.subtitle;
     }
     scene.update(rows, groups, edges, born);
@@ -687,13 +687,13 @@
     for (const r of list) {
       const text = norm(
         r.text +
-        ' ' +
-        r.agent +
-        ' ' +
-        r.type +
-        ' ' +
-        projectName(r.root) +
-        (r.library ? ' roblox ' + r.model + ' ' + r.tags : ''),
+          ' ' +
+          r.agent +
+          ' ' +
+          r.type +
+          ' ' +
+          projectName(r.root) +
+          (r.library ? ' roblox ' + r.model + ' ' + r.tags : ''),
       );
       if (!q.every((w) => text.includes(w))) continue;
       const score =
@@ -797,25 +797,25 @@
     const source =
       filter === 'hidden'
         ? data.rows.filter(
-          (r) => r.hidden && (!scope || scope === r.root || r.root === '@knowledge'),
-        )
+            (r) => r.hidden && (!scope || scope === r.root || r.root === '@knowledge'),
+          )
         : rows.filter(
-          (r) =>
-            !filter ||
-            (filter === 'recent'
-              ? newPoints.has(r.key)
-              : filter === 'roblox'
-                ? r.library === 'roblox'
-                : filter === 'pins'
-                  ? r.pinned
-                  : filter === 'notes'
-                    ? r.note
-                    : filter === 'used'
-                      ? r.used
-                      : filter === 'good'
-                        ? r.review === 'good'
-                        : true),
-        );
+            (r) =>
+              !filter ||
+              (filter === 'recent'
+                ? newPoints.has(r.key)
+                : filter === 'roblox'
+                  ? r.library === 'roblox'
+                  : filter === 'pins'
+                    ? r.pinned
+                    : filter === 'notes'
+                      ? r.note
+                      : filter === 'used'
+                        ? r.used
+                        : filter === 'good'
+                          ? r.review === 'good'
+                          : true),
+          );
     const found = search(query, source);
     Q('#amResults').innerHTML =
       `<div class="amTiny">${fmt(found.length)} resultaten</div>` +
@@ -836,13 +836,14 @@
     const items = groups.filter(
       (g) => !levels || rows.some((r) => r.agent === g.id && r.type === 'Resultaat'),
     );
-    return `<div class="amList">${items
+    return `<div class="amList">${
+      items
         .map((g) => {
           const d = levelData(g.id);
           return `<button data-group="${groups.indexOf(g)}" data-detail="${levels ? 'level' : 'agent'}" style="--c:${g.color}"><b><span>${esc(g.id)}</span><i>${levels ? 'Level ' + d.level : fmt(g.work.length || g.count)}</i></b><div class="amTiny">${levels ? d.good.length + ' goedgekeurd · ' + (d.next - d.good.length) + ' tot level ' + (d.level + 1) : g.label}</div>${levels ? `<span class="amLevel"><i style="width:${(d.good.length / d.next) * 100}%"></i></span>` : ''}</button>`;
         })
         .join('') || '<p>Nog geen afgerond werk in deze weergave.</p>'
-      }</div>`;
+    }</div>`;
   }
   const check = (name, label, on) =>
     `<label class="amCheck"><input type="checkbox" data-pref="${name}" ${on ? 'checked' : ''}>${label}</label>`;
@@ -975,20 +976,22 @@
    ${r.model ? `<div class="amTiny">${esc(r.model)}</div>` : ''}
    ${r.photo ? `<img class="amPhoto" src="${url}/atlas/image/${r.key}" alt="Eigen afbeelding">${button('shape', 'Gebruik als vorm')}` : ''}
    <div class="amProse">${esc(r.text)}</div>
-   ${r.hidden
-        ? `<p>Uit het brein gehaald. De bron is behouden.</p>${button('hide', 'Terugzetten')}`
-        : `<div class="amRow">${button('pin', r.pinned ? 'Losmaken' : 'Vastzetten')}${button('ask', 'Vraag in chat')}${r.turn ? button('source', 'Open gesprek') : button('edit', 'Bewerken')}</div>
-     ${level
-          ? `<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
+   ${
+     r.hidden
+       ? `<p>Uit het brein gehaald. De bron is behouden.</p>${button('hide', 'Terugzetten')}`
+       : `<div class="amRow">${button('pin', r.pinned ? 'Losmaken' : 'Vastzetten')}${button('ask', 'Vraag in chat')}${r.turn ? button('source', 'Open gesprek') : button('edit', 'Bewerken')}</div>
+     ${
+       level
+         ? `<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
      <div class="amRow">${button('good', 'Goedgekeurd', '', 'aria-pressed="' + (r.review === 'good') + '"')}${button('fix', 'Moet beter', '', 'aria-pressed="' + (r.review === 'fix') + '"')}</div>
      ${r.review ? `<div class="amResultMark">${r.review === 'good' ? 'Telt mee voor het level van deze agent.' : 'Deze bijdrage gaat niet mee in het extra geheugen.'}</div>` : ''}</div>`
-          : ''
-        }
+         : ''
+     }
      ${group.length ? `<h3>Uit hetzelfde antwoord</h3>${list(group, 5)}` : ''}
      ${sources.length ? `<h3>Meegegeven context</h3>${list(sources, 4)}` : ''}
      ${use.length ? `<h3>Gebruikt bij ${use.length} ${use.length === 1 ? 'vraag' : 'vragen'}</h3>${list(use, 6)}` : ''}
      <div class="amSub">${r.note ? button('delete', 'Notitie verwijderen', 'amDanger') : button('hide', 'Uit het brein halen')}<p>${r.note ? 'Verwijdert je eigen notitie van dit apparaat.' : 'Hiermee verberg je dit fragment en sluit je het uit van extra geheugen. Het gesprek blijft staan.'}</p></div>`
-      }`;
+   }`;
   }
 
   function researchTotal() {
@@ -1040,29 +1043,29 @@
       .join('');
     const images = r.preview
       ? '<div style="display:grid;grid-template-columns:3fr 1fr;gap:8px;margin:12px 0">' +
-      ['Desktop', 'Mobiel']
-        .map(
-          (name, i) =>
-            '<a target="_blank" rel="noopener" href="' +
-            url +
-            '/design/' +
-            r.key +
-            '/' +
-            i +
-            '"><img style="width:100%" alt="' +
-            name +
-            '" src="' +
-            url +
-            '/design/' +
-            r.key +
-            '/' +
-            i +
-            '"><small>' +
-            name +
-            '</small></a>',
-        )
-        .join('') +
-      '</div>'
+        ['Desktop', 'Mobiel']
+          .map(
+            (name, i) =>
+              '<a target="_blank" rel="noopener" href="' +
+              url +
+              '/design/' +
+              r.key +
+              '/' +
+              i +
+              '"><img style="width:100%" alt="' +
+              name +
+              '" src="' +
+              url +
+              '/design/' +
+              r.key +
+              '/' +
+              i +
+              '"><small>' +
+              name +
+              '</small></a>',
+          )
+          .join('') +
+        '</div>'
       : '';
     const files = (r.files || [])
       .map(
@@ -1090,11 +1093,11 @@
       '<label class="amCheck"><input id="learnWithoutCodex" type="checkbox" disabled>Deze ronde zonder Codex</label>' +
       '<label class="amCheck"><input id="learnImprove" type="checkbox" checked>Zoekcode verbeteren en testen</label>' +
       '<p>De zoekregels en lokale kennis worden bijgewerkt. Verbonden AI’s beoordelen openbare fragmenten binnen hun limieten. Modellen van dezelfde aanbieder wisselen elkaar af.</p></div>' +
-      '<div id="learnBudget" class="amSub"></div>' +
+      '<div id="learnRounds"></div><div id="learnBudget" class="amSub"></div>' +
       '<div id="learnLive" role="status">Status ophalen…</div><div class="amRow">' +
       button('researchStart', 'Start ronde', 'isLight', 'disabled') +
-      button('researchStop', 'Stoppen', '', 'hidden') +
-      button('researchUndo', 'Vorige versie herstellen', '', 'hidden') +
+      button('researchStop', 'Alles stoppen', '', 'hidden') +
+      button('researchUndo', 'Laatste groep terugdraaien', '', 'hidden') +
       '</div><div id="learnEvents"></div>';
     const topics = Q('#learnTopics'),
       design = Q('#learnDesign');
@@ -1128,8 +1131,8 @@
       q = d.codex;
     if (!node || !q) return;
     const exclude = Q('#learnWithoutCodex');
-    exclude.disabled = !d.canExcludeCodex || d.running;
-    const without = d.running ? d.withoutCodex : exclude.checked;
+    exclude.disabled = !d.canExcludeCodex || d.external;
+    const without = exclude.checked;
     if (without) {
       const content =
         '<b>Zonder Codex</b><p>Alleen de andere beschikbare AI’s beoordelen bronnen. Dit geldt tot het einde van deze ronde, ook bij hervatten.</p>';
@@ -1163,11 +1166,11 @@
       '</b>' +
       (Number.isFinite(q.used) ? '<p>' + esc(dayBreakdown(q)) + '</p>' : '') +
       (detail ? '<p>' + esc(detail) + '</p>' : '') +
-      (q.day
+      (q.day && !d.running
         ? button(
-          'researchExtra',
-          d.running ? 'Extra Codex voor deze ronde' : 'Start ronde met extra Codex',
-        )
+            'researchExtra',
+            d.running ? 'Extra Codex voor deze ronde' : 'Start ronde met extra Codex',
+          )
         : '');
     if (node.dataset.message !== content) {
       node.innerHTML = content;
@@ -1197,14 +1200,13 @@
           auto,
           id,
           codexOnce,
-          items:
-            key === 'start'
-              ? {
+          items: ['start', 'enqueue'].includes(key)
+            ? {
                 withoutCodex: Q('#learnWithoutCodex')?.checked === true,
                 design: Q('#learnDesign')?.checked,
                 topics: Q('#learnTopics')?.value.trim(),
               }
-              : undefined,
+            : undefined,
         }),
       });
       const d = await res.json();
@@ -1220,7 +1222,9 @@
         : '';
       Q('#learnIntro').textContent =
         d.transferWarning ||
-        (!d.running && d.topics?.length && !d.checked && d.discovered !== undefined ? d.phase : '') ||
+        (!d.running && d.topics?.length && !d.checked && d.discovered !== undefined
+          ? d.phase
+          : '') ||
         (roundViewer
           ? 'Livevenster van deze ronde. Gebruik je gewone venster voor gesprekken.'
           : d.external
@@ -1228,13 +1232,59 @@
             : d.running
               ? 'Je kunt dit paneel sluiten en de ronde in het brein volgen.'
               : 'Kies wat Universe deze ronde leert. Laat het veld leeg voor algemeen onderzoek.');
-      Q('#learnSetup').hidden = d.running || roundViewer;
-      if (d.running && d.topics?.length && !Q('#learnTopics').value) {
-        Q('#learnTopics').value = d.topics.join(', ');
+      Q('#learnSetup').hidden = !!d.external || roundViewer;
+      if (d.startedId) {
+        Q('#learnTopics').value = '';
         Q('#learnTopics').oninput();
       }
       showReviewBudget(d);
-      Q('[data-am="researchStart"]').hidden = d.running;
+      const startButton = Q('[data-am="researchStart"]');
+      startButton.hidden = !!d.external || roundViewer;
+      if (d.running)
+        startButton.textContent =
+          d.rounds?.length >= d.capacity ? 'In wachtrij zetten' : 'Nog een ronde starten';
+      const list = Q('#learnRounds');
+      const entries = [...(d.rounds || []), ...(d.waiting || [])];
+      const cards = entries
+        .map((r, i) => {
+          const live = i < d.rounds.length;
+          const name = (live ? r.topics?.join(', ') : r.topics) || 'Algemeen';
+          return (
+            '<div class="amSub"><b>' +
+            esc(
+              (live ? 'Ronde ' + (i + 1) : 'Wachtrij ' + (i + 1 - d.rounds.length)) + ' · ' + name,
+            ) +
+            '</b><p>' +
+            esc(
+              live
+                ? [r.phase, r.checked + ' bekeken', '+' + r.added, ...(r.active || [])].join(' · ')
+                : r.limit + ' minuten',
+            ) +
+            '</p><div class="amRow">' +
+            (r.withoutCodex
+              ? 'Zonder Codex'
+              : r.codex?.once
+                ? 'Extra Codex toegestaan'
+                : r.codex?.day
+                  ? '<button type="button" data-permit="' +
+                    esc(r.id) +
+                    '">Extra Codex voor deze ronde</button>'
+                  : 'Binnen dagbudget') +
+            ' <button type="button" data-halt="' +
+            esc(r.id) +
+            '">' +
+            (live ? 'Stop ronde' : 'Uit wachtrij') +
+            '</button></div></div>'
+          );
+        })
+        .join('');
+      if (list.innerHTML !== cards) list.innerHTML = cards;
+      list.onclick = (e) => {
+        const { permit, halt } = e.target.dataset;
+        if (halt) return learningRequest('stop', undefined, halt);
+        const r = d.rounds.find((x) => x.id === permit);
+        if (r?.codex?.day) return learningRequest('allowCodex', r.codex.day, permit);
+      };
       Q('[data-am="researchStop"]').hidden = !d.running || d.external;
       Q('[data-am="researchUndo"]').hidden = !d.undo || d.running;
       target.innerHTML =
@@ -1244,7 +1294,11 @@
         '</h3>' +
         (d.topics?.length ? '<p><b>Onderwerpen</b> · ' + esc(d.topics.join(' · ')) + '</p>' : '') +
         (d.topics?.length && d.discovered
-          ? '<p>' + fmt(d.discovered) + ' passende bronnen · ' + fmt(d.recent || 0) + ' recent bekeken</p>'
+          ? '<p>' +
+            fmt(d.discovered) +
+            ' passende bronnen · ' +
+            fmt(d.recent || 0) +
+            ' recent bekeken</p>'
           : '') +
         (d.running
           ? '<p>' + (d.resumed ? 'Hervat · ' : '') + 'Tot ' + until + ' · Verversen kan gewoon.</p>'
@@ -1274,7 +1328,7 @@
         '</p>' +
         (d.active.length
           ? '<h3>Bezig met beoordelen</h3>' +
-          d.active.map((name) => '<p>' + esc(name) + '</p>').join('')
+            d.active.map((name) => '<p>' + esc(name) + '</p>').join('')
           : '') +
         (d.current || []).map((x) => '<div class="amTiny">' + esc(x) + '</div>').join('') +
         (d.examples || [])
@@ -1439,13 +1493,15 @@
       ];
       const levels = view === 'level';
       box.innerHTML = `<div class="amMeta" style="--c:${c[0]}"><i class="amDot"></i>${c[1]}${param !== 'Jij' ? `<span class="amBadge">Level ${d.level}</span>` : ''}</div>
-    ${param !== 'Jij'
-          ? `<div class="amReview">${stats.map(([label, n]) => `<div><b>${fmt(n)}</b>${label}</div>`).join('')}</div>
+    ${
+      param !== 'Jij'
+        ? `<div class="amReview">${stats.map(([label, n]) => `<div><b>${fmt(n)}</b>${label}</div>`).join('')}</div>
      <div class="amRow">${button(levels ? 'results' : 'proof', levels ? 'Alle bijdragen' : 'Bekijk bewijs')}${button('levels', 'Alle levels')}</div>`
-          : ''
-        }
-    ${liveNames.includes(param)
-          ? `<h3>Nu bezig</h3>${researchRoles.includes(param) ? esc(researchInfo) : ''}${jobs
+        : ''
+    }
+    ${
+      liveNames.includes(param)
+        ? `<h3>Nu bezig</h3>${researchRoles.includes(param) ? esc(researchInfo) : ''}${jobs
             .filter((j) => !scope || scope === rootOf(j))
             .flatMap((j) =>
               j.team
@@ -1456,32 +1512,34 @@
                 ),
             )
             .join('')}`
-          : ''
-        }
-    ${levels
-          ? `<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next - d.good.length} tot level ${d.level + 1}</div>${list(d.good, pageSize, 'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length ? `<h3>Moet beter</h3>${list(d.fix)}` : ''}`
-          : `${work.length
-            ? `<h3>Afgeronde stappen · ${fmt(work.length)}</h3>${work
-              .slice(0, pageSize)
-              .map(
-                (w) =>
-                  `<p>${esc(projectName(w.project))} · ${esc(w.model || 'Lokaal')}<br><small>${esc(when(w.at))}</small></p>`,
-              )
-              .join('')}`
-            : ''
+        : ''
+    }
+    ${
+      levels
+        ? `<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next - d.good.length} tot level ${d.level + 1}</div>${list(d.good, pageSize, 'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length ? `<h3>Moet beter</h3>${list(d.fix)}` : ''}`
+        : `${
+            work.length
+              ? `<h3>Afgeronde stappen · ${fmt(work.length)}</h3>${work
+                  .slice(0, pageSize)
+                  .map(
+                    (w) =>
+                      `<p>${esc(projectName(w.project))} · ${esc(w.model || 'Lokaal')}<br><small>${esc(when(w.at))}</small></p>`,
+                  )
+                  .join('')}`
+              : ''
           }${items.length ? `<h3>${fmt(items.length)} herinneringen</h3>${list(items)}` : '<p>Geen eigen kernpunten. Tussenadviezen blijven buiten het geheugen.</p>'}`
-        }
+    }
     ${(levels ? Math.max(d.good.length, d.fix.length) : Math.max(items.length, work.length)) > pageSize ? button('more', 'Meer laden') : ''}`;
     }
     if (view === 'scope') {
       title.textContent = 'Projecten in beeld';
       box.innerHTML = `<p>Bekijk alles samen of focus op één project. De chat gebruikt alleen het geheugen van haar eigen project.</p>
     <div class="amList"><button data-scope="all">Alle gesprekken ${!scope ? '✓' : ''}</button>${roots()
-          .map(
-            (j, i) =>
-              `<button data-scope="${i}">${esc(projectName(j.id))} ${scope === j.id ? '✓' : ''}<div class="amTiny">${data.rows.filter((r) => !r.hidden && r.root === j.id).length} herinneringen</div></button>`,
-          )
-          .join('')}</div>${button('projects', 'Projectbeheer')}`;
+      .map(
+        (j, i) =>
+          `<button data-scope="${i}">${esc(projectName(j.id))} ${scope === j.id ? '✓' : ''}<div class="amTiny">${data.rows.filter((r) => !r.hidden && r.root === j.id).length} herinneringen</div></button>`,
+      )
+      .join('')}</div>${button('projects', 'Projectbeheer')}`;
     }
     if (view === 'photo') {
       title.textContent = 'Jouw foto';
@@ -1494,8 +1552,8 @@
   function getThumb(key) {
     return key
       ? fetch(url + '/atlas/image/' + key)
-        .then((res) => res.blob())
-        .then((blob) => createImageBitmap(blob))
+          .then((res) => res.blob())
+          .then((blob) => createImageBitmap(blob))
       : fetchLocal();
   }
   function fetchLocal() {
@@ -1684,7 +1742,7 @@
         !Q('#learnMinutes').value
       )
         return;
-      return learningRequest('start');
+      return learningRequest(lastResearch?.running ? 'enqueue' : 'start');
     }
     if (op === 'followResearch') {
       scope = '';
@@ -1783,7 +1841,7 @@
     scene.configure(settings);
     try {
       localStorage.setItem(confKey, JSON.stringify(settings));
-    } catch { }
+    } catch {}
   });
   box.addEventListener('change', async (e) => {
     const pref = e.target.dataset.pref;
