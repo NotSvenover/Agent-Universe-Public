@@ -346,7 +346,7 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
   round=next;designSources=undefined
   const {id,start,end,checked=0,added=0,failed=0,updated=0,reviews=0}=round
   const remaining=end-now()
-  status={id,start,end,checked,added,updated,failed,reviews,topics:round.topics,phase:'Bronnen ophalen',events:[],active:[],resumed}
+  status={id,start,end,checked,added,updated,failed,reviews,withoutCodex:round.withoutCodex===true,attempts:{...round.attempts},topics:round.topics,phase:'Bronnen ophalen',events:[],active:[],resumed}
   if(resumed)event('Ronde hervat tot de oorspronkelijke eindtijd.')
   if(remaining<=0){status.phase='Eindtijd bereikt';session.persist(round,status,'timeout');return state()}
   session.persist(round,status)
@@ -372,10 +372,10 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
   if(stored.reason==='active'&&stored.end>now()&&fs.existsSync(bak))return begin(stored,true)
   const {id,start,end,checked,added,updated,failed,reviews}=stored
   const done={finished:'Vorige ronde voltooid',stopped:'Handmatig gestopt',error:'Vorige ronde onderbroken',timeout:'Eindtijd bereikt',undone:'Laatste ronde teruggedraaid'}
-  Object.assign(status,{id,start,end,checked,added,updated,failed,reviews,phase:done[stored.reason]||(end<=now()?'Eindtijd bereikt':'Herstelpunt ontbreekt')})
+  Object.assign(status,{id,start,end,checked,added,updated,failed,reviews,withoutCodex:stored.withoutCodex===true,attempts:{...stored.attempts},phase:done[stored.reason]||(end<=now()?'Eindtijd bereikt':'Herstelpunt ontbreekt')})
   if(stored.reason==='active')session.persist(stored,status,end<=now()?'timeout':'error')
  }
- function action({key,limit,auto,design,topics}){
+ function action({key,limit,auto,design,topics,withoutCodex}){
   if(key==='status')return state()
   if(key==='stop'){
    if(ctrl){ctrl.abort();status.phase='Stoppen…';session.persist(round,status,'stopped')}
@@ -392,7 +392,8 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
    return state()
   }
   if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
-  const next=session.make(limit,auto,design)
+  if(withoutCodex!==undefined&&typeof withoutCodex!=='boolean')throw Error('Controleer de keuze voor Codex.')
+  const next=session.make(limit,auto,design,withoutCodex)
   next.topics=focus.parse(topics)
   fs.writeFileSync(bak+'.tmp',JSON.stringify(data),{mode:0o600})
   fs.renameSync(bak+'.tmp',bak)

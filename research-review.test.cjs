@@ -40,6 +40,21 @@ test('Focus permits general knowledge and sends reviewers only public excerpts',
  assert.match(s.lastInput,/Photography/)
  assert.doesNotMatch(s.lastInput,/persoonlijk leerdoel/)
 })
+test('Explicit no-Codex excludes every Codex model even with capacity, in a later batch and after a preference change',async t=>{
+ const s=await fixture(t,0)
+ const r=stats('skip')
+ r.withoutCodex=true
+ for(const n of [1,2])await s.research.review(batch,new AbortController().signal,r)
+ assert.equal(s.calls.filter(codexModel).length,0)
+ assert.ok(s.calls.length>=4)
+ assert.equal(r.attempts.codex,undefined)
+ assert.equal(r.attempts.google,2)
+ s.pref={mode:'one',model:'gpt-test',excluded:[]}
+ assert.deepEqual(await s.research.review(batch,new AbortController().signal,r),[])
+ s.research.finish(r.id)
+ await s.review('next')
+ assert.equal(s.calls.filter(codexModel).length,1)
+})
 test('Reviewers rotate across available families. Offline settings, exclusions and hard stops stay in force',async t=>{
  const s=await fixture(t,4)
  const votes=await s.review()
