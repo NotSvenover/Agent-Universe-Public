@@ -71,7 +71,21 @@ function patch(files, edits, shown) {
     }
     const text = lines.join(sep);
     if (text === old.text || !text.trim()) throw Error('No functional change supplied');
-    source.check(name, text);
+    try {
+      source.check(name, text);
+    } catch (e) {
+      if (/syntaxis/.test(e.message)) {
+        try {
+          new (require('node:vm').Script)('(function(){\n' + text + '\n})', {
+            filename: name,
+            lineOffset: -1,
+          });
+        } catch (syntax) {
+          throw Error(e.message + ' ' + syntax.stack.split('\n').slice(0, 5).join('\n'));
+        }
+      }
+      throw e;
+    }
     return { ...old, text };
   });
 }
@@ -90,6 +104,7 @@ async function runTests(cwd, signal, probe) {
   for (const k of ['SystemRoot', 'PATH', 'ComSpec', 'WINDIR', 'PATHEXT'])
     if (process.env[k]) env[k] = process.env[k];
   try {
+    let verified = 0;
     const args = ['--test', '--test-reporter=spec'];
     if (probe) {
       if (
@@ -112,7 +127,21 @@ async function runTests(cwd, signal, probe) {
         '--test-isolation=none',
       );
       args.push(file);
-    } else args.push('tests/*.test.cjs');
+    } else {
+      const suite = fs.readdirSync(path.join(cwd, 'tests')).filter((f) => f.endsWith('.test.cjs'));
+      let extra = 0;
+      for (const f of suite) {
+        const testFile = path.join(cwd, 'tests', f);
+        if (fs.lstatSync(testFile).isSymbolicLink()) throw Error('Ongeldig testbestand');
+        if (/^self-\d+-\d+\.test\.cjs$/.test(f)) {
+          const test = fs.readFileSync(testFile, 'utf8');
+          if (!test.trim()) throw Error('Lege gedragstest');
+          extra += await runTests(cwd, signal, test);
+        } else args.push('tests/' + f);
+      }
+      if (args.length === 2) throw Error('Geen projecttests gevonden.');
+      verified = extra;
+    }
     const out = await new Promise((resolve, reject) =>
       execFile(
         process.execPath,
@@ -136,7 +165,7 @@ async function runTests(cwd, signal, probe) {
     const n = Number(out.match(/(?:^|\s)pass (\d+)/m)?.[1]);
     if (!n || !/\bfail 0\b/.test(out) || !/\bcancelled 0\b/.test(out))
       throw Error('No passing tests confirmed.');
-    return n;
+    return n + verified;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
   }
