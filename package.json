@@ -1,0 +1,12 @@
+{
+  "name": "agent-universe",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/*.test.cjs\"",
+    "format": "prettier --write src ui tests scripts providers/*.mjs providers/*.json providers/codex/*.json *.md *.cjs package.json .prettierrc.json .github",
+    "format:check": "prettier --check src ui tests scripts providers/*.mjs providers/*.json providers/codex/*.json *.md *.cjs package.json .prettierrc.json .github"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
+}

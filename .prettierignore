@@ -1,0 +1,10 @@
+# Private projects, local downloads, generated files and model data
+Projecten/
+**/node_modules/
+providers/models/
+**/package-lock.json
+*.b64
+.playwright-mcp/
+coverage/
+dist/
+build/
