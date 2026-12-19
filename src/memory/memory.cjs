@@ -573,7 +573,7 @@ function create(dir, learning) {
     return key;
   }
   // No calls to a model for retrieval, no reading documents or other projects.
-  function candidates(list, j, recent, compact) {
+  function candidates(list, j, recent, compact, live = false) {
     if (error || !j.rootId || state.disabled.includes(j.rootId) || j.canva) return [];
     const records = index(
       list.filter((t) => root(t) === j.rootId),
@@ -583,7 +583,7 @@ function create(dir, learning) {
         !r.hidden &&
         r.turn !== j.id &&
         r.review !== 'fix' &&
-        r.at <= j.created &&
+        (r.at <= j.created || (live && r.type === 'Bron' && r.at <= Date.now())) &&
         (r.pinned || r.note || !recent.includes(r.text)) &&
         !r.text.includes('[sleutel verwijderd]') &&
         !r.text.includes('[privé]'),
@@ -612,7 +612,12 @@ function create(dir, learning) {
       state.flags,
       compact ? 330 : 480,
     );
-    const sources = records.filter((r) => r.type === 'Bron');
+    const queryWords = new Set(terms(query));
+    const sources = records.filter((r) => {
+      if (r.type !== 'Bron') return false;
+      if (!live || r.model !== 'Wikipedia') return true;
+      return new Set(terms(r.text).filter((w) => queryWords.has(w))).size >= 2;
+    });
     const byKey = new Map(sources.map((r) => [r.key, r]));
     const exact = learning
       ?.match(query)
@@ -630,8 +635,8 @@ function create(dir, learning) {
     const match = relevant(sources, query, 1)[0];
     return match ? [...best, match] : best;
   }
-  function recall(list, j, recent, compact) {
-    const best = candidates(list, j, recent, compact);
+  function recall(list, j, recent, compact, live = false) {
+    const best = candidates(list, j, recent, compact, live);
     if (!best.length) return '';
     const key = hash(j.id),
       keys = best.map((r) => r.key);
