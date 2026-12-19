@@ -425,11 +425,13 @@
       seenTurns &&
       jobs.find(
         (j) =>
+          !j.empty &&
+          j.task &&
           (!scope || scope === rootOf(j)) &&
           j.state === 'Klaar' &&
           (!seenTurns.has(j.id) || seenTurns.get(j.id) === 'Bezig'),
       );
-    seenTurns = new Map(jobs.map((j) => [j.id, j.state]));
+    if (previous) seenTurns = new Map(jobs.map((j) => [j.id, j.state]));
     if (!active.length && !done) {
       if (!fadeLive) liveBar.hidden = true;
       return;
@@ -442,6 +444,7 @@
       ? [...new Set(done.team.filter((a) => a.state === 'Klaar').map((a) => a.name))].join(' · ')
       : details;
     liveBar.dataset.state = finished ? 'done' : waiting ? 'waiting' : 'busy';
+    liveBar.dataset.motion = String(settings.motion);
     for (const [part, value] of [
       ['b', heading],
       ['small', text],
@@ -1851,6 +1854,20 @@
     filter = '';
     open('find');
   };
+  window.addEventListener('universe:chat-send', ({ detail }) => {
+    if (!detail.pending) {
+      if (liveBar.dataset.state === 'sending') liveBar.hidden = true;
+      return;
+    }
+    if ((scope && scope !== detail.root) || currentSignal().active.length) return;
+    clearTimeout(fadeLive);
+    fadeLive = null;
+    liveBar.dataset.state = 'sending';
+    liveBar.dataset.motion = String(settings.motion);
+    liveBar.querySelector('b').textContent = 'Bericht versturen…';
+    liveBar.querySelector('small').hidden = true;
+    liveBar.hidden = false;
+  });
   window.addEventListener('universe:state', () => refresh());
   window.addEventListener('universe:project', () => {
     decorate();

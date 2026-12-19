@@ -76,7 +76,7 @@ test('Studio automatically selects one place, stays bound to its chat and keeps 
   assert.match(await runner.context(), /Workspace.Bridge/);
   assert.match(await runner.read('script_read', { target_file: 'Foo' }), /Afgeschermd/);
   await assert.rejects(runner.read('execute_luau', { code: 'foo' }), /leesfunctie/);
-  assert.match(await runner.execute('build_parts', { parts }), /onderdelen geplaatst/);
+  assert.match(await runner.execute('build_parts', { parts }), /1 onderdeel geplaatst/);
   assert.equal(actions[2].name, 'execute_luau');
   assert.match(actions[2].args.code, /Instance.new/);
   await assert.rejects(runner.execute('build_parts', { parts }), /nieuwe actie/);

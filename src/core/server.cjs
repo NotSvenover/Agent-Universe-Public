@@ -166,7 +166,11 @@ function save() {
     }
 }
 for (let j of jobs)
-  if (['Bezig', 'Gepauzeerd'].includes(j.state)) {
+  if (j.studio && ['Bezig', 'Gepauzeerd', 'Wacht op jou'].includes(j.state)) {
+    if (j.clock?.since) eta.finish(j, j.clock.latest || j.clock.since);
+    j.state = 'Gestopt';
+    for (const a of j.team) if (['Bezig', 'Wacht'].includes(a.state)) a.state = 'Gestopt';
+  } else if (['Bezig', 'Gepauzeerd'].includes(j.state)) {
     if (j.clock?.since) eta.finish(j, j.clock.latest || j.clock.since);
     j.state = 'Gepauzeerd';
     for (let a of j.team) if (a.state === 'Bezig') a.state = 'Wacht';
@@ -502,6 +506,12 @@ const firstStart = require('../ai/eerste-start.cjs').create({
   },
 });
 const roblox = require('../projects/roblox.cjs').create({ counters });
+const studioChat = require('../projects/studio-session.cjs').create({
+  studio: roblox,
+  changed: () => {
+    stateRevision++;
+  },
+});
 const projectFiles = require('../projects/project-files.cjs').create({
   base,
   dir,
@@ -511,6 +521,7 @@ const projectFiles = require('../projects/project-files.cjs').create({
   prefs: fleet.prefs,
 });
 const collaboration = council.create({
+  studioChat,
   fleet,
   files: projectFiles,
   dir,
@@ -807,7 +818,7 @@ function updateBlock() {
     jobs.some((j) => j.state === 'Bezig')
   )
     return 'Er loopt nog een opdracht.';
-  if (roblox.busy()) return 'Rond eerst de Studio-opdracht af.';
+  if (roblox.busy() || studioChat.reserved()) return 'Ontkoppel eerst Roblox Studio in de chat.';
   if (firstStart.busy() || setup.status().busy || devices.state().busy)
     return 'Wacht tot het koppelen of synchroniseren klaar is.';
   if (requests > 1) return 'Er worden nog wijzigingen opgeslagen.';
@@ -921,6 +932,8 @@ const server = http
           '-' +
           legacy +
           '-' +
+          Number(roblox.alive()) +
+          '-' +
           running.size +
           '"';
         res.setHeader('ETag', tag);
@@ -930,6 +943,7 @@ const server = http
         }
         return send({
           ...projects.state(),
+          studioChat: studioChat.state(),
           appVersion,
           generation,
           atlasRevision: atlas.revision,
@@ -1017,6 +1031,26 @@ const server = http
         throw Error(
           'Gebruik de koppeling in AI-netwerk voor sleutels. Verwijder de sleutel uit je bericht.',
         );
+      if (op === 'studioChat') {
+        if (key === 'connect') {
+          const current = allJobs().find((t) => chat.rootId(t) === id);
+          if (!current) throw Error('Open eerst een chat.');
+          if (
+            ['Bezig', intake.waiting, 'Gepauzeerd'].includes(current.state) ||
+            running.has(current.id) ||
+            projects.state().waiting.some((t) => t.root === id)
+          )
+            throw Error('Rond de lopende opdracht en de wachtrij af of open een nieuwe chat.');
+          return send(await studioChat.connect(id, items?.target));
+        }
+        if (key === 'close') return send(studioChat.disconnect(id, items?.lease));
+        if (key === 'preview') return send(studioChat.preview(id, items?.lease, items?.ticket));
+        if (key === 'decision')
+          return send(studioChat.decide(id, items?.lease, items?.ticket, approved));
+        throw Error('Onbekende Studio-opdracht.');
+      }
+      if (op === 'studio' && studioChat.reserved() && key !== 'status')
+        throw Error('Gebruik de gekoppelde Studio-chat.');
       if (op === 'studio')
         return send(await roblox.action({ key, items, task, id, approved, model }));
       if (op === 'eersteStart')
@@ -1032,6 +1066,10 @@ const server = http
           throw Error('Open het meest recente bericht.');
         if (codexOnce) await meter.check(1500);
         const changed = intake.answer(j, items, approved, fleet.prefs.read(chat.rootId(j)));
+        if (j.studio) {
+          studioChat.validate(j);
+          changed.edit = changed.approved = false;
+        }
         if (changed.project) chat.validate(changed, base);
         prepareTeam(changed);
         meter.permit(j, codexOnce);
@@ -1049,6 +1087,8 @@ const server = http
         return send(fleet.prefs.set(id, items));
       }
       if (op === 'fileAction') return send(projectFiles.action({ id, key, items }));
+      if (['trash', 'enqueue'].includes(op) && studioChat.has(chat.rootId(j || { id })))
+        throw Error('Ontkoppel eerst Studio in deze chat.');
       if (op === 'providerSetup') return send(setup.start(key));
       if (op === 'atlas') return send(atlas.action(allJobs(), { id, key, task, memory }));
       if (
@@ -1177,6 +1217,11 @@ const server = http
         next.approved = approved === true;
         next.interviewRequested = interview === true;
         next.explicitAsk = next.standalone || intent === 'ask';
+        if (studioChat.has(next.rootId) || items?.studio !== undefined) {
+          if (selection?.length || scope || next.edit || /^\/canva(?:\s|$)/i.test(next.task))
+            throw Error('Ontkoppel Studio om een andere werkruimte te gebruiken.');
+          studioChat.attach(next, items?.studio);
+        }
         if (next.standalone && (selection?.length || scope))
           throw Error(
             'Kies in een losse chat alleen bijlagen. Projectbestanden horen bij een project.',
@@ -1335,7 +1380,9 @@ const server = http
         }
         jobs.unshift(j);
         run(j);
-      } else if (op === 'pause' && j.state === 'Bezig') j.state = 'Gepauzeerd';
+      } else if (op === 'pause' && j.studio)
+        throw Error('Stop een Studio-opdracht en geef daarna een nieuw bericht.');
+      else if (op === 'pause' && j.state === 'Bezig') j.state = 'Gepauzeerd';
       else if (op === 'stop' && ['Bezig', 'Gepauzeerd', 'Fout', intake.waiting].includes(j.state)) {
         j.state = 'Gestopt';
         running.get(id)?.abort();
@@ -1343,6 +1390,9 @@ const server = http
           if (['Wacht', 'Bezig'].includes(a.state)) a.state = 'Gestopt';
         });
       } else if (op === 'resume' && !running.has(id) && ['Gepauzeerd', 'Fout'].includes(j.state)) {
+        if (j.studio) studioChat.validate(j);
+        else if (studioChat.has(chat.rootId(j)))
+          throw Error('Ontkoppel eerst Studio om dit bericht te hervatten.');
         if (codexOnce || !j.council) await meter.check(1500);
         if (running.has(id) || !['Gepauzeerd', 'Fout'].includes(j.state))
           throw Error('Status veranderd');
