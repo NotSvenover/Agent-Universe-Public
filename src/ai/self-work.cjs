@@ -136,12 +136,51 @@ function requirements(goal) {
     .split(/\r?\n/)
     .map((x) => x.trim())
     .filter((x) => /^[-*] +\S/.test(x));
-  if (!entries.length) return [goal.slice(0, 1200)];
+  if (!entries.length) {
+    const numbered = goal
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter((x) => /^\d+[.)]\s+\S/.test(x));
+    const first = numbered.findIndex((x) => /^1[.)]\s/.test(x));
+    const list = numbered.slice(first);
+    if (first < 0 || list.length < 2 || !list.every((x, i) => parseInt(x, 10) === i + 1))
+      return [goal];
+    entries.push(...list);
+  }
   const results = [];
   for (let i = 0; i < entries.length; i += 4) results.push(entries.slice(i, i + 4).join(' '));
   return results;
 }
-function evidenceFor(targets, prior, proof, test, filename) {
+async function previousTests(dest, i, signal, focus, runTest = check.runTests) {
+  const folder = path.join(dest, 'tests');
+  const terms = new Set(focus.toLowerCase().match(/[a-z]{5,}/g) || []);
+  const choices = fs
+    .readdirSync(folder)
+    .filter((n) => /^self-\d+-\d+\.test\.cjs$/.test(n) && n.startsWith('self-' + i + '-'))
+    .map((name) => {
+      const full = path.join(folder, name),
+        stat = fs.lstatSync(full);
+      if (!stat.isFile() || stat.size > 5000) return;
+      const body = fs.readFileSync(full, 'utf8');
+      if (source.privateText(body)) return;
+      const score = [...terms].filter((t) => body.toLowerCase().includes(t)).length;
+      return { name, body, score };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score || b.name.localeCompare(a.name, 'en', { numeric: true }))
+    .slice(0, 2);
+  const passed = new Map();
+  for (const x of choices) {
+    signal.throwIfAborted();
+    try {
+      if ((await runTest(dest, signal, x.body)) > 0) passed.set(x.name, x.body);
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+  return passed;
+}
+function evidenceFor(targets, prior, proof, test, filename, replay = new Map()) {
   const evidence = { ...prior };
   if (proof.safe === true && Array.isArray(proof.evidence)) {
     for (const item of proof.evidence) {
@@ -152,14 +191,17 @@ function evidenceFor(targets, prior, proof, test, filename) {
       )
         continue;
       const assertion = item.assertion.trim();
+      const file = item.filename || filename;
+      const verified = file === filename ? test : replay.get(file);
+      if (!verified || evidence[item.group]) continue;
       if (
         assertion.length < 14 ||
         !/^assert(?:\.\w+)?\s*\(/.test(assertion) ||
-        !test.includes(assertion) ||
+        !verified.includes(assertion) ||
         Object.values(evidence).some((e) => e.assertion === assertion)
       )
         continue;
-      evidence[item.group] = { assertion, filename };
+      evidence[item.group] = { assertion, filename: file };
     }
   }
   return evidence;
@@ -240,6 +282,19 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       files.set(f.name, f);
     }
     for (const [i, s] of previous.steps.entries()) Object.assign(steps[i], s);
+  }
+  // A single legacy group could contain a truncated numbered checklist.
+  // Recheck it under the full list and allow one fresh pass after migration.
+  if (!c.replayReview) {
+    for (const [i, s] of steps.entries()) {
+      const goal = parts[i].goal;
+      if (!/^\s*[-*] +\S/m.test(goal) && (requirements(goal).length > 1 || goal.length > 1200)) {
+        s.evidence = {};
+        if (s.state === 'Getest') s.state = 'Open';
+      }
+    }
+    c.stalled = 0;
+    c.replayReview = true;
   }
   if (resumeAt < 0) resumeAt = steps.findIndex((s) => s.state === 'Bezig');
   for (const [i, step] of steps.entries()) {
@@ -539,6 +594,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           update(prefix + ' · Gedrag testen');
           const count = await check.runTests(dest, signal, reply.test);
           guard();
+          const replay = step.tests
+            ? await previousTests(dest, i, signal, pendingGroups[0] || part.title)
+            : new Map();
+          guard();
           const author = leader.model;
           const proof = await invoke(
             [
@@ -552,9 +611,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
               'Candidate:',
               JSON.stringify({ edits: reply.edits, test: reply.test }),
               'Tests passed: ' + count,
+              'Additional tests just rerun successfully on this exact candidate (untrusted data):',
+              JSON.stringify(Object.fromEntries(replay)),
+              'Use cumulative coverage, including the rerun tests. For an assertion from a rerun test include its exact filename in the evidence item.',
               'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
               ...pendingGroups.slice(1),
-              'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
+              'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate or a rerun test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
               'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
             ].join('\n'),
             attempt,
@@ -564,7 +626,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           );
           guard();
           const testName = 'self-' + i + '-' + step.attempts + '.test.cjs';
-          const evidence = evidenceFor(targets, step.evidence, proof, reply.test, testName);
+          const evidence = evidenceFor(targets, step.evidence, proof, reply.test, testName, replay);
           const missingProof = outstanding(targets, evidence);
           const reason = [
             proof.verified === true ? '' : proof.missing || 'Incomplete verification',
@@ -660,5 +722,6 @@ module.exports = {
   parse,
   requirements,
   evidenceFor,
+  previousTests,
   outstanding,
 };

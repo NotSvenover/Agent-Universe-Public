@@ -152,15 +152,13 @@ Klik op Gesprek om ook tijdens een lopende missie lokaal advies te krijgen. Dit 
 
 ### Dagbudget voor Codex
 
-Universe telt de stijging van de accountbrede weekmeter op deze pc, ook wanneer een andere Codex-sessie de stijging veroorzaakte. Het dagbudget is 14 procentpunt. Verbruik boven dat budget gaat om lokale middernacht van het volgende dagbudget af. Ongebruikt dagtegoed spaar je niet op. De meter toont het verbruik van vandaag, de aftrek van de vorige dag en het resterende dagbudget.
+Universe telt de stijging van de accountbrede weekmeter op deze pc, ook wanneer een andere Codex-sessie de stijging veroorzaakte. Bij lokale middernacht en bij een nieuwe Codex-week deelt Universe het resterende weektegoed door het aantal kalenderdagen met nog beschikbare tijd. Bij een reset later op de dag telt die dag mee. Bij een reset precies om middernacht telt de nieuwe dag alleen mee voor de nieuwe week.
 
-Bijvoorbeeld, als je op een dag 18 punten hebt gebruikt, begin je de volgende dag met 4 van de 14 punten verrekend. Verbruik je vervolgens 2 punten, dan staat de meter op 6 van 14 en heb je 8 over.
-
-Bij 13 punten vraagt Universe uit voorzorg al om een keuze voor de volgende opdracht. Bij 14 punten stopt Universe de eigen Codex-stappen waarvoor je geen extra toestemming hebt gegeven. Andere beschikbare modellen kunnen doorgaan voor zover de opdracht en de teamkeuze dit toelaten. Controleer bij onderbroken bewerkingen eerst de bestanden.
+Met 70% over en drie dagen tot de reset krijg je 23,33 procentpunt voor vandaag. De daggrens blijft gedurende de dag gelijk. Verbruik van gisteren zit al in het resterende weektegoed. Universe beschermt het laatste procentpunt en stopt lopende Codex-stappen bij de daggrens, tenzij je voor die opdracht extra verbruik toestaat. Andere beschikbare modellen kunnen doorgaan voor zover de opdracht en de teamkeuze dit toelaten. Controleer bij onderbroken bewerkingen eerst de bestanden.
 
 Kies **Alleen deze keer met Codex** om voor één opdracht extra verbruik toe te staan. Die keuze vervalt na de opdracht, bij een herstart of om lokale middernacht. De gewone tegoedreserve blijft gelden. Bij een reserve van 5% starten er bij 10% resterend geen nieuwe Codex-stappen en worden lopende stappen bij 5% gestopt. Een ontbrekende actuele weekmeting blokkeert Codex uit voorzorg.
 
-Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vandaag in lokale Codex-sessies. De dagteller bewaart alleen de meetgegevens in `%LOCALAPPDATA%\AgentUniverse\codex-day.json`. Ontbreekt het begin van de dag, dan vermeldt het overzicht het tijdstip van de eerste bruikbare meting. De dagteller begint om lokale middernacht met de eventuele aftrek. Bij de eerste update kan een oude meting de aftrek alleen reconstrueren als de week gisteren begon en de meting de daggrens dekt. Bij een nieuwe Codex-week vervalt ook de aftrek van eerdere dagen. Alleen het verbruik sinds die weekreset telt dan mee. Afronding, vertraagde metingen en gebruik van Codex buiten Universe kunnen de grens laten overschrijden.
+Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vandaag in lokale Codex-sessies. De dagteller bewaart alleen de meetgegevens in `%LOCALAPPDATA%\AgentUniverse\codex-day.json`. Ontbreekt het begin van de dag, dan vermeldt het overzicht het tijdstip van de eerste bruikbare meting. Bij een weekreset begint ook het dagbudget opnieuw. Alleen het verbruik sinds die weekreset telt dan mee. Afronding, vertraagde metingen en gebruik van Codex buiten Universe kunnen de grens laten overschrijden.
 
 ### Modellen koppelen
 
