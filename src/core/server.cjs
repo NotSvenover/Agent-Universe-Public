@@ -1235,6 +1235,15 @@ const server = http
             throw Error('Ontkoppel Studio om een andere werkruimte te gebruiken.');
           studioChat.attach(next, items?.studio, items?.studioTest);
         }
+        if (
+          next.standalone &&
+          !next.studio &&
+          require('../projects/self-edit.cjs').requested(task)
+        ) {
+          if (attachments?.length) throw Error('Stuur een Universe-wijziging zonder bijlagen.');
+          next.selfEdit = next.edit = true;
+          next.explicitAsk = false;
+        }
         if (next.standalone && (selection?.length || scope))
           throw Error(
             'Kies in een losse chat alleen bijlagen. Projectbestanden horen bij een project.',

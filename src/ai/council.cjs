@@ -435,8 +435,9 @@ function create({
         c.phase = 'Verbindingen controleren';
         save();
       } else {
-        dirPath = j.project ? files.pathFor(root, j.folder) : null;
-        snapshot = source.select(dirPath, j.task, j.files, j.edit);
+        const self = j.selfEdit && require('../projects/self-edit.cjs');
+        dirPath = self ? self.root : j.project ? files.pathFor(root, j.folder) : null;
+        snapshot = self ? self.snapshot(j.task) : source.select(dirPath, j.task, j.files, j.edit);
       }
       const inventory = await fleet.status(false, c.mode === 'offline', j);
       if (inventory.quota?.dayOnly) c.daySkipped = true;
@@ -638,13 +639,14 @@ function create({
         leader.model = m;
         leader.attemptStart = Date.now();
         save();
-        const write = j.edit && codex(m),
+        const write = j.edit && !j.selfEdit && codex(m),
           patch = j.edit && !write;
         try {
           const target = patch && isLocal(m) && oneFile(j, snapshot);
           if (
             j.edit &&
-            (files.pathFor(root, j.folder) !== dirPath || fleet.prefs.read(root).access === 'read')
+            ((!j.selfEdit && files.pathFor(root, j.folder) !== dirPath) ||
+              fleet.prefs.read(root).access === 'read')
           )
             throw Error('Bestandstoegang veranderd.');
           const before = write ? source.revision(dirPath) : null;
@@ -665,7 +667,7 @@ function create({
             c.phase = 'Opgeslagen bestanden controleren';
             save();
             if (
-              files.pathFor(root, j.folder) !== dirPath ||
+              (!j.selfEdit && files.pathFor(root, j.folder) !== dirPath) ||
               fleet.prefs.read(root).access === 'read'
             )
               throw Error('Bestandstoegang veranderd.');
@@ -688,8 +690,9 @@ function create({
               throw Error('Geen wijziging geleverd. Geef een concreet bestandsvoorstel.');
             }
             const changes = source.unpack(text, snapshot);
+            if (j.selfEdit) require('../projects/self-edit.cjs').validate(changes, snapshot);
             if (
-              files.pathFor(root, j.folder) !== dirPath ||
+              (!j.selfEdit && files.pathFor(root, j.folder) !== dirPath) ||
               fleet.prefs.read(root).access === 'read'
             )
               throw Error('Bestandstoegang veranderd.');
