@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.45.0
+
+- **Roblox Studio in je chat** koppelt één wereld aan één gesprek. Stel vragen en geef bouwopdrachten met je gewone AI-team. Voor onder meer verwijderen, publiceren en vrije code geef je per handeling akkoord in de chat.
+- **Brein** toont de actuele stap van je chat, de betrokken rollen en hun overdrachten, ook als een agent nog geen eigen herinneringen heeft.
+
 ## v0.44.0
 
 - **Verbeteren** begrijpt Nederlandse zinnen over programmeren. Het wisselt Roblox-lessen af met algemene programmeerbronnen als je om beide vraagt. Ook na de eerste 24 treffers zoekt het door. Bij een lege selectie staat er waarom er geen nieuwe bronnen zijn.
