@@ -1,0 +1,235 @@
+dialog.uvWindow {
+  color-scheme: dark;
+  width: min(620px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(90dvh, 930px);
+  margin: auto;
+  padding: clamp(16px, 3vw, 30px);
+  border: 1px solid #363e46;
+  border-radius: 18px;
+  color: #f1f5f9;
+  background: #101318;
+  box-shadow: 0 24px 80px #0009;
+  overflow: auto;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  text-align: left;
+}
+dialog.uvWindow:not([open]),
+dialog.uvWindow [hidden] {
+  display: none !important;
+}
+dialog.uvWindow::backdrop {
+  background: #020409c9;
+  backdrop-filter: blur(4px);
+}
+dialog.uvWindow * {
+  box-sizing: border-box;
+}
+.uvWindow .uvTop,
+.uvWindow .uvFoot,
+.uvWindow .uvLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.uvWindow .uvTop {
+  position: static;
+  background: none;
+  border: 0;
+  padding: 0;
+  flex-wrap: nowrap;
+}
+.uvWindow .uvTop small {
+  color: #8defce;
+  font-weight: 650;
+}
+.uvWindow h2 {
+  margin: 5px 0;
+  font-size: clamp(20px, 4vw, 27px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.uvWindow p {
+  white-space: normal;
+  text-indent: 0;
+  margin: 10px 0 15px;
+  color: #c3ceda;
+  font-size: 14px;
+}
+.uvWindow small {
+  font-size: 12px;
+  color: #aab8ca;
+}
+.uvWindow .uvLine {
+  justify-content: flex-start;
+  gap: 14px;
+  margin: 10px 0;
+}
+.uvWindow .uvSr {
+  clip-path: inset(50%);
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+.uvWindow fieldset,
+.uvWindow form,
+.uvWindow section {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  display: block;
+  background: none;
+}
+.uvWindow fieldset + fieldset,
+.uvWindow .uvFoot {
+  margin-top: 20px;
+}
+.uvWindow legend {
+  font-size: 15px;
+  font-weight: 650;
+}
+.uvWindow legend small {
+  font-weight: 400;
+  padding-left: 8px;
+}
+.uvWindow fieldset.uvChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.uvWindow label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  color: #eef3f6;
+  cursor: pointer;
+  margin: 0;
+}
+.uvWindow .uvChoices label {
+  border: 1px solid #37404c;
+  border-radius: 11px;
+  padding: 13px;
+  font-weight: 620;
+  background: #171c23;
+}
+.uvWindow .uvChoices label:has(input:checked) {
+  border-color: #6fe1bf;
+  background: #142925;
+}
+.uvWindow .uvChoices small {
+  display: block;
+  font-weight: 400;
+}
+.uvWindow :is(input, textarea, select) {
+  border: 1px solid #46515e;
+  min-width: 0;
+  padding: 9px 10px;
+  color: #fff;
+  background: #080b0f;
+  border-radius: 7px;
+  width: 100%;
+  font-size: 14px;
+}
+.uvWindow input:is([type='checkbox'], [type='radio']) {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: none;
+  accent-color: #79ebca;
+}
+.uvWindow button {
+  font: 600 13px/1.25 system-ui;
+  padding: 9px 12px;
+  color: #dce6ee;
+  background: #202631;
+  border: 1px solid #414a55;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.uvWindow button.uvPrimary {
+  color: #09221c;
+  background: #92efd1;
+  border-color: #92efd1;
+}
+.uvWindow button:hover {
+  border-color: #83efd0;
+}
+.uvWindow button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.uvWindow :focus-visible {
+  outline: 2px solid #a1e2ff;
+  outline-offset: 3px;
+}
+.uvWindow details {
+  border-top: 1px solid #303743;
+  padding: 9px 1px;
+  margin-top: 8px;
+}
+.uvWindow summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.uvWindow a {
+  color: #8adaff;
+  display: block;
+  margin: 6px 0;
+}
+.uvWindow :is(pre, output) {
+  display: block;
+  font:
+    13px/1.45 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 34vh;
+  overflow: auto;
+  color: #dce9ff;
+}
+.uvWindow progress {
+  width: 100%;
+  accent-color: #92efd1;
+}
+.uvWindow [role='status']:not(:empty) {
+  border-left: 3px solid #73d8bd;
+  padding: 9px 12px;
+  margin-top: 14px;
+  background: #1a222b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.uvWindow [role='status'].uvWarn {
+  border-color: #ffae7a;
+  color: #ffcca7;
+}
+.uvWindow textarea {
+  resize: vertical;
+  min-height: 90px;
+  display: block;
+  margin: 10px 0;
+}
+.uvWindow button + button {
+  margin-left: 5px;
+}
+@media (max-width: 460px) {
+  .uvWindow .uvChoices label {
+    padding: 10px 7px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .uvWindow .uvChoices small {
+    font-size: 10px;
+  }
+  .uvWindow .uvFoot button {
+    flex: 1;
+  }
+}

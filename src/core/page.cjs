@@ -21,6 +21,14 @@ const scripts = [
   'workspace/files',
   'network/studio',
 ];
+scripts.push('app/eerste-start');
+scripts.push('app/panelen');
+styles.push('app/panelen');
+styles.push('app/eerste-start');
+panels.push('app/eerste-start');
+panels.push('workspace/roblox');
+scripts.push('workspace/roblox');
+
 function render() {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   const css = styles.map((name) => '<style>\n' + read('ui/' + name + '.css') + '\n</style>');

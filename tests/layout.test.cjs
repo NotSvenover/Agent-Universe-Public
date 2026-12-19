@@ -9,9 +9,11 @@ const page = require('../src/core/page.cjs');
 test('The local page assembles all UI modules in dependency order', () => {
   const html = page.render();
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.equal(scripts.length, 8);
+  assert.equal(scripts.length, 11);
+  assert.equal((html.match(/id="rbWindow"/g) || []).length, 1);
+  assert.equal((html.match(/id="uvStart"/g) || []).length, 1);
   for (const [, body] of scripts) new vm.Script(body);
-  assert.equal((html.match(/<style>/g) || []).length, 6);
+  assert.equal((html.match(/<style>/g) || []).length, 8);
   assert.equal((html.match(/id="programDialog"/g) || []).length, 1);
   const geometry = html.match(/id="cortex">([^<]+)<\/script>/)[1];
   assert.ok(atob(geometry).length > 60000);
