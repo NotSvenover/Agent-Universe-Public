@@ -14,13 +14,11 @@ function fixture(t) {
     child = path.join(dir, name);
   fs.mkdirSync(child);
   const now = Date.now() - 10000;
-  const facts = learning.catalog
-    .slice(0, 2)
-    .map((s, i) => ({
-      key: s.key,
-      text: 'A complete example of a reusable finding ' + i,
-      at: now + i,
-    }));
+  const facts = learning.catalog.slice(0, 2).map((s, i) => ({
+    key: s.key,
+    text: 'A complete example of a reusable finding ' + i,
+    at: now + i,
+  }));
   const data = { facts: facts.slice(0, 1), rules: [], seen: {}, turn: 0 };
   const usage = { rows: { local: { calls: 2 } } };
   for (const [file, value] of [
