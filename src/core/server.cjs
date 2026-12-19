@@ -537,7 +537,11 @@ const collaboration = council.create({
   checked,
   meter,
   images: (j) => (j.media || []).flatMap(media.frames),
-  remember: (j) => memoryFor(j, ''),
+  remember: (j, step) => {
+    if (!step || !j.selfEdit) return memoryFor(j, '');
+    learning.sync();
+    return atlas.recall(allJobs(), { ...j, task: step }, '', true, true);
+  },
 });
 function prepareTeam(j) {
   const settings = fleet.prefs.read(chat.rootId(j));

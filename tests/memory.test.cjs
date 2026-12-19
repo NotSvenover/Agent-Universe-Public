@@ -391,3 +391,37 @@ test('Belangrijke bevindingen blijven bij hun agent, maximaal twee, zonder herha
   );
   assert.ok(rows.every((r) => !r.text.includes('?')));
 });
+
+test('Een actieve update ziet nieuwe leerbronnen maar geen latere chatberichten', (t) => {
+  const rows = [];
+  const m = create(temp(t), { rows: () => rows, match: () => rows.map((r) => r.key) });
+  const j = { id: 'edit', rootId: 'r', task: 'Regression testing', created: 200, selfEdit: true };
+  const list = [
+    turn('r', 'App', 'Gereed'),
+    turn(
+      'later',
+      'test',
+      'Regression testing buiten de opdracht hoort hier nooit thuis.',
+      'r',
+      300,
+    ),
+  ];
+  const read = () => m.recall(list, j, '', true, true);
+  assert.equal(read(), '');
+  rows.push({
+    key: 'source',
+    at: Date.now(),
+    type: 'Bron',
+    model: 'Jest',
+    agent: 'Tester',
+    root: '@knowledge',
+    text: 'Regression testing prevents repeated failures.',
+  });
+  m.changed();
+  assert.equal(m.recall(list, j, '', true), '');
+  assert.match(read(), /prevents repeated/);
+  assert.doesNotMatch(read(), /buiten de opdracht/);
+  rows[0].model = 'Wikipedia';
+  rows[0].text = 'Testing is also a surname.';
+  assert.equal(read(), '');
+});

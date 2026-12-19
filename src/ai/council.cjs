@@ -496,6 +496,7 @@ function create({
             live() &&
             fleet.prefs.read(root).access !== 'read' &&
             (fleet.prefs.read(root).access !== 'ask' || j.approved),
+          recall: (query) => remember?.(j, query),
           ask: (model, input) => invoke({ ...leader, model }, input),
         });
         if (!live()) return;
