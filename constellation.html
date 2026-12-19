@@ -90,7 +90,7 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
  let pins=[],hud=[],hover=null,selection='',role='',matching=null,focusItem=null
  let leftEdge=0,rightEdge=0,cardShift=0,headRoom=0
  let previous=0,time=0,dirty=true,opt={motion:!reduced.matches,labels:true,links:true},visible=true,active=new Set()
- let growth=null,limit=0,raf=0,detail=1,frames=0,cost=0,drag=null
+ let growth=null,limit=0,raf=0,detail=1,frames=0,cost=0,drag=null,learned=[]
  const glyph={
   Jij:'M0 -7L7 0 0 7 -7 0Z M-2 0L0 -2 2 0 0 2Z',
   Developer:'M-3 -4L-7 0 -3 4 M3 -4L7 0 3 4 M2 -6L-2 6',
@@ -538,6 +538,10 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   ctx.globalCompositeOperation='source-over'
   circle(x,y,r,'#090d14',dim ? .48:.89,g.color)
   if(hi)circle(x,y,r+4+.7*sin(time*4),'transparent',.65,g.color)
+  if(g.busy&&!dim&&opt.motion&&!reduced.matches){
+   const beat=(time*.65+g.i*.37)%1
+   circle(x,y,r+6+beat*10,'transparent',.8*(1-beat),g.color)
+  }
   ctx.save();ctx.translate(x,y);ctx.scale(r/10,r/10);ctx.lineCap='round';ctx.lineJoin='round'
   ctx.strokeStyle=g.color;ctx.globalAlpha=dim ? .54:1;ctx.lineWidth=1.2;ctx.stroke(g.icon);ctx.restore()
   pins.push(g);tag(g,regions,dim&&!hi)
@@ -598,6 +602,18 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   }
   ctx.globalCompositeOperation='source-over'
   const main=indexByKey.get(selection)||hover?.row&&hover
+  // Highlight only actual saved sources from this round, including on first visit.
+  if(!growth&&!main&&learned.length){
+   const moving=opt.motion&&!reduced.matches
+   const item=learned[moving?Math.floor(time*.5)%learned.length:0]
+   if(item.hit&&item.i<limit){
+    const glowSize=moving?2*sin(time*3):0
+    circle(item.x,item.y,8+glowSize,'transparent',.88,'#b1ffed')
+    if(opt.links&&visible.includes(item.group)){
+     arc(item.group,{x:item.x,y:item.y,color:item.group.color},item.group.color,.72,moving,true)
+    }
+   }
+  }
   if(opt.links){
    // Connections refer to one actual assignment or a memory included with a later one.
    const peers=new Set()
@@ -832,6 +848,10 @@ const createAtlasScene=({field,overlay,pick,tip,playing,progress,zoomChanged})=>
   update(rows,groups,connections,born){populate(rows,groups,connections,born);invalidate()},
   filter(id,keys){role=id;matching=keys;invalidate()},
   activity(names){active=new Set(names);invalidate()},
+  learning(start){
+   learned=start?records.filter(a=>a.row.type==='Bron'&&a.row.at>=start).sort((a,b)=>b.row.at-a.row.at).slice(0,4):[]
+   invalidate()
+  },
   configure(values){Object.assign(opt,values);if(!opt.motion)velocity=0;invalidate()},
   focus(key,near=true){
    selection=key||'';focusItem=indexByKey.get(key)||agents.find(g=>g.id===key)||null

@@ -230,10 +230,33 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  #atlasShell #amEmpty{padding:10px;top:60%}
  #amPlayback{bottom:5px}
 }
+#atlasShell #amResearchLive{position:absolute;z-index:5;top:72px;left:50%;transform:translateX(-50%);width:min(48%,455px);border:1px solid #296255;border-radius:12px;background:#061611f5;color:#cefff2;padding:10px 14px 12px;gap:12px;overflow:hidden;text-align:left}
+#atlasShell #amResearchLive:hover{border-color:var(--amHi);background:#09251e}
+#amResearchLive::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--elapsed);background:#80f9d1;transition:width 1s linear}
+#amResearchLive i{position:relative;width:8px;height:8px;border-radius:50%;background:#79f8cc;flex-shrink:0}
+#amResearchLive i::before{content:'';position:absolute;inset:-1px;border-radius:50%;border:1px solid #79f8cc;animation:researching 1.8s ease-out infinite}
+@keyframes researching{from{transform:scale(1);opacity:.95}to{transform:scale(2.5);opacity:0}}
+@media(prefers-reduced-motion:reduce){#amResearchLive i::before{animation:none}}
+#amResearchLive span{min-width:0;flex:1}
+#amResearchLive :is(b,small){display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;line-height:1.55}
+#amResearchLive small{color:#93bdb0}
+#amResearchLive strong{color:#9ffbdb;font-variant-numeric:tabular-nums;white-space:nowrap}
+#atlasShell #amLearn[data-running=true]{background:#10241e;padding:5px 9px;border-radius:7px;color:var(--amHi)}
+#atlasShell #amLearn[data-running=true]::after{content:'LIVE';font:600 10px var(--am);letter-spacing:.6px}
+@container (max-width:780px){#atlasShell #amResearchLive{width:min(85%,415px);top:55px}#atlasShell #amLearn[data-running=true]::after{display:none}}
+@container (max-height:420px){#atlasShell #amResearchLive{top:46px;padding:4px 12px 6px}#amResearchLive small{display:none}}
+body.roundViewer #atlasRail :is(.amNav:not([data-am=brain],[data-am=find],[data-am=agents],[data-am=levels]),.amMeter),
+body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[data-am=picture],[data-am=hide],[data-am=pin],[data-am=researchStart],[data-am=researchUndo],#learnSetup){display:none!important}
 </style>
 
 <script>
 ;(()=>{
+ const roundViewer=location.hash==='#live-verbeteren'
+ if(roundViewer){
+  document.body.classList.add('roundViewer')
+  document.title='Live · Verbeteren — Agent Universe'
+  panel(false)
+ }
  const rail=document.createElement('div'),shell=document.createElement('div')
  rail.id='atlasRail';rail.setAttribute('role','navigation');rail.setAttribute('aria-label','Universe')
  shell.id='atlasShell';shell.setAttribute('aria-label','Interactief projectgeheugen')
@@ -278,7 +301,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  shell.innerHTML=`
   <canvas id="amField" aria-hidden="true"></canvas>
   <canvas id="amInk" tabindex="0" role="img" aria-label="Geheugen in 3D. Sleep om te draaien, scrol om in te zoomen. Gebruik de pijltjes, plus, min of Home. Alle punten zijn ook beschikbaar onder Geheugen."></canvas>
-  <button hidden id="amResearchLive" data-am="learning" style="position:absolute;top:76px;left:50%;transform:translateX(-50%);z-index:3;max-width: min(54%,520px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#081820ed;color:#9fffe0;border:1px solid #307564;border-radius:12px;padding:8px 14px;cursor:pointer"></button>
+  <button hidden id="amResearchLive" data-am="learning"><i aria-hidden="true"></i><span><b></b><small></small></span><strong></strong></button>
   <div class="amBar">
    <button class="amHeading" data-am="brain" title="Overzicht herstellen">${icon('brain')}<span>Brein</span></button>
    <div class="spacer"></div>
@@ -496,6 +519,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    g.label=g.work.length?fmt(g.work.length)+(g.work.length===1?' stap':' stappen')+' · '+fmt(g.count)+' in geheugen':g.subtitle
   }
   scene.update(rows,groups,edges,born);scene.activity(liveNames)
+  scene.learning?.(lastResearch?.running?lastResearch.start:0)
   const recent=Q('#amRecent'),arrival=Q('#amArrival'),added=rows.filter(r=>newPoints.has(r.key))
   recent.hidden=!added.length
   recent.textContent='+'+fmt(added.length)+' deze sessie'
@@ -508,7 +532,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    arrivalTimer=setTimeout(()=>arrival.hidden=true,6500)
   }else if(!added.length)arrival.hidden=true
   legend.innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="amAgent ${liveNames.includes(g.id)?'busy':''}" style="--c:${g.color}" aria-pressed="${role===g.id}"><i></i><span>${esc(g.id)}<small>${liveNames.includes(g.id)?'Actief':g.label}</small></span><em>${g.work.length?'':fmt(g.count)}</em></button>`).join('')
-  Q('#amScope span').textContent=scope?projectName(scope):'Alle gesprekken'
+  Q('#amScope span').textContent=roundViewer?'Live leerronde':scope?projectName(scope):'Alle gesprekken'
   Q('#amGrowthCount').textContent=fmt(groups.length)+' rollen · '+fmt(rows.length)+' kernpunten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
   Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · stippellijn = samen · lichtspoor = overdracht':'Elk punt opent één herinnering. Klik op een icoon voor de werknemer.'
@@ -737,6 +761,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 
 
  function showResearch(d){
+  const prior=lastResearch
   lastResearch=d
   const before=researchRoles.join('|'),was=!!researchInfo
   const names=d.active||[]
@@ -745,9 +770,16 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const bar=Q('#amResearchLive')
   bar.hidden=!d.running||view==='learning'
   bar.title=researchInfo
-  bar.textContent=d.running?'● '+(d.withoutCodex?'Zonder Codex · ':'')+d.phase+' · '+d.checked+' bekeken · +'+d.added+' — '+(names[0]||d.current?.[0]||''):''
-  Q('#amLearn').style.color=d.running?'#79f8cc':''
-  if(before!==researchRoles.join('|'))update()
+  Q('#amLearn').dataset.running=String(!!d.running)
+  if(d.running){
+   const detail=names[0]||d.current?.[0]||d.events?.[0]||'Kennis verwerken'
+   bar.querySelector('b').textContent='Live · '+d.phase
+   bar.querySelector('small').textContent=(d.withoutCodex?'Zonder Codex · ':'')+detail
+   bar.querySelector('strong').textContent='+'+fmt(d.added)+' nieuw'
+   bar.style.setProperty('--elapsed',Math.max(0,Math.min(100,(Date.now()-d.start)*100/(d.end-d.start)))+'%')
+   bar.title=researchInfo+' · '+d.checked+' gecontroleerd · Open Verbeteren'
+  }
+  if(before!==researchRoles.join('|')||was!==!!d.running||prior?.id!==d.id)update()
   if(was&&!d.running)refresh(true)
  }
  function designPreview(r){
@@ -760,7 +792,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  function learningPanel(){
   title.textContent='Universe verbeteren'
   if(Q('#learnLive'))return
-  box.innerHTML='<p>Kies wat Universe deze ronde leert. Laat het veld leeg voor algemeen onderzoek.</p>'+
+  box.innerHTML='<p id="learnIntro"></p>'+
    '<div id="learnSetup"><label for="learnTopics">Onderwerpen <span class="amTiny">· optioneel</span></label>'+
    '<input id="learnTopics" type="text" autocomplete="off" maxlength="240" placeholder="Roblox pathfinding, CSS Grid" aria-describedby="learnTopicHint">'+
    '<p id="learnTopicHint">Maximaal 6, gescheiden door komma’s. Gebruik openbare trefwoorden. Wikipedia kan je zoekterm ontvangen.</p>'+
@@ -826,11 +858,12 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    if(view!=='learning'||!target?.isConnected)return
    const left=Math.max(0,Math.ceil((d.end-Date.now())/1000))
    const until=d.end?new Date(d.end).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}):''
-   Q('#learnSetup').hidden=d.running
+   Q('#learnIntro').textContent=d.transferWarning||(roundViewer?'Livevenster van deze ronde. Gebruik je gewone venster voor gesprekken.':d.external?'Nieuwe bronnen verschijnen direct in je brein en zijn bruikbaar in je gesprekken.':d.running?'Je kunt dit paneel sluiten en de ronde in het brein volgen.':'Kies wat Universe deze ronde leert. Laat het veld leeg voor algemeen onderzoek.')
+   Q('#learnSetup').hidden=d.running||roundViewer
    if(d.running&&d.topics?.length&&!Q('#learnTopics').value){Q('#learnTopics').value=d.topics.join(', ');Q('#learnTopics').oninput()}
    showReviewBudget(d)
    Q('[data-am="researchStart"]').hidden=d.running
-   Q('[data-am="researchStop"]').hidden=!d.running
+   Q('[data-am="researchStop"]').hidden=!d.running||d.external
    Q('[data-am="researchUndo"]').hidden=!d.undo||d.running
    target.innerHTML='<h3>'+esc(d.phase)+(d.running?' · maximaal '+Math.floor(left/60)+'m '+left%60+'s':'')+'</h3>'+
     (d.topics?.length?'<p><b>Onderwerpen</b> · '+esc(d.topics.join(' · '))+'</p>':'')+
@@ -1142,8 +1175,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open('find')}
  },true)
- const reopenLearning=sessionStorage.getItem(learningTab)==='true'
- activate(sessionStorage.getItem('universe.screen')!=='missions')
+ const reopenLearning=location.hash==='#verbeteren'||sessionStorage.getItem(learningTab)==='true'
+ activate(roundViewer||reopenLearning||sessionStorage.getItem('universe.screen')!=='missions')
  markNav()
  if(previous)refresh()
  if(universe&&reopenLearning)open('learning')
