@@ -166,7 +166,7 @@ function build(checks, scripts) {
         ...staticResults,
         ...cases.map(({ name }, i) => ({ name, pass: results[i] })),
         {
-          name: 'Geen nieuwe scriptfouten in de uitvoer',
+          name: 'Geen scriptfouten bij de geteste scripts',
           pass: errors.length === 0,
           ...(errors.length ? { detail: errors.join('\n').slice(0, 600) } : {}),
         },
