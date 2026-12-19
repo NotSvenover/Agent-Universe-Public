@@ -120,18 +120,23 @@ async function verify({ task, session, signal, phase, propose, actions, limit, m
     phase('Reparatie ' + repairs + ' · ' + safeOutput(failed, 90));
     // Providers can fail over only during planning. Before touching the place
     // every patch in the batch must be valid against the same tested snapshot.
+    let visible;
     const patches = await propose(
-      (opt, reason) =>
-        prompt({
+      (opt, reason) => {
+        visible = opt.compact ? new Map() : undefined;
+        return prompt({
           task,
           checks,
           report,
           scripts,
           reason: [retryNote, reason].filter(Boolean).join('\n'),
+          compact: opt.compact,
+          visible,
           advice: opt.advice,
-        }),
+        });
+      },
       (raw) => {
-        const plans = plan(raw, scripts);
+        const plans = plan(raw, scripts, undefined, visible);
         if (plans.length * 2 + actions.length > limit)
           throw Error('Te veel wijzigingen voor deze reparatie.');
         for (const p of plans) session.preflight('multi_edit', p.args);
