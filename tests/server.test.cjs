@@ -55,7 +55,7 @@ async function fixture(t, daily = false) {
    }
  })})
  require('./src/ai/local-ai.cjs').generate=async(model,input,signal,plan)=>{
-  if(input.includes('eindredacteur voor de verbonden Roblox')){
+  if(input.includes('Je werkt in de verbonden Roblox Studio-wereld.')){
     if(!input.includes('Workspace.TestSpawn'))throw Error('Geen projectcontext')
     if(input.endsWith('Bouw een rood blok'))return JSON.stringify({tool:'build_parts',args:{parts:[
       {name:'Red',pos:[0,1,1],size:[8,2,8],rgb:[255,0,0]}]}})

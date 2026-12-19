@@ -57,6 +57,7 @@ test('Studio only proposes a single validated tool and cannot select a different
     'not json',
     '{"tool":"execute_luau","args":{"code":"return 1"}}',
   ]);
+  job.task = 'Voer in Studio de test uit';
   assert.deepEqual(await propose(job), {
     tool: 'execute_luau',
     args: { code: 'return 1' },
