@@ -2968,20 +2968,28 @@ function slashSuggestions(field, commands) {
     row.scrollIntoView({ block: 'nearest' });
   }
   function choose(i) {
-    field.value = '/' + items[i][0] + ' ';
+    const [name, , , example] = items[i];
+    field.value = '/' + name + ' ' + (example || '');
     close();
     field.focus();
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
   function refresh() {
-    const match = field.value.match(/^\s*\/([a-z]*)$/i);
+    const match = field.value.match(/^\s*\/([a-z]*)( +)?$/i);
     if (!match || document.activeElement !== field) return close();
-    items = commands.filter(([name]) => name.startsWith(match[1].toLowerCase()));
+    const query = match[1].toLowerCase();
+    items = match[2]
+      ? commands
+          .filter(([name]) => name === query)
+          .flatMap(([name]) =>
+            commandExamples[name].map((example) => [name, example, '↳', example]),
+          )
+      : commands.filter(([name]) => name.startsWith(query));
     if (!items.length) return close();
     menu.replaceChildren(
       ...items.map(([name, help, icon], i) => {
         const row = document.createElement('div');
-        row.id = menu.id + '-' + name;
+        row.id = menu.id + '-' + name + '-' + i;
         row.setAttribute('role', 'option');
         row.innerHTML =
           '<span aria-hidden="true">' +
@@ -3007,6 +3015,11 @@ function slashSuggestions(field, commands) {
   field.addEventListener(
     'keydown',
     (e) => {
+      if (e.repeat && e.key === 'Enter') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (menu.hidden || e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
       if (!['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter'].includes(e.key)) return;
       e.preventDefault();
@@ -3020,6 +3033,12 @@ function slashSuggestions(field, commands) {
   window.addEventListener('resize', place);
   document.addEventListener('scroll', place, true);
 }
+const commandExamples = {
+  interview: ['Help me een Roblox-game te ontwerpen.', 'Stel vragen over mijn nieuwe website.'],
+  onthoud: ['Ik wil uitleg in het Nederlands.', 'Mijn project gebruikt Luau.'],
+  universe: ['Verbeter de zoekfunctie van het geheugen.', 'Maak de chat beter leesbaar op mobiel.'],
+  canva: ['Maak een YouTube-thumbnail voor mijn game.', 'Ontwerp een verticale TikTok-cover.'],
+};
 const chatCommands = [
   ['interview', 'Laat Universe eerst verduidelijkende vragen stellen.', '?'],
   ['onthoud', 'Bewaar een feit lokaal in het geheugen.', '◇'],
