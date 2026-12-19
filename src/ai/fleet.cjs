@@ -42,6 +42,7 @@ function createPreferences(dir) {
       if (
         (key === 'mode' && ['all', 'auto', 'one', 'offline'].includes(v)) ||
         (key === 'access' && ['always', 'ask', 'read'].includes(v)) ||
+        (key === 'studioAuto' && id === 'default' && typeof v === 'boolean') ||
         (key === 'interview' && ['auto', 'always'].includes(v))
       )
         value[key] = v;

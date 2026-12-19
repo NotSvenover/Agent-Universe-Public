@@ -144,3 +144,46 @@
   color: #ffca9b;
   margin-top: 5px;
 }
+
+#rbWindow .rbMode {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  margin: 16px 0;
+  background: #102123;
+  border: 1px solid #2d534d;
+  border-radius: 9px;
+  cursor: pointer;
+}
+#rbWindow #rbDirect {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--amHi, #78e1be);
+}
+#rbDirectHelp,
+.rbSteps small {
+  display: block;
+  line-height: 1.55;
+  margin-top: 4px;
+  color: #b5c9d2;
+}
+#dialog .rbSteps {
+  margin-block: 8px;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+  color: #c8e6e2;
+}
+#dialog .rbSteps summary {
+  cursor: pointer;
+  color: var(--amHi, #78e1be);
+}
+#dialog .rbSteps ol {
+  padding-left: 22px;
+}
+#dialog .rbSteps li {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}

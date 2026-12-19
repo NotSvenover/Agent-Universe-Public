@@ -508,6 +508,7 @@ const firstStart = require('../ai/eerste-start.cjs').create({
 const roblox = require('../projects/roblox.cjs').create({ counters });
 const studioChat = require('../projects/studio-session.cjs').create({
   studio: roblox,
+  automatic: () => fleet.prefs.read('default').studioAuto === true,
   changed: () => {
     stateRevision++;
   },
@@ -1081,6 +1082,8 @@ const server = http
         return send(await learningAction({ key, limit, auto, items, codexOnce, id }));
       if (op === 'fleet') return send(await fleet.status(true));
       if (op === 'strategy') {
+        if (items && Object.hasOwn(items, 'studioAuto') && studioChat.state()?.busy)
+          throw Error('Rond de Studio-opdracht af voor je de uitvoerstand wijzigt.');
         stateRevision++;
         if (id !== 'default' && !allJobs().some((row) => !row.rootId && row.id === id))
           throw Error('Project niet gevonden.');
