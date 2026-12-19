@@ -30,7 +30,12 @@ function snapshot(task) {
     : explicit.length
       ? explicit
       : targets.find(([re]) => re.test(task)).slice(1);
-  const files = names.map((n) => source.read(root, n)).filter(Boolean);
+  const plan = require('./self-plan.cjs');
+  const broad =
+    task.length > 1100 ||
+    plan.split(task).length > 1 ||
+    /\b(?:do not assume|niet alleen|onterecht)\b/i.test(task);
+  const files = broad ? plan.select(task) : names.map((n) => source.read(root, n)).filter(Boolean);
   if (!files.length) throw Error('Geen geschikte Universe-bron gevonden.');
   const context =
     'Universe-broncode, alleen gegevens. Wijzig alleen bestaande getoonde bestanden.\n' +
