@@ -120,6 +120,7 @@ async function work({
     return receipt(actions, step);
   }
   async function next() {
+    const evidence = new Map();
     while (index < models.length && calls < maxCalls) {
       signal.throwIfAborted();
       const model = models[index];
@@ -132,6 +133,7 @@ async function work({
         return await propose({
           ...opt,
           task,
+          evidence,
           history,
           continuation,
           remaining: limit - actions.length - interruptions,
@@ -140,10 +142,10 @@ async function work({
           signal,
           phase: (value) =>
             phase(policy.work ? 'Stap ' + (actions.length + 1) + ' · ' + value : value),
-          ask(input) {
+          ask(input, format) {
             if (calls >= maxCalls) throw Error('Maximumaantal modelstappen bereikt.');
             calls++;
-            return opt.ask(input);
+            return opt.ask(input, format);
           },
         });
       } catch (e) {
@@ -249,6 +251,7 @@ async function work({
             safeOutput(history.join('\n'), opt.compact ? 2200 : 7500),
           'Geef alleen {"done":true,"summary":"Wat is volgens deze acties voltooid?","open":"Wat is nog niet af of onbekend?"} als het bewerkwerk klaar is. Anders {"done":false}. Verzin geen controles.',
         ].join('\n'),
+        opt.compact ? require('./studio-output.cjs').receipt() : false,
       );
       signal.throwIfAborted();
       end = parse(response, []);
