@@ -180,7 +180,12 @@ function create({ fleet, meter, codexModel, checked, routing }) {
     review(batch, signal, stats) {
       const work = tail.then(() => review(batch, signal, stats));
       tail = work.catch(() => {});
-      return work;
+      return new Promise((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        if (signal.aborted) return abort();
+        signal.addEventListener('abort', abort, { once: true });
+        work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+      });
     },
     finish,
     protect,

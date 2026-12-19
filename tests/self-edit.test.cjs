@@ -11,3 +11,31 @@ test('Een losse vraag blijft een vraag en alleen getoonde Universe-code mag wijz
   assert.throws(() => validate([{ name: 'data/private.txt', hash: null }], s));
   assert.throws(() => validate([{ ...s.files[0], hash: 'ander' }], s));
 });
+
+test('De invoer in losse chat geeft dezelfde keuze als de server', () => {
+  const script = require('node:fs').readFileSync(
+    require('../src/core/root.cjs') + '/ui/app/app.js',
+    'utf8',
+  );
+  const expr = script
+    .split('editingUniverse =')[1]
+    .split('build = !studio')[0]
+    .trim()
+    .replace(/,$/, '');
+  for (const task of [
+    '/universe wijzig de chat',
+    'Hoe werkt Universe?',
+    'pas jezelf aan',
+    'verbeter Universe',
+    'ik wil dat je universe verandert',
+  ]) {
+    assert.equal(
+      require('node:vm').runInNewContext(expr, {
+        task,
+        job: () => ({ standalone: true }),
+        studio: null,
+      }),
+      requested(task),
+    );
+  }
+});

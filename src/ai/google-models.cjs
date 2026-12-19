@@ -35,7 +35,7 @@ async function generate({ model, input, images, key, counters, signal, request =
     { text: input },
     ...images.map((f) => ({
       inlineData: {
-        mimeType: 'image/jpeg',
+        mimeType: f.endsWith('.png') ? 'image/png' : 'image/jpeg',
         data: require('node:fs').readFileSync(f).toString('base64'),
       },
     })),

@@ -5,7 +5,7 @@ function requested(text) {
   return (
     /^\/universe\s+\S/i.test(text) ||
     (!/\b(niet|nooit|geen|via universe|clipverse)\b/i.test(text) &&
-      /^(?:(?:kan|kun|wil)\s+je\s+)?(?:verbeter|verander|update|fix|optimaliseer|maak|pas|herstel|voeg)\b.{0,75}\b(?:jezelf|universe)\b/i.test(
+      /^(?:(?:(?:kan|kun|wil)\s+je|ik wil dat je)\s+)?(?:verbeter|verander|update|fix|optimaliseer|maak|pas|herstel|voeg)\b.{0,75}\b(?:jezelf|universe)\b/i.test(
         text,
       ))
   );

@@ -3,6 +3,7 @@ const mcp = require('./studio-mcp.cjs');
 const local = require('../ai/local-ai.cjs');
 const { localModels } = require('../ai/fleet.cjs');
 const reads = new Set([
+  'screen_capture',
   'get_studio_state',
   'search_game_tree',
   'inspect_instance',
