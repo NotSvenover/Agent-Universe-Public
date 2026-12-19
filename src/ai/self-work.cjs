@@ -246,7 +246,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   if (j.withoutCodex) candidates.sort((a, b) => fast(a) - fast(b));
   if (!candidates.length) throw Error('Geen toegestaan model beschikbaar.');
   const down = new Map();
-  const invoke = async (input, index, query, step, avoid) => {
+  const invoke = async (input, index, query, step, avoid, background) => {
     guard();
     for (const [model, until] of down) if (Date.now() >= until) down.delete(model);
     const available = candidates.filter((m) => !down.has(m));
@@ -259,10 +259,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     }
     const online = available.filter((m) => !localModel(m));
     const choices = online.length ? online : available;
-    const m = chooseModel(choices, index, avoid);
+    const m = background || chooseModel(choices, index, avoid);
+    if (background && !choices.includes(background)) throw Error('Model niet beschikbaar');
     if (typeof input === 'function') input = input(m);
-    leader.model = m;
-    save();
+    if (!background) {
+      leader.model = m;
+      save();
+    }
     try {
       const memory = recall?.(query);
       step.memoryChecks = (step.memoryChecks || 0) + 1;
@@ -290,11 +293,78 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       else if (/429|quota|limit|overload|503|unavailable|geen chattegoed/i.test(err.message))
         down.set(
           m,
-          /minuutlimiet|503|overload|per minute/i.test(err.message) ? Date.now() + 65000 : Infinity,
+          /minuutlimiet|HTTP 429|503|overload|per minute/i.test(err.message)
+            ? Date.now() + 65000
+            : Infinity,
         );
       throw err;
     }
   };
+  function draft(part, pendingGroups, selected, requests, feedback, previousProposal) {
+    let shown, body;
+    const build = (model) => {
+      const compact = localModel(model);
+      const focus = { ...part, goal: part.title + '\n' + (pendingGroups[0] || part.goal) };
+      ({ shown, body } = context(files, selected, focus, requests, compact));
+      if (compact) return compactPrompt(focus, body, selected, feedback);
+      return prompt(
+        {
+          ...part,
+          goal:
+            'Priority: ' +
+            (pendingGroups[0] || part.goal) +
+            '\nCover every item of that group together. Test each item explicitly. Reuse working behavior. Avoid repeating already proven groups.\nFull goal: ' +
+            part.goal,
+        },
+        body,
+        selected.slice(0, 20),
+        feedback + '\n' + previousProposal.slice(0, 2200),
+      );
+    };
+    return { build, source: () => ({ shown, body }) };
+  }
+  // One read-only proposal may overlap the current step. Only the main loop
+  // can touch the staging directory, commit evidence or invoke a reviewer.
+  let queued;
+  function prepare(i, current) {
+    if (
+      queued ||
+      i === undefined ||
+      !j.codexAssist ||
+      j.withoutCodex ||
+      down.has(current) ||
+      !/^gpt-/i.test(current)
+    )
+      return;
+    const model = ['Gemini 3.5 Flash-Lite', 'Gemini'].find(
+      (m) => candidates.includes(m) && !down.has(m),
+    );
+    if (!model) return;
+    const part = parts[i],
+      step = steps[i],
+      requests = step.requests || [];
+    const selected = [
+      ...new Set([
+        ...requests.map((r) => r.path).filter((n) => files.has(n)),
+        ...plan.rank(part, files),
+      ]),
+    ];
+    const pending = focusGroups(requirements(part.goal), { ...step, attempts: step.attempts + 1 });
+    const query = [
+      part.title,
+      (pending[0] || part.goal).slice(0, 450),
+      ...selected.slice(0, 3),
+    ].join(' ');
+    const job = draft(part, pending, selected, requests, step.reason || '', '');
+    const snapshot = new Map(files),
+      stats = {},
+      memory = recall?.(query);
+    const result = invoke(job.build, 0, query, stats, undefined, model).then(
+      (reply) => ({ reply }),
+      () => null,
+    );
+    queued = { i, job, model, snapshot, stats, memory, query, result };
+  }
   leader.state = 'Bezig';
   leader.start = Date.now();
   let improved = false;
@@ -336,30 +406,44 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
         ].join(' ');
         const rollback = [];
         try {
-          const reply = await invoke(
-            (model) => {
-              const compact = localModel(model);
-              const focus = { ...part, goal: part.title + '\n' + (pendingGroups[0] || part.goal) };
-              ({ shown, body } = context(files, selected, focus, requests, compact));
-              if (compact) return compactPrompt(focus, body, selected, feedback);
-              return prompt(
-                {
-                  ...part,
-                  goal:
-                    'Priority: ' +
-                    (pendingGroups[0] || part.goal) +
-                    '\nCover every item of that group together. Test each item explicitly. Reuse working behavior. Avoid repeating already proven groups.\nFull goal: ' +
-                    part.goal,
-                },
-                body,
-                selected.slice(0, 20),
-                feedback + '\n' + previousProposal.slice(0, 2200),
+          let reply;
+          if (queued?.i === i) {
+            const saved = queued;
+            queued = undefined;
+            const source = saved.job.source();
+            if (
+              source.shown &&
+              [...source.shown.keys()].every((n) => files.get(n) === saved.snapshot.get(n)) &&
+              saved.query === query &&
+              recall?.(query) === saved.memory
+            ) {
+              const value = await saved.result;
+              guard();
+              if (value && recall?.(query) === saved.memory) {
+                reply = value.reply;
+                ({ shown, body } = source);
+                leader.model = saved.model;
+                step.prepared = (step.prepared || 0) + 1;
+                Object.assign(step, {
+                  ...saved.stats,
+                  memoryChecks: (step.memoryChecks || 0) + (saved.stats.memoryChecks || 0),
+                });
+              }
+            } else {
+              await saved.result;
+              guard();
+            }
+          }
+          if (!reply) {
+            const job = draft(part, pendingGroups, selected, requests, feedback, previousProposal);
+            if (attempt === 0)
+              prepare(
+                order.slice(order.indexOf(i) + 1).find((n) => steps[n].state !== 'Getest'),
+                candidates[0],
               );
-            },
-            attempt,
-            query,
-            step,
-          );
+            reply = await invoke(job.build, attempt, query, step);
+            ({ shown, body } = job.source());
+          }
           previousProposal =
             'Previous proposed changes for correction (NOT applied): ' +
             JSON.stringify(reply).slice(0, 6500);
