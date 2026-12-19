@@ -3,6 +3,9 @@ const dir=process.env.UNIVERSE_DATA||p.join(process.env.LOCALAPPDATA,'AgentUnive
 fs.mkdirSync(cwd,{recursive:true})
 let token='/'+uuid(),url,last=Date.now(),resumePort=0
 const instance=p.join(dir,'universe-instance.json')
+const appVersion=fs.readFileSync(p.join(__dirname,'VERSIES.md'),'utf8').match(/^## (v[\d.]+)/m)?.[1]||''
+const handover=!!process.send&&process.argv.includes('--handover')
+let updating=false,requests=0
 if(!process.env.UNIVERSE_DATA){
  try{
  const active=JSON.parse(fs.readFileSync(instance))
@@ -15,12 +18,18 @@ if(!process.env.UNIVERSE_DATA){
   if(Number(here.port)<1024)throw e
   resumePort=Number(here.port);token=here.pathname
  }
+ if(handover&&process.ppid===active.pid){
+  const here=new URL(active.url)
+  if(Number(here.port)<1024)throw Error('Ongeldig adres')
+  resumePort=Number(here.port);token=here.pathname
+ }
  if(!resumePort){
  spawn('explorer.exe',[active.url],{windowsHide:false,detached:true,stdio:'ignore'}).unref()
  process.exit(0)
  }
  }
  }catch{}
+ if(handover&&!resumePort)throw Error('Venster kon niet worden overgenomen')
  try{
   const transfer=require('./learning-transfer.cjs').restore(dir)
   if(transfer==='kept-local-usage')console.warn('Nieuwe kennis ingelezen. De lokale verbruikscijfers zijn intussen veranderd en blijven behouden.')
@@ -214,9 +223,9 @@ const projects=require('./projects.cjs')({dir,base,chat,jobs,history,running,met
 const automaticHold=j=>j.state==='Gepauzeerd'&&!!j.pauseReason
 function pendingReset(){return allJobs().some(automaticHold)}
 async function resumeReady(){
- if(!pendingReset())return
+ if(updating||!pendingReset())return
  const q=await meter.check(25000)
- if(q.hold||!q.windows.length)return
+ if(updating||q.hold||!q.windows.length)return
  for(const j of jobs){
   if(!automaticHold(j)||Date.now()<(j.retryAfter||0)||running.has(j.id)||allJobs().find(t=>chat.rootId(t)===chat.rootId(j))?.id!==j.id)continue
   if(j.team.some(a=>a.state==='Fout')){j.state='Fout';delete j.pauseReason;save();continue}
@@ -226,7 +235,7 @@ async function resumeReady(){
 }
 function quotaTimer(){
  setInterval(()=>resumeReady().catch(e=>console.warn(e.message)),10000).unref()
- setInterval(()=>projects.pump(),3000).unref()
+ setInterval(()=>{if(!updating)projects.pump()},3000).unref()
  meter.check().catch(()=>{})
  setInterval(()=>{if(running.size||Date.now()-last<75000)meter.check(meter.active()?2000:running.size?12000:55000).catch(()=>{})},2500).unref()
 }
@@ -298,12 +307,38 @@ async function learningAction({key,limit,auto,items,codexOnce,id}){
 }
 const workshop=require('./workshop.cjs')({allJobs,base,chat,counters,localAI,dir,running,save})
 const devices=require('./device-sync.cjs').create({base,dir,allJobs,jobs,running,projects,save,vault})
+function updateBlock(){
+ if(process.env.UNIVERSE_DATA)return 'Open je gewone Universe om bij te werken.'
+ if(learning.busy())return 'Wacht tot de leerronde klaar is.'
+ if(running.size||projects.hasWork()||counters.report().active.length||jobs.some(j=>j.state==='Bezig'))return 'Er loopt nog een opdracht.'
+ if(setup.status().busy||devices.state().busy)return 'Wacht tot het koppelen of synchroniseren klaar is.'
+ if(requests>1)return 'Er worden nog wijzigingen opgeslagen.'
+ return ''
+}
+async function programUpdate(key,id,res){
+ const service=require('./program-updates.cjs')
+ const context={appVersion,generation,root:__dirname,blocked:updateBlock}
+ if(key!=='apply')return service.check(context,key)
+ const reason=updateBlock()
+ if(updating||reason)throw Error(reason||'Update al bezig.')
+ updating=true
+ try{
+  await service.install(context,id)
+  res.once('finish',()=>service.handover(server,url,()=>{updating=false}))
+  return {restarting:true,generation}
+ }catch(e){updating=false;throw e}
+}
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
  function send(d){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(d))}
  try{
  if(req.url==='/favicon.ico'&&req.method==='GET'){res.statusCode=204;return res.end()}
  if(req.headers.host!==url.host||!req.url.startsWith(token))throw Error('Geen toegang')
+ if(updating){res.statusCode=503;return send('Universe wordt bijgewerkt.')}
+ if(req.method==='POST'){
+  requests++
+  res.once('close',()=>requests--)
+ }
  last=Date.now()
  if(req.url===token+'/state'||req.url===token+'/atlas'||req.url===token+'/action')learning.sync()
  if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('<script>',()=>'<script>'+fs.readFileSync(p.join(__dirname,'eta.cjs'),'utf8')+'\n</script><script>').replace('</html>',()=>['network.html','constellation.html','memory.html','workspace.html','network-studio.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
@@ -333,7 +368,7 @@ const server=http.createServer(async(req,res)=>{
   const tag='"'+generation+'-'+stateRevision+'-'+atlas.revision+'-'+legacy+'-'+running.size+'"'
   res.setHeader('ETag',tag)
   if(req.headers['if-none-match']===tag){res.statusCode=304;return res.end()}
-  return send({...projects.state(),atlasRevision:atlas.revision,crew:fleet.prefs.all(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,standaloneReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
+  return send({...projects.state(),appVersion,generation,atlasRevision:atlas.revision,crew:fleet.prefs.all(),routing:routing.mode,routes:routing.modes,projectTools:true,mediaReady:true,chatReady:true,standaloneReady:true,meterReady:true,parallelReady:true,jobs:allJobs().map(j=>j.rootId?j:{...j,title:titles[j.id]||chat.name(j)}),roles,models,busy:[...running.keys()]})
  }
  if(req.url===token+'/models'){
  try{let d=await(await fetch(local+'tags',{signal:AbortSignal.timeout(1500)})).json();models.splice(models.indexOf('Claude')+providers.names.length,Infinity,...d.models.map(m=>'Ollama · '+m.name))}catch{models.splice(models.indexOf('Claude')+providers.names.length)}
@@ -347,6 +382,7 @@ const server=http.createServer(async(req,res)=>{
  let body='';req.setEncoding('utf8');for await(const s of req){body+=s;if(body.length>400000)throw Error('Te lang')}
  let {op,id,team,task,model,build,auto,limit,memory,attachments=[],items,key,approved,selection,scope,interview,intent,codexOnce}=JSON.parse(body),j=jobs.find(x=>x.id===id)||(op==='open'?history().find(x=>x.id===id):null)
  if(typeof task==='string'&&op!=='gemini'&&require('./vault.cjs').scrub(task)!==task)throw Error('Gebruik de koppeling in AI-netwerk voor sleutels. Verwijder de sleutel uit je bericht.')
+ if(op==='programUpdate')return send(await programUpdate(key,id,res))
  if(op==='respond'){
   if(!j||!allJobs().some(t=>t.id===j.id)||running.has(id)||allJobs().find(t=>chat.rootId(t)===chat.rootId(j))?.id!==j.id)throw Error('Open het meest recente bericht.')
   if(codexOnce)await meter.check(1500)
@@ -485,12 +521,13 @@ const server=http.createServer(async(req,res)=>{
  save();send(j.id)
  }catch(e){res.statusCode=400;send(e.message)}
 }).listen(resumePort,'127.0.0.1',()=>{
- if(!process.env.UNIVERSE_DATA)devices.start()
+ if(!process.env.UNIVERSE_DATA)devices.start(()=>!updating)
  try{learning.resume();learning.sync()}catch{console.warn('De vorige leerronde kon niet worden hervat.')}
  quotaTimer();url=new URL('http://127.0.0.1:'+server.address().port+token);console.log(url.href)
  if(!process.env.UNIVERSE_DATA){
  fs.writeFileSync(instance,JSON.stringify({pid:process.pid,url:url.href}))
  process.on('exit',()=>{try{if(JSON.parse(fs.readFileSync(instance)).pid===process.pid)fs.unlinkSync(instance)}catch{}})
+ if(handover)process.send({ready:true,generation})
  if(!resumePort)spawn('explorer.exe',[url.href],{windowsHide:false})
  }
  setInterval(()=>{if(!running.size&&!learning.busy()&&!setup.status().busy&&!projects.hasWork()&&!pendingReset()&&Date.now()-last>900000)process.exit()},30000)
