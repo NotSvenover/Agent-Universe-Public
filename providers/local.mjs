@@ -35,54 +35,81 @@ const repair = plan === 'studio-repair',
   write = plan === 'write',
   interview = plan === 'interview';
 const studio = plan?.type === 'studio-proposal';
-const structured = write || interview || repair || studio;
-const schema = studio
-  ? plan.schema
-  : repair
-    ? {
-        type: 'object',
-        properties: {
-          patches: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                file: { type: 'integer' },
-                edits: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    properties: {
-                      from: { type: 'integer' },
-                      to: { type: 'integer' },
-                      text: { type: 'string' },
+const self = plan === 'self-work' || plan === 'self-review';
+const structured = self || write || interview || repair || studio;
+const str = { type: 'string' },
+  num = { type: 'integer' },
+  bool = { type: 'boolean' };
+const array = (properties) => ({ type: 'array', items: { type: 'object', properties } });
+const selfSchema = {
+  type: 'object',
+  properties:
+    plan === 'self-work'
+      ? {
+          read: array({ path: str, line: num }),
+          edits: array({ path: str, start: num, end: num, code: str }),
+          test: str,
+          remaining: str,
+        }
+      : {
+          verified: bool,
+          safe: bool,
+          missing: str,
+          evidence: array({ group: num, assertion: str }),
+        },
+};
+const schema = self
+  ? selfSchema
+  : studio
+    ? plan.schema
+    : repair
+      ? {
+          type: 'object',
+          properties: {
+            patches: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  file: { type: 'integer' },
+                  edits: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        from: { type: 'integer' },
+                        to: { type: 'integer' },
+                        text: { type: 'string' },
+                      },
                     },
                   },
                 },
               },
             },
           },
-        },
-      }
-    : write
-      ? {
-          type: 'object',
-          properties: {
-            files: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  path: { type: 'string' },
-                  find: { type: 'string' },
-                  replace: { type: 'string' },
+        }
+      : write
+        ? {
+            type: 'object',
+            properties: {
+              files: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    path: { type: 'string' },
+                    find: { type: 'string' },
+                    replace: { type: 'string' },
+                  },
                 },
               },
+              summary: { type: 'string' },
             },
-            summary: { type: 'string' },
-          },
-        }
-      : { type: 'object', properties: { questions: { type: 'array', items: { type: 'string' } } } };
+          }
+        : {
+            type: 'object',
+            properties: { questions: { type: 'array', items: { type: 'string' } } },
+          };
 const grammar = structured
   ? await llama.createGrammarForJsonSchema(schema)
   : brief
@@ -106,7 +133,9 @@ const grammar = structured
           })
         : undefined;
 const request =
-  !patch && input.length > 11500 ? input.slice(0, 1750) + '\n[...]\n' + input.slice(-9600) : input;
+  !self && !patch && input.length > 11500
+    ? input.slice(0, 1750) + '\n[...]\n' + input.slice(-9600)
+    : input;
 const hint =
   patch || structured || brief
     ? ''
@@ -115,24 +144,28 @@ const hint =
       : ' Geef een helder, inhoudelijk antwoord met concrete details waar relevant.';
 const result = await session.prompt(request + hint + (key === 'qwen' ? ' /no_think' : ''), {
   grammar,
-  budgets: brief || studio ? { thoughtTokens: 40 } : undefined,
-  maxTokens: studio
-    ? 1300
-    : repair
-      ? 1100
-      : write
-        ? 2900
-        : brief
-          ? key === 'deepseek'
-            ? 230
-            : 150
-          : patch
-            ? 1800
-            : plan
-              ? 220
-              : key === 'deepseek'
-                ? 1800
-                : 900,
+  budgets: self || brief || studio ? { thoughtTokens: 40 } : undefined,
+  maxTokens: self
+    ? plan === 'self-review'
+      ? 500
+      : 1200
+    : studio
+      ? 1300
+      : repair
+        ? 1100
+        : write
+          ? 2900
+          : brief
+            ? key === 'deepseek'
+              ? 230
+              : 150
+            : patch
+              ? 1800
+              : plan
+                ? 220
+                : key === 'deepseek'
+                  ? 1800
+                  : 900,
   temperature: 0.1,
 });
 console.log(

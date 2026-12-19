@@ -136,3 +136,23 @@ test('Hervatten haalt nieuw geheugen op voor iedere poging en beoordeling zonder
     assert.ok(prompt.includes('learned-' + (i + 1) + '\n'));
   }
 });
+
+test('Compacte aanvragen behouden het relevante midden en exacte regelnummers', () => {
+  const { context, compactPrompt } = require('../src/ai/self-work.cjs');
+  const name = 'src/test.cjs';
+  const lines = Array.from(
+    { length: 4000 },
+    (_, i) => 'const unrelated' + i + ' = "an implementation detail";',
+  );
+  lines[2000] = 'function calculateRegressionCoverage(){';
+  const files = new Map([[name, { text: lines.join('\n') }]]);
+  const part = { title: 'REGRESSION', goal: 'calculate regression coverage' };
+  const x = context(files, [name], part, [], true);
+  assert.ok(x.shown.get(name).has(2001));
+  const prompt = compactPrompt(part, x.body, [name], '');
+  assert.match(prompt, /2001: function calculateRegressionCoverage/);
+  assert.ok(prompt.length < 8000);
+  const requested = context(files, [name], part, [{ path: name, line: 3420 }], true);
+  assert.ok(requested.shown.get(name).has(3420));
+  assert.ok(!requested.shown.get(name).has(2001));
+});

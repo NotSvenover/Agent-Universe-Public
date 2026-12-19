@@ -300,3 +300,34 @@ test('Een lege selectie gaat zonder Codex door naar nieuwe bronnen en kan stoppe
     await tick();
   }
 });
+
+test('Uitbreidingen van softwareonderwerpen sturen geen losse dubbelzinnige termen naar Wikipedia', async () => {
+  const calls = [];
+  const get = async (url) => {
+    calls.push(url);
+    return {
+      tree: [],
+      pages: [
+        { title: 'Blade Runner', key: 'Blade_Runner' },
+        { title: 'Miss Universe runners-up', key: 'Miss_Universe' },
+      ],
+    };
+  };
+  for (const turn of [1, 2, 3, 4, 5, 10, 20])
+    assert.deepEqual(
+      await focus.follow(['AI agent orchestration'], [], signal, new Set(), turn, get),
+      [],
+    );
+  assert.ok(!calls.some((u) => u.includes('wikipedia.org')));
+  for (const [term, title] of [
+    ['AI agent orchestration', 'Blade Runner'],
+    ['context management', 'Management information system'],
+    ['automated testing', 'Genetic testing'],
+    ['self-correcting AI agents', 'LEGO Agents'],
+  ])
+    assert.equal(focus.suitable(term, { area: 'Wikipedia', title, term: title }), false);
+  assert.ok(
+    focus.suitable('Regression testing', { area: 'Wikipedia', title: 'Regression testing' }),
+  );
+  assert.ok(focus.suitable('Fotografie', { area: 'Wikipedia', title: 'Digitale fotografie' }));
+});

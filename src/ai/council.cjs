@@ -377,21 +377,24 @@ function create({
       if (j.withoutCodex && codex(a.model)) throw Error('Codex uitgesloten voor deze opdracht.');
       const model = a.model,
         external = /^(Gemini|Gemma .* · Google|OpenRouter · )/.test(model);
-      const limit = write
-        ? 2400000
-        : c.mode === 'quick' && a.stage === 1 && !isLocal(model)
-          ? 12000
-          : a.stage === 1
-            ? isLocal(model)
-              ? 185000
-              : external
-                ? 32000
-                : 108000
-            : external
-              ? studioPolicy?.work && (j.task.length > 8000 || input.length > 18000)
-                ? 150000
-                : 75000
-              : 210000;
+      const limit =
+        plan === 'self-work' || plan === 'self-review'
+          ? 90000
+          : write
+            ? 2400000
+            : c.mode === 'quick' && a.stage === 1 && !isLocal(model)
+              ? 12000
+              : a.stage === 1
+                ? isLocal(model)
+                  ? 185000
+                  : external
+                    ? 32000
+                    : 108000
+                : external
+                  ? studioPolicy?.work && (j.task.length > 8000 || input.length > 18000)
+                    ? 150000
+                    : 75000
+                  : 210000;
       const timeout = AbortSignal.timeout(limit),
         stop = new AbortController();
       if (codex(model)) {
@@ -497,7 +500,16 @@ function create({
             fleet.prefs.read(root).access !== 'read' &&
             (fleet.prefs.read(root).access !== 'ask' || j.approved),
           recall: (query) => remember?.(j, query),
-          ask: (model, input) => invoke({ ...leader, model }, input),
+          ask: (model, input) =>
+            invoke(
+              { ...leader, model },
+              input,
+              isLocal(model)
+                ? input.startsWith('Independent code review.')
+                  ? 'self-review'
+                  : 'self-work'
+                : false,
+            ),
         });
         if (!live()) return;
         leader.result = result;
