@@ -28,13 +28,13 @@ Dubbelklik op **Start Universe.cmd**. Laat het geminimaliseerde venster open. De
 2. Kies bij de eerste start **Nu downloaden** of **Later**. De zes lokale modellen vragen samen ongeveer 19,4 GiB. Met **Later** sla je de download over. Je kunt later via **AI instellen** op elk moment de ontbrekende bestanden ophalen.
 3. Klik op **Opslaan en verder**. Open de dienst die je wilt koppelen en volg de stappen hieronder. Kies na het aanmelden **Modellen vernieuwen** en daarna **Klaar**.
 
-| Dienst | Wat je in Universe doet |
-| --- | --- |
-| ChatGPT | Installeer indien nodig de onderdelen voor Codex en kies **Aanmelden in de browser**. Je account moet toegang hebben tot Codex. |
-| Google Gemini | Open [Google AI Studio](https://aistudio.google.com/apikey). Gebruik een eigen project met gratis toegang zonder betaalde facturering. Plak je sleutel in het beveiligde veld en kies **Sleutel controleren en opslaan**. |
-| GitHub Copilot | Installeer zo nodig de onderdelen en rond de [GitHub-aanmelding](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) in je browser af. |
-| Claude | Installeer [Claude Code](https://code.claude.com/docs/en/setup) zo nodig via WinGet en kies **Aanmelden bij Claude**. Een geschikte Claude-aanmelding is vereist. |
-| OpenRouter of Ollama | Deze extra opties blijven beschikbaar onder **AI-netwerk → Koppelingen**. |
+| Dienst               | Wat je in Universe doet                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ChatGPT              | Installeer indien nodig de onderdelen voor Codex en kies **Aanmelden in de browser**. Je account moet toegang hebben tot Codex.                                                                                           |
+| Google Gemini        | Open [Google AI Studio](https://aistudio.google.com/apikey). Gebruik een eigen project met gratis toegang zonder betaalde facturering. Plak je sleutel in het beveiligde veld en kies **Sleutel controleren en opslaan**. |
+| GitHub Copilot       | Installeer zo nodig de onderdelen en rond de [GitHub-aanmelding](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) in je browser af.                                    |
+| Claude               | Installeer [Claude Code](https://code.claude.com/docs/en/setup) zo nodig via WinGet en kies **Aanmelden bij Claude**. Een geschikte Claude-aanmelding is vereist.                                                         |
+| OpenRouter of Ollama | Deze extra opties blijven beschikbaar onder **AI-netwerk → Koppelingen**.                                                                                                                                                 |
 
 Via **AI instellen → Keuzes wijzigen** kun je diensten uitzetten. Dat verwijdert de bestaande aanmeldingen niet. Kijk bij **AI-netwerk → Team** welke modellen kunnen meewerken. De modellen die een dienst meldt, kunnen meer varianten omvatten dan je met je account of huidige tegoed kunt gebruiken.
 
@@ -174,11 +174,17 @@ Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vand
 
 1. Open je wereld in Studio en zet de [MCP-server van Studio](https://create.roblox.com/docs/studio/mcp) aan via **Assistant → … → Manage MCP Servers → Enable Studio as MCP server**.
 2. Open een losse chat of een projectgesprek in Universe. Klik op **Studio → Verbinden**. Met één open wereld gaat dit automatisch. Bij meerdere vensters kies je de juiste wereld. Boven het tekstvak zie je waar je werkt.
-3. Typ je opdracht in hetzelfde tekstvak. Probeer eerst *Welke objecten staan in Workspace?* en daarna in een testwereld *Bouw een blauw platform van 12 bij 1 bij 8 op positie 2, 6, 1.* Met **Ontkoppelen** maak je van dit gesprek weer een gewone chat.
+3. Typ je opdracht in hetzelfde tekstvak. Probeer eerst _Welke objecten staan in Workspace?_ en daarna in een testwereld _Bouw een blauw platform van 12 bij 1 bij 8 op positie 2, 6, 1._ Met **Ontkoppelen** maak je van dit gesprek weer een gewone chat.
 
 Universe gebruikt je normale teamkeuze en verbruikslimieten. Online AI’s kunnen bij een opdracht relevante namen, spelgegevens en scriptfragmenten ontvangen. Kies vooraf **Lokaal** als je de verwerking op je pc wilt houden. De verbinding geldt voor één gesprek en blijft bij F5 behouden. Verbind opnieuw na het herstarten van de server.
 
-Universe mag de wereld lezen en op je verzoek eenvoudige onderdelen toevoegen met een vast bouwscript. Voor andere wijzigingen zoals scripts bewerken, vrije code uitvoeren, verwijderen en publiceren krijg je de actie in de chat te zien. Je kunt één keer toestemming geven of weigeren. Na 90 seconden verloopt het verzoek. De beschikbare handelingen hangen af van je Studio-versie. Controleer bij een onderbreking in Studio of de wijziging al is uitgevoerd.
+**Direct uitvoeren** staat bij een nieuwe installatie uit. Open **Studio** om de stand voor deze pc te kiezen. Bij een gekoppeld gesprek vind je de instelling ook naast de naam van de wereld.
+
+- **Voorbeeld** toont code en scriptwijzigingen vóór uitvoering. Je hebt 90 seconden om de stap te accepteren of te weigeren. Bij een eenvoudig, expliciet bouwverzoek kan Universe zelf onderdelen plaatsen.
+- **Direct** laat Universe ook gamescripts aanpassen en door een model geschreven Luau uitvoeren in de gekoppelde wereld. Die code kan bestaande inhoud veranderen of verwijderen. Bewaar een kopie van belangrijk werk. Wil je één wijziging vooraf bekijken, schrijf dan bijvoorbeeld _Bouw de brug pas na mijn akkoord_.
+- Bij een gewone vraag blijft Studio ongewijzigd. Een bouwopdracht kan uit meerdere stappen bestaan. In de chat zie je per stap wat Studio teruggaf en welke controle volgde. Na een onderbreking kun je de wereld controleren. Universe probeert een onzekere schrijfactie niet vanzelf opnieuw. Het teruglezen van de wereld zegt nog niets over de speelbaarheid.
+
+De adviseurs hebben bij een bewerkopdracht samen 12 seconden met een online uitvoerder of 24 seconden met een lokale uitvoerder. Uitvoeren en controleren kosten extra tijd. Per Studio-bericht zijn er maximaal 12 uitvoerstappen en 32 modelaanroepen voor de uitvoerder. Daarna blijven de stappen zichtbaar en kun je gericht verdergaan. De beschikbaarheid en limieten van de gekozen AI’s blijven gelden.
 
 In **Brein** zie je de huidige stap en de actieve rollen. Een draaiende ring markeert de agent die werkt. Stippellijnen verbinden gelijktijdige bijdragen en lichtsporen tonen de overdracht aan de agent die antwoordt. Een agent zonder eigen kennispunten krijgt tijdelijk een icoon.
 
