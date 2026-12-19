@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.1
+
+- Bij een mislukte bewerking krijgt Universe de ontbrekende regels, de vorige poging en de precieze syntaxisfout. Open onderdelen krijgen een tweede ronde.
+
 ## v0.50.0
 
 - Grote opdrachten om Universe aan te passen krijgen een lijst met onderdelen. Universe zoekt bij elk onderdeel bijpassende broncode en controleert voorgestelde wijzigingen in een aparte kopie.

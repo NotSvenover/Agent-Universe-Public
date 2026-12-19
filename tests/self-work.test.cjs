@@ -27,7 +27,7 @@ test('Alleen gelezen regels mogen wijzigen en overlappende wijzigingen falen', (
   assert.equal(check.patch(files, [e], shown)[0].text, 'const a=3;\nconst b=1;');
   assert.throws(() => check.patch(files, [e, e], shown));
   assert.throws(() => check.patch(files, [{ ...e, end: 2 }], shown));
-  assert.throws(() => check.patch(files, [{ ...e, code: 'const =' }], shown));
+  assert.throws(() => check.patch(files, [{ ...e, code: 'const =' }], shown), /a\.cjs:1/);
 });
 test('Een groen testresultaat zonder bewijs voor alle doelen blijft open', async (t) => {
   const fs = require('node:fs'),
