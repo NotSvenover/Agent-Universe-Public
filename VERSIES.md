@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.42.0
+
+- De Codex-meter trekt overschrijdingen af van het volgende dagbudget en laat zien hoe het totaal is opgebouwd.
+- In **Verbeteren** kun je Codex voor één hele ronde uitsluiten. De keuze blijft bij verversen en hervatten bewaard. Aanroepen worden per aanbieder geteld.
+- Als de vaste bronnen al bekeken zijn, kan algemeen onderzoek doorgaan met nieuwe documentatie van Roblox, MDN en React Native.
+
 ## v0.41.0
 
 - **Nieuwe chat** werkt zonder project. AI’s koppel je via **AI-netwerk → Koppelingen**.
