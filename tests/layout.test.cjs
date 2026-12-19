@@ -9,7 +9,15 @@ const page = require('../src/core/page.cjs');
 test('The local page assembles all UI modules in dependency order', () => {
   const html = page.render();
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.equal(scripts.length, 11);
+  assert.equal(scripts.length, 12);
+  const intent = scripts.findIndex(([, s]) => s.includes('window.projectEdit = projectEdit'));
+  const chat = scripts.findIndex(([, s]) => s.includes('function wantsChanges('));
+  assert.ok(intent >= 0 && chat > intent);
+  const context = { window: {} };
+  vm.runInNewContext(scripts[intent][1], context);
+  assert.equal(context.window.projectEdit('Maak een scherm dat niet flitst.'), true);
+  assert.equal(context.window.projectEdit('Hoe maak ik dat scherm?'), false);
+  assert.equal((html.match(/id="rbDirect"/g) || []).length, 1);
   assert.equal((html.match(/id="rbWindow"/g) || []).length, 1);
   assert.equal((html.match(/id="uvStart"/g) || []).length, 1);
   for (const [, body] of scripts) new vm.Script(body);
