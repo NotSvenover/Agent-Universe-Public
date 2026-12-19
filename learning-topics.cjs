@@ -125,6 +125,33 @@ async function wiki(topic,signal,get){
  }
  return []
 }
+// Extend general learning from the same public indexes as a focused round. Prefer
+// guides and examples over low-level reference entries, then alternate domains.
+async function expand(catalog,seen,signal,get=request){
+ const known=new Set([...catalog.map(s=>s.key),...seen]),failed=[]
+ const lists=await Promise.all(Object.keys(indexes).map(async area=>{
+  let pages
+  try{pages=convert(area,await get(indexes[area][0],signal))}
+  catch{failed.push(area);return []}
+  const grade=s=>{
+   if(/\/(?:tutorials|guides|learn|scripting|ui|performance-optimization|design|studio|players|input|education|animation)\//i.test(s.url))return 0
+   if(/accessib|animation|navigation|layout|performance|storage|testing|image|cache|control|font|component|gesture|loading|grid|flexbox|render/i.test(s.title))return 1
+   return 2
+  }
+  return pages.filter(s=>!known.has(s.key)&&!/(?:^|\b)(?:deprecated|changelog|release notes|obsolete|glossary|readme)(?:\b|$)/i.test(s.title))
+   .sort((a,b)=>grade(a)-grade(b)||a.key.localeCompare(b.key))
+ }))
+ signal.throwIfAborted()
+ const queue=[]
+ for(let i=0;i<Math.max(...lists.map(l=>l.length))&&queue.length<2400;i++){
+  for(const list of lists){
+   const item=list[i]
+   if(!item||known.has(item.key))continue
+   known.add(item.key);queue.push(item)
+  }
+ }
+ return {queue,failed}
+}
 async function plan(terms,catalog,signal,get=request){
  const areas=new Set()
  for(const text of terms){
@@ -159,4 +186,4 @@ async function article(src,signal){
  const page=await request(src.url.replace('/wiki/','/api/rest_v1/page/summary/'),signal)
  return page.type==='standard'?page.extract||'':''
 }
-module.exports={parse,plan,article,rank,source,valid}
+module.exports={parse,plan,article,rank,source,valid,expand}
