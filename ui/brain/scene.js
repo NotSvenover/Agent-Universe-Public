@@ -1055,6 +1055,20 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     pins.push(g);
     tag(g, regions, dim && !hi);
   }
+  function iconPriority(g, selected, senders, now) {
+    if (g.id === selected) return 1000;
+    if (g.busy) return 900;
+    if (senders.has(g.id)) return 850;
+    const coreRole = ['Manager', 'Developer', 'Assistent', 'Assistant'].indexOf(g.id);
+    if (coreRole >= 0) return 800 - coreRole;
+    const last = Number(g.work?.[0]?.at || 0);
+    const recent = Math.max(0, 1 - Math.max(0, now - last) / 3600000);
+    return (
+      100 * recent +
+      Math.min(30, Math.log2(1 + (g.work?.length || 0)) * 4) +
+      Math.min(20, Math.log2(1 + g.count) * 2)
+    );
+  }
   function renderItems(now) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -1067,27 +1081,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     hud = [];
     pins = [];
     const senders = new Set(opt.links ? links.flatMap((l) => l.roles || []) : []);
-    const priority = [
-      'Manager',
-      'Developer',
-      'Assistent',
-      'Assistant',
-      'Onderzoeker',
-      'Designer',
-      'Tester',
-      'Analist',
-    ];
-    const score = (g) =>
-      g.id === role
-        ? 1000
-        : g.busy
-          ? 900
-          : senders.has(g.id)
-            ? 850
-            : priority.includes(g.id)
-              ? 800 - priority.indexOf(g.id)
-              : Math.min(700, g.count + (g.work?.length || 0));
     const capacity = clamp(Math.floor(((rightEdge - leftEdge) * height) / 105000) + 3, 3, 10);
+    const clock = Date.now();
+    const score = (g) => iconPriority(g, role, senders, clock);
     for (const g of agents) {
       const [x, y, z] = agentPosition(g);
       Object.assign(g, { x, y, z, shown: 0, hits: 0, busy: active.has(g.id) });
@@ -1116,6 +1112,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         (g) =>
           g.busy ||
           senders.has(g.id) ||
+          role === g.id ||
           !participants.some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38),
       )
       .sort((a, b) => score(b) - score(a))
