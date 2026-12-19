@@ -113,3 +113,33 @@ test('Een vertraagde Google-dienst gaat tijdelijk uit en blokkeert geen andere m
   counters.success(model);
   assert.equal(get().reason, '');
 });
+
+test('Alleen Gemini zelfupdates vragen JSON aan', async (t) => {
+  const counters = fixture(t);
+  for (const [model, input, json] of [
+    ['Gemini', 'Independent code review. Original goal:', true],
+    ['Gemini', 'Hoi', false],
+    ['Gemma 4 26B · Google', 'Independent code review. Original goal:', false],
+  ]) {
+    await google.generate({
+      model,
+      input,
+      key: 'test',
+      images: [],
+      counters,
+      request: async (_, params) => {
+        assert.equal(
+          JSON.parse(params.body).generationConfig?.responseMimeType,
+          json ? 'application/json' : undefined,
+        );
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [{ content: { parts: [{ text: '{}' }] } }],
+            usageMetadata: { promptTokenCount: 2, totalTokenCount: 3 },
+          }),
+        };
+      },
+    });
+  }
+});

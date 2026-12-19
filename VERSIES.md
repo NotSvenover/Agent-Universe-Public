@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.10
+
+- Gemini kan tijdens een Codex-zelfupdate een tweede voorstel voorbereiden. De controles blijven opeenvolgend.
+- Typ /tools in een gesprek om lokale uitbreidingen te controleren. /context7 stuurt de ingevoerde zoekvraag naar Context7.
+
 ## v0.50.9
 
 - Zelfupdates herkennen een JSON-antwoord na een voortgangsbericht. Nieuwe pogingen wisselen van model en aandachtspunt als een onderdeel vastloopt.

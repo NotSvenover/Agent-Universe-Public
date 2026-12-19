@@ -42,7 +42,10 @@ function stage(dir, id) {
 function patch(files, edits, shown) {
   if (!Array.isArray(edits) || edits.length > 16) throw Error('Invalid edits array');
   const groups = new Map();
-  for (const e of edits) {
+  for (const entry of edits) {
+    // Normalize only decimal line numbers. Range and visibility checks still apply.
+    const line = (n) => (typeof n === 'string' && /^[1-9]\d{0,6}$/.test(n) ? Number(n) : n);
+    const e = { ...entry, start: line(entry?.start), end: line(entry?.end) };
     const name = e.path;
     if (
       !files.has(name) ||

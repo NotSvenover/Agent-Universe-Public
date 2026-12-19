@@ -47,7 +47,15 @@ async function generate({ model, input, images, key, counters, signal, request =
       method: 'POST',
       redirect: 'error',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ parts }] }),
+      body: JSON.stringify({
+        contents: [{ parts }],
+        ...(/^gemini-/.test(variant) &&
+        /^(Implement this part of a larger Agent Universe request|Independent code review\. Original goal:)/.test(
+          input,
+        )
+          ? { generationConfig: { responseMimeType: 'application/json' } }
+          : {}),
+      }),
       signal,
     },
   ).catch((e) => {
