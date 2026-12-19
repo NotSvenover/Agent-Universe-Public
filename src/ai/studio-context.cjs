@@ -20,9 +20,20 @@ function focus(scripts, task, report, checks, reason, compile, visible = new Map
     const lines = text.split('\n');
     const key = path.split('.').at(-1);
     const markers = new Set();
-    for (const hit of [errors.join(' '), task, reason, evidence]
-      .join('\n')
-      .matchAll(/\b(?:lines?|regel(?:s)?)\s+(\d{1,5}(?:\s*(?:,|en|and|&|-)\s*\d{1,5})*)\b/gi)) {
+    const hints = [errors.join(' '), task, reason, evidence].join('\n');
+    // Keep an explicit range together, e.g. "regel 41 tot en met 53".
+    for (const [, start, end] of hints.matchAll(
+      /\b(?:lines?|regels?)\s+(\d{1,5})\s*(?:to|through|tot(?: en met)?|t\/m|[-–])\s*(\d{1,5})\b/gi,
+    )) {
+      const a = Number(start),
+        b = Number(end);
+      markers.add(a);
+      markers.add(b);
+      if (b - a <= 80) for (let k = a + 1; k < b; k++) markers.add(k);
+    }
+    for (const hit of hints.matchAll(
+      /\b(?:lines?|regel(?:s)?)\s+(\d{1,5}(?:\s*(?:,|en|and|&|-)\s*\d{1,5})*)\b/gi,
+    )) {
       for (const value of hit[1].match(/\d+/g)) markers.add(Number(value));
     }
     for (const m of evidence.matchAll(/:(\d{1,5}):/g)) markers.add(Number(m[1]));

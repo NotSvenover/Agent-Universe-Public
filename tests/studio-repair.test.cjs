@@ -128,3 +128,24 @@ test('a compact compiler hint picks the error neighbourhood before matches from 
   assert.match(short, /359\|/);
   assert.match(short, /361\|/);
 });
+
+test('Dutch and English line ranges cover the whole named block without renumbering', () => {
+  const text = Array.from({ length: 710 }, (_, i) => '-- ' + i).join('\n');
+  for (const task of [
+    'regel 433 tot en met 442',
+    'regels 433 t/m 442',
+    'lines 433-442',
+    'lines 433 through 442',
+  ]) {
+    const visible = new Map();
+    prompt({
+      task,
+      compact: true,
+      visible,
+      scripts: [{ path: 'ServerScriptService.Demo', text }],
+      checks: [],
+      report: [],
+    });
+    for (let n = 433; n <= 442; n++) assert.ok(visible.get(1).has(n), task + ' at ' + n);
+  }
+});
