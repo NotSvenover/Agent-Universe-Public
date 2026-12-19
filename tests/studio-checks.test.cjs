@@ -36,11 +36,15 @@ test('a session observes input in the test player, not in edit, and static check
   assert.match(next.program, /IsStudio.*IsClient.*IsRunning/);
   assert.doesNotMatch(next.program, /__CASES__|\.Source|loadstring/);
   assert.deepEqual(
-    first.summarize({ output: 'UV_CHECKS=[true,false]', errors: [] }).map((c) => c.pass),
+    first
+      .summarize({ output: 'UV_CHECKS=[true,false] UV_OFFSETS=[-1,15]', errors: [] })
+      .map((c) => c.pass),
     [false, true, false, true],
   );
   assert.deepEqual(
-    next.summarize({ output: 'UV_CHECKS=[true,true]', errors: ['error'] }).map((c) => c.pass),
+    next
+      .summarize({ output: 'UV_CHECKS=[true,true] UV_OFFSETS=[-1,4]', errors: ['error'] })
+      .map((c) => c.pass),
     [true, true, true, false],
   );
   assert.throws(() => next.summarize({ output: 'ok', errors: [] }));
@@ -69,4 +73,19 @@ test('embedded labels remain data in a double-quoted JSON literal', () => {
   assert.doesNotMatch(program, /bad\(\)/);
   const literal = program.match(/local cases = json:JSONDecode\((.+)\)/)[1];
   assert.equal(JSON.parse(JSON.parse(literal))[1].text, text);
+});
+
+test('a remote state cannot make a rejected player move pass, even on a moving platform', () => {
+  const plan = build(setup(event).checks, []);
+  assert.match(plan.program, /anchor\.CFrame \* offset/);
+  assert.ok(plan.program.indexOf('if offsets[i] > 40') < plan.program.indexOf('input:FireServer'));
+  const at = (distances) =>
+    plan.summarize({ output: 'UV_CHECKS=[true,true] UV_OFFSETS=' + distances, errors: [] })[1];
+  assert.equal(at('[-1,11]').pass, true);
+  assert.equal(at('[-1,178]').pass, false);
+  assert.match(at('[-1,178]').detail, /17,8 studs/);
+  assert.equal(at('[-1,-1]').positionCheck, true);
+  assert.throws(() => at('[-1]'), /positiecontrole/);
+  assert.throws(() => at('[-1,-99]'), /positiecontrole/);
+  assert.throws(() => at(''), /positiecontrole/);
 });
