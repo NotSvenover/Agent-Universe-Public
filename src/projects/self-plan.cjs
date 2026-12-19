@@ -84,6 +84,14 @@ function rank({ title, goal }, files) {
   const terms = [...new Set(title.toLowerCase().match(/[a-z]{5,}/g) || [])];
   for (const [name, file] of files) {
     let score = 0;
+    if (
+      /\.css$/i.test(name) &&
+      !/css|stylesheet|styling|theme|layout|typography|kleur/i.test(title)
+    )
+      score -= 65;
+    if (/live brain|visualization/i.test(title) && /ui\/brain\/(scene|memory)\.js$/.test(name))
+      score += 75;
+    if (/duplicate|dedup/i.test(title) && name === 'src/learning/duplicate.cjs') score += 160;
     const short = name.replace(/^(src|ui)\//, '').replace(/\.\w+$/, '');
     for (const [regex, list] of topics) {
       const i = list.split(' ').indexOf(short);
