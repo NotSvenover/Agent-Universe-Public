@@ -13,7 +13,7 @@ test('Live launcher selects the owner and only reads the status of the expected 
   assert.equal(u,url+'/action')
   assert.equal(opts.redirect,'error')
   assert.deepEqual(JSON.parse(opts.body),{op:'learning',key:'status'})
-  return {ok:true,json:async()=>({phase:'Live',id:round.id})}
+  return {ok:true,json:async()=>({phase:'Live',id:round.id,running:true})}
  }
  save(dir,'universe-instance.json',{pid:process.pid,url})
  assert.equal(await address(dir,request),url+'#verbeteren')
@@ -21,6 +21,8 @@ test('Live launcher selects the owner and only reads the status of the expected 
  session.persist(round,{checked:0,added:0,failed:0})
  save(child,'universe-instance.json',{pid:process.pid,url})
  assert.equal(await address(dir,request),url+'#live-verbeteren')
+ const primary=async()=>({ok:true,json:async()=>({phase:'Live',id:round.id,running:true,external:true})})
+ assert.equal(await address(dir,primary),url+'#verbeteren')
  const state={...round,external:true,running:true,phase:'Live',added:9}
  const report=async()=>({ok:true,json:async()=>({...state,active:['Tester · Lokaal'],phase:'Bronnen lezen en beoordelen',added:10,url,codexOnce:true})})
  const detail=await describe(dir,state,report)
