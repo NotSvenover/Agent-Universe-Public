@@ -134,6 +134,7 @@ const allJobs = () => projects.visible();
 const parallel = require('../ai/parallel.cjs');
 const eta = require('../usage/eta.cjs');
 const generation = uuid();
+const loaded = require('./program-updates.cjs').signature(APP_ROOT);
 let stateRevision = 0;
 const previousJobs = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '[]';
 const cleanJobs = geminiKey
@@ -840,7 +841,7 @@ function updateBlock() {
 }
 async function programUpdate(key, id, res) {
   const service = require('./program-updates.cjs');
-  const context = { appVersion, generation, root: APP_ROOT, blocked: updateBlock };
+  const context = { appVersion, generation, loaded, root: APP_ROOT, blocked: updateBlock };
   if (process.env.UNIVERSE_DATA && key !== 'apply')
     return { appVersion, generation, blocked: updateBlock(), pending: false };
   if (key !== 'apply') return service.check(context, key);
@@ -882,6 +883,7 @@ const server = http
       }
       if (req.headers.host !== url.host || !req.url.startsWith(token)) throw Error('Geen toegang');
       if (updating) {
+        res.setHeader('Connection', 'close');
         res.statusCode = 503;
         return send('Universe wordt bijgewerkt.');
       }

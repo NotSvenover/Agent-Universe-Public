@@ -61,7 +61,11 @@
       state.zip && state.pending
         ? 'Universe maakt een reservekopie van de gewijzigde programmabestanden. Je gesprekken en kennis blijven bewaard.'
         : 'Je gesprekken en kennis blijven bewaard. Na je klik laadt dit tabblad de nieuwe versie.';
-    apply.textContent = restart ? 'Nieuwe versie laden' : 'Bijwerken en herstarten';
+    apply.textContent = state.target?.startsWith('local-code-')
+      ? 'Lokale wijzigingen laden'
+      : restart
+        ? 'Nieuwe versie laden'
+        : 'Bijwerken en herstarten';
     apply.hidden = !state.pending;
     apply.disabled = !!reason || checking;
     check.disabled = checking;
@@ -173,5 +177,15 @@
     },
     { once: true },
   );
+  let lastEdit;
+  window.addEventListener('universe:state', () => {
+    const id = jobs.find(
+      (j) => j.selfEdit && j.state === 'Klaar' && j.council?.changed?.length,
+    )?.id;
+    if (id && id !== lastEdit && !applying && !checking) {
+      lastEdit = id;
+      probe('status');
+    }
+  });
   if (routeSettings?.appVersion) probe('auto');
 })();

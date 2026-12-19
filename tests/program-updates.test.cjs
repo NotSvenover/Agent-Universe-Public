@@ -135,3 +135,21 @@ test('ZIP updates verify the selected commit and skip locally edited files', asy
   assert.equal(fs.readFileSync(path.join(root, 'custom.cjs'), 'utf8'), 'my own version');
   assert.equal(fs.readFileSync(path.join(root, 'Projecten', 'example.cjs'), 'utf8'), old);
 });
+
+test('Zelfde versie met gewijzigde broncode kan lokaal worden geladen zonder GitHub', async (t) => {
+  const { ctx, calls } = fixture(t);
+  const name = path.join(ctx.root, 'src', 'code.cjs');
+  fs.mkdirSync(path.dirname(name));
+  fs.writeFileSync(name, 'a');
+  ctx.loaded = updates.signature(ctx.root);
+  fs.writeFileSync(name, 'b');
+  const r = await updates.check(ctx, 'auto');
+  assert.equal(r.pending, true);
+  assert.match(r.target, /^local-code-/);
+  await updates.install(ctx, r.target);
+  fs.writeFileSync(name, 'c');
+  await assert.rejects(updates.install(ctx, r.target));
+  ctx.loaded = updates.signature(ctx.root);
+  assert.equal((await updates.check(ctx)).pending, false);
+  assert.equal(calls.length, 0);
+});
