@@ -174,3 +174,47 @@ test('Een enkel JSON-resultaat na voortgangstekst blijft bruikbaar, dubbelzinnig
   ])
     assert.throws(() => parse(body));
 });
+
+test('Codex en Gemini bereiden twee onderdelen tegelijk voor, tests lopen in volgorde', async (t) => {
+  const fs = require('node:fs'),
+    path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'parallel-work-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const j = {
+    id: require('node:crypto').randomUUID(),
+    task: '1. MEMORY SEARCH\nImprove memory\n2. UI DESIGN\nCheck layout',
+    council: {},
+    team: [{}],
+    codexAssist: true,
+  };
+  let active = 0,
+    peak = 0,
+    running = 0;
+  t.mock.method(check, 'runTests', async () => {
+    assert.equal(running++, 0);
+    await new Promise((r) => setImmediate(r));
+    running--;
+    return 1;
+  });
+  await assert.rejects(
+    require('../src/ai/self-work.cjs').run({
+      j,
+      dir,
+      models: ['gpt-6.3-astra', 'Gemini'],
+      signal: new AbortController().signal,
+      allowed: () => true,
+      save() {},
+      ask: async (m, input) => {
+        peak = Math.max(peak, ++active);
+        await new Promise((r) => setImmediate(r));
+        active--;
+        return input.startsWith('Independent')
+          ? '{"safe":false,"verified":false,"missing":"missing"}'
+          : '{"edits":[],"remaining":"","test":"probe"}';
+      },
+    }),
+    /0\/2/,
+  );
+  assert.equal(peak, 2);
+  assert.ok(j.council.steps[1].prepared > 0);
+});
