@@ -68,5 +68,10 @@ module.exports=function(dir,files,ready,connected=()=>false){
   return {geminiUsage:geminiUsage(),start:db.start,rows,tokens:rows.reduce((n,r)=>n+(r.tokens||0),0),measured:rows.reduce((n,r)=>n+(r.measured||0),0),total:rows.reduce((n,r)=>n+r.calls,0),month:month(),since:m.start,monthly:list(m,names),active:[...active],recent}
  }
  function applied(model,name){recent.unshift({model,role:'Opgeslagen',task:name,start:Date.now(),end:Date.now()});recent.splice(50)}
- return {beginGemini,geminiUsage,cooldown,success,tokens,record,report,applied}
+ function reload(){
+  if(active.size)return
+  const updated=JSON.parse(fs.readFileSync(path))
+  if(updated?.rows&&updated.start===db.start)Object.assign(db,updated)
+ }
+ return {beginGemini,geminiUsage,cooldown,success,tokens,record,report,applied,reload}
 }

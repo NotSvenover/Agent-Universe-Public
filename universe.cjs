@@ -23,7 +23,6 @@ if(!process.env.UNIVERSE_DATA){
  }catch{}
  try{
   const transfer=require('./learning-transfer.cjs').restore(dir)
-  if(transfer==='active')console.warn('De aparte leerronde loopt. Start na afloop opnieuw om kennis in te lezen.')
   if(transfer==='kept-local-usage')console.warn('Nieuwe kennis ingelezen. De lokale verbruikscijfers zijn intussen veranderd en blijven behouden.')
  }catch{console.warn('De aparte leerronde kon niet veilig worden ingelezen. De bestanden blijven bewaard.')}
 }
@@ -44,7 +43,7 @@ function history(){
  try{return JSON.parse(fs.readFileSync(p.join(dir,'missions.json'))).map(j=>({...j,legacy:true}))}catch{return []}
 }
 const media=require('./media-chat.cjs')
-const learning=require('./learning.cjs').create(dir,{changed:()=>{atlas.changed();stateRevision++},review:(...args)=>researchers.review(...args),finish:id=>researchers.finish(id)})
+const learning=require('./learning-transfer.cjs').create(dir,{changed:()=>{atlas.changed();stateRevision++},reloadUsage:()=>counters.reload?.(),review:(...args)=>researchers.review(...args),finish:id=>researchers.finish(id)})
 const atlas=require('./memory.cjs').create(dir,learning)
 const chat=require('./chat.cjs'),base=process.env.UNIVERSE_DATA||__dirname
 const titlesFile=p.join(dir,'project-names.json')
@@ -137,6 +136,7 @@ const meter=require('./usage.cjs').create(dir,q=>{
 const prepared=new WeakMap()
 function memoryFor(j,input){
  if(!j.rootId||j.canva)return input
+ learning.sync()
  const cached=prepared.get(j)
  let extra=cached?.text
  if(!cached||cached.revision!==atlas.revision){
@@ -304,6 +304,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.url==='/favicon.ico'&&req.method==='GET'){res.statusCode=204;return res.end()}
  if(req.headers.host!==url.host||!req.url.startsWith(token))throw Error('Geen toegang')
  last=Date.now()
+ if(req.url===token+'/state'||req.url===token+'/atlas'||req.url===token+'/action')learning.sync()
  if(req.url===token){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(p.join(__dirname,'index.html'),'utf8').replace('<script>',()=>'<script>'+fs.readFileSync(p.join(__dirname,'eta.cjs'),'utf8')+'\n</script><script>').replace('</html>',()=>['network.html','constellation.html','memory.html','workspace.html','network-studio.html'].map(name=>fs.readFileSync(p.join(__dirname,name),'utf8')).join('\n')+'</html>'))}
 
  if(req.method==='GET'&&req.url.startsWith(token+'/design/')){
@@ -484,7 +485,7 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){res.statusCode=400;send(e.message)}
 }).listen(resumePort,'127.0.0.1',()=>{
  if(!process.env.UNIVERSE_DATA)devices.start()
- try{learning.resume()}catch{console.warn('De vorige leerronde kon niet worden hervat.')}
+ try{learning.resume();learning.sync()}catch{console.warn('De vorige leerronde kon niet worden hervat.')}
  quotaTimer();url=new URL('http://127.0.0.1:'+server.address().port+token);console.log(url.href)
  if(!process.env.UNIVERSE_DATA){
  fs.writeFileSync(instance,JSON.stringify({pid:process.pid,url:url.href}))
