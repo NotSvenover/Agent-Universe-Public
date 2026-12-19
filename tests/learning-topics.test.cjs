@@ -143,3 +143,118 @@ test('Dynamic source notes survive reload, do not become executable code and can
   assert.equal(loaded.rows().length, 0);
   assert.deepEqual(loaded.match('fotografie'), []);
 });
+
+const codeIndex = async (url) => {
+  if (url.includes('Roblox/creator-docs'))
+    return {
+      tree: [
+        ...Array.from({ length: 40 }, (_, n) => ({
+          type: 'blob',
+          path: 'content/en-us/luau/lesson-' + n + '.md',
+        })),
+        { type: 'blob', path: 'content/en-us/tutorials/fundamentals/coding-1/variables.md' },
+        { type: 'blob', path: 'content/en-us/marketing/banners.md' },
+      ],
+    };
+  if (url.includes('developer.mozilla.org'))
+    return [
+      { title: 'Grammar and types', url: '/en-US/docs/Web/JavaScript/Guide/Grammar_and_types' },
+    ];
+  throw Error('A coding request must stay in the technical indexes');
+};
+test('Dutch sentences find both Luau lessons and general programming without leaking the topic', async () => {
+  const calls = [];
+  const found = await focus.plan(
+    ['Ik wil leren coderen voor Roblox games en programmeren in het algemeen'],
+    catalog,
+    signal,
+    async (url) => {
+      calls.push(url);
+      return codeIndex(url);
+    },
+  );
+  assert.deepEqual(found.failed, []);
+  assert.deepEqual(found.missing, []);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((u) => !u.includes('q=')));
+  assert.match(found.queue[0].url, /\/coding-1\/variables\.md$/);
+  assert.match(found.queue[1].url, /javascript\/guide/);
+  assert.ok(!found.queue.some((d) => /banners/.test(d.url)));
+  assert.equal(found.queue.length, new Set(found.queue.map((d) => d.key)).size);
+  assert.ok(found.queue.length > 40);
+  assert.deepEqual(
+    (await focus.plan(['Roblox code schrijven voor blabladienst'], catalog, signal, codeIndex))
+      .queue,
+    [],
+  );
+});
+test('A focused no-Codex round can still start after seeing the first 24 relevant pages today', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'learning-coding-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const topics = 'leren coderen voor Roblox games';
+  const plan = (terms, list, sig, _, recent) => focus.plan(terms, list, sig, codeIndex, recent);
+  const seen = Object.fromEntries(
+    [...(await plan([topics], catalog, signal)).queue.slice(0, 24), ...catalog].map((s) => [
+      s.key,
+      Date.now(),
+    ]),
+  );
+  fs.writeFileSync(
+    path.join(dir, 'learning.json'),
+    JSON.stringify({ turn: 0, seen, facts: [], rules: [] }),
+  );
+  let calls = 0;
+  const engine = create(dir, {
+    plan,
+    read: async (s) =>
+      'A scripting lesson on ' + s.title + ' teaches developers to safely store local variables.',
+    review: async (batch, _, stats) => {
+      assert.equal(stats.withoutCodex, true);
+      calls++;
+      return [];
+    },
+  });
+  engine.action({ key: 'start', limit: 30, auto: true, design: true, topics, withoutCodex: true });
+  try {
+    await tick();
+    const status = engine.state();
+    assert.equal(status.running, true);
+    assert.ok(status.checked > 0);
+    assert.ok(status.discovered >= 40);
+    assert.ok(status.recent >= 24);
+    assert.equal(calls, 1);
+    assert.ok(engine.rows().every((s) => s.model === 'Roblox' && !seen[s.key]));
+    assert.ok(engine.rows().length);
+  } finally {
+    engine.action({ key: 'stop' });
+    await tick();
+  }
+});
+test('Empty selections explain if a subject is unknown or has only recent sources', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'learning-empty-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const opts = {
+    plan: (terms, list, sig, _, recent) => focus.plan(terms, list, sig, fake, recent),
+  };
+  const docs = await focus.plan(['Roblox pathfinding'], catalog, signal, fake);
+  fs.writeFileSync(
+    path.join(dir, 'learning.json'),
+    JSON.stringify({
+      turn: 0,
+      facts: [],
+      rules: [],
+      seen: Object.fromEntries(docs.queue.map((s) => [s.key, Date.now()])),
+    }),
+  );
+  const engine = create(dir, opts);
+  for (const [topics, msg] of [
+    ['Roblox pathfinding', /24 uur/],
+    ['Roblox blabladienst', /trefwoorden/],
+  ]) {
+    engine.action({ key: 'start', limit: 1, topics, withoutCodex: true });
+    await tick();
+    assert.equal(engine.state().running, false);
+    assert.equal(engine.state().checked, 0);
+    assert.match(engine.state().phase, msg);
+  }
+});

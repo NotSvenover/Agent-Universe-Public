@@ -49,6 +49,12 @@ function parse(s = '') {
 const aliases = new Map();
 for (const phrase of [
   'roblox luau',
+  'coding programmeren programmeer programmering programming coderen code coden scripting scripten script scripts',
+  'variable variables variabele variabelen',
+  'function functions functie functies',
+  'loop loops lussen',
+  'event events gebeurtenis gebeurtenissen',
+  'table tables tabellen',
   'website websites site sites web mdn',
   'app apps applicatie applicaties',
   'game games spel spellen',
@@ -118,27 +124,83 @@ function group(focus) {
   if (/\bpython\b/i.test(focus)) return 'Geheugen';
   return '';
 }
+// A domain and a separately requested general programming track should alternate.
+// Keep the original phrases for display and never issue a Wikipedia query for either.
+function subjects(text) {
+  const parts = text.split(/\s+(?:en|plus|and|&)\s+/i);
+  if (parts.length < 2) return [text];
+  const result = [parts.shift()];
+  for (const part of parts) {
+    const previous = result.at(-1);
+    if (
+      group(previous) &&
+      (group(part) || (tokens(part).includes('coding') && /\b(?:algemeen|general)\b/i.test(part)))
+    )
+      result.push(part);
+    else result[result.length - 1] += ' en ' + part;
+  }
+  return result.length > 1 ? result : [text];
+}
+// Lesson titles such as "Variables" only carry their subject in the trusted
+// documentation path. Rank introductory material before low-level references.
+function codingScore(doc, area) {
+  const url = doc.url || '';
+  if (doc.area === 'Roblox' && area === 'Roblox') {
+    if (/\/tutorials\/(?:fundamentals\/coding-\d+|curriculums\/coding)\//.test(url)) return 12;
+    if (/\/(?:luau|scripting)\//.test(url)) return 10;
+    if (/\/(?:education|tutorials)\/.*(?:scripts?|code|coding|programming)/i.test(url)) return 8;
+    if (!doc.extra) return 4;
+  }
+  if (doc.area === 'Websites') {
+    if (/\/javascript\/guide\//i.test(url)) return 12;
+    if (/\/learn(?:_web_development)?\/.*(?:scripting|javascript)/i.test(url)) return 10;
+    if (/\/javascript\/reference\/(?:functions|statements|operators)\//i.test(url)) return 6;
+  }
+  if (['Geheugen', 'Systeem'].includes(doc.area) || (area && !doc.extra)) return 4;
+  return 0;
+}
 function rank(focus, docs) {
   const area = group(focus);
-  const query = tokens(focus).filter(
+  const words = tokens(focus),
+    coding = words.includes('coding');
+  const query = words.filter(
     (w) =>
-      !area ||
-      ![
-        'roblox',
-        'website',
-        'app',
-        'game',
-        'reactnative',
-        'godot',
-        'python',
-        'node',
-        'nodejs',
-        'js',
-      ].includes(w),
+      (!coding ||
+        ![
+          'coding',
+          'algemeen',
+          'algemene',
+          'general',
+          'schrijven',
+          'leert',
+          'learn',
+          'basis',
+          'beginners',
+          'beginner',
+          'studio',
+        ].includes(w)) &&
+      (!area ||
+        ![
+          'roblox',
+          'website',
+          'app',
+          'game',
+          'reactnative',
+          'godot',
+          'python',
+          'node',
+          'nodejs',
+          'js',
+        ].includes(w)),
   );
   const matches = [];
   for (const s of docs) {
     if (area && s.area !== area) continue;
+    if (coding && !query.length) {
+      const score = codingScore(s, area);
+      if (score) matches.push({ s, score });
+      continue;
+    }
     const name = tokens(s.title + ' ' + s.term);
     const exact = normalize(s.title) === normalize(focus) || normalize(s.term) === normalize(focus);
     const hits = query.filter((w) =>
@@ -309,11 +371,13 @@ async function expand(catalog, seen, signal, get = request) {
   }
   return { queue, failed };
 }
-async function plan(terms, catalog, signal, get = request) {
+async function plan(terms, catalog, signal, get = request, recent = new Set()) {
+  terms = [...new Set(terms.flatMap(subjects))];
   const areas = new Set();
   for (const text of terms) {
     const area = group(text);
     if (area && indexes[area]) areas.add(area);
+    else if (!area && tokens(text).includes('coding')) areas.add('Websites');
     else if (!area) for (const key of Object.keys(indexes)) areas.add(key);
   }
   const failed = [];
@@ -335,25 +399,30 @@ async function plan(terms, catalog, signal, get = request) {
       ids.add(item.key);
       docs.push(item);
     }
-  const picks = [],
+  const matches = new Set(),
+    picks = [],
     missing = [];
   for (const term of terms) {
     let items = rank(term, docs);
-    if (!items.length && !group(term)) items = await wiki(term, signal, get);
+    if (!items.length && !group(term) && !tokens(term).includes('coding'))
+      items = await wiki(term, signal, get);
     if (!items.length) missing.push(term);
-    picks.push(items.slice(0, 24));
+    // Alternate new sources even when one topic has many more recent hits.
+    picks.push(items.filter((doc) => !recent.has(doc.key)));
+    for (const doc of items) matches.add(doc.key);
   }
   const queue = [],
     used = new Set();
-  while (picks.some((a) => a.length))
+  // Keep matching beyond the first page until the round runs out of time or sources.
+  for (let i = 0; picks.some((a) => a.length > i); i++)
     for (const list of picks) {
-      const doc = list.shift();
+      const doc = list[i];
       if (doc && !used.has(doc.key)) {
         queue.push(doc);
         used.add(doc.key);
       }
     }
-  return { queue, missing, failed };
+  return { queue, missing, failed, total: matches.size };
 }
 async function article(src, signal) {
   if (!valid(src, src.key) || src.area !== 'Wikipedia') throw Error('Onbekende bron');
