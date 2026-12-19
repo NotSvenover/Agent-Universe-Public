@@ -237,8 +237,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           nearest[i] = min(
             nearest[i],
             (core[k] - prev[0]) ** 2 +
-            (core[k + 1] - prev[1]) ** 2 +
-            0.48 * (core[k + 2] - prev[2]) ** 2,
+              (core[k + 1] - prev[1]) ** 2 +
+              0.48 * (core[k + 2] - prev[2]) ** 2,
           );
         if (nearest[i] > far) {
           far = nearest[i];
@@ -1014,6 +1014,20 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     pins.push(g);
     tag(g, regions, dim && !hi);
   }
+  function iconPriority(g, selected, senders, now) {
+    if (g.id === selected) return 1000;
+    if (g.busy) return 900;
+    if (senders.has(g.id)) return 850;
+    const coreRole = ['Manager', 'Developer', 'Assistent', 'Assistant'].indexOf(g.id);
+    if (coreRole >= 0) return 800 - coreRole;
+    const last = Number(g.work?.[0]?.at || 0);
+    const recent = Math.max(0, 1 - Math.max(0, now - last) / 3600000);
+    return (
+      100 * recent +
+      Math.min(30, Math.log2(1 + (g.work?.length || 0)) * 4) +
+      Math.min(20, Math.log2(1 + g.count) * 2)
+    );
+  }
   function renderItems(now) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -1026,27 +1040,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     hud = [];
     pins = [];
     const senders = new Set(opt.links ? links.flatMap((l) => l.roles || []) : []);
-    const priority = [
-      'Manager',
-      'Developer',
-      'Assistent',
-      'Assistant',
-      'Onderzoeker',
-      'Designer',
-      'Tester',
-      'Analist',
-    ];
-    const score = (g) =>
-      g.id === role
-        ? 1000
-        : g.busy
-          ? 900
-          : senders.has(g.id)
-            ? 850
-            : priority.includes(g.id)
-              ? 800 - priority.indexOf(g.id)
-              : Math.min(700, g.count + (g.work?.length || 0));
     const capacity = clamp(Math.floor(((rightEdge - leftEdge) * height) / 105000) + 3, 3, 10);
+    const clock = Date.now();
+    const score = (g) => iconPriority(g, role, senders, clock);
     for (const g of agents) {
       const [x, y, z] = agentPosition(g);
       Object.assign(g, { x, y, z, shown: 0, hits: 0, busy: active.has(g.id) });
@@ -1075,6 +1071,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         (g) =>
           g.busy ||
           senders.has(g.id) ||
+          role === g.id ||
           !participants.some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38),
       )
       .sort((a, b) => score(b) - score(a))
@@ -1124,10 +1121,10 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         (opt.pointSize || 1) *
         clamp(
           (limit > 650 ? 2.45 : 3.2) +
-          1.4 * z +
-          (h % 37) / 55 +
-          0.57 * Math.log2(1 + row.used) +
-          (row.pinned ? 0.85 : 0),
+            1.4 * z +
+            (h % 37) / 55 +
+            0.57 * Math.log2(1 + row.used) +
+            (row.pinned ? 0.85 : 0),
           0.5,
           4.2,
         ) *
@@ -1441,18 +1438,18 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         next === 1
           ? 0
           : clamp(
-            toX * factor + (x - centerX) * (1 - factor),
-            -width * next * 0.49,
-            width * next * 0.49,
-          );
+              toX * factor + (x - centerX) * (1 - factor),
+              -width * next * 0.49,
+              width * next * 0.49,
+            );
       toY =
         next === 1
           ? 0
           : clamp(
-            toY * factor + (y - centerY) * (1 - factor),
-            -height * next * 0.5,
-            height * next * 0.5,
-          );
+              toY * factor + (y - centerY) * (1 - factor),
+              -height * next * 0.5,
+              height * next * 0.5,
+            );
     } else if (next === 1) {
       focusItem = null;
       toX = toY = 0;
@@ -1597,9 +1594,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     learning(start) {
       learned = start
         ? records
-          .filter((a) => a.row.type === 'Bron' && a.row.at >= start)
-          .sort((a, b) => b.row.at - a.row.at)
-          .slice(0, 4)
+            .filter((a) => a.row.type === 'Bron' && a.row.at >= start)
+            .sort((a, b) => b.row.at - a.row.at)
+            .slice(0, 4)
         : [];
       invalidate();
     },
@@ -1631,11 +1628,11 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     grow(on) {
       growth = on
         ? {
-          started: 0,
-          paused: false,
-          fraction: 0,
-          duration: clamp(records.length * 45, 4600, 15500),
-        }
+            started: 0,
+            paused: false,
+            fraction: 0,
+            duration: clamp(records.length * 45, 4600, 15500),
+          }
         : null;
       limit = on ? 0 : records.length;
       home();
