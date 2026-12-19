@@ -1885,7 +1885,9 @@ function hint() {
     ? 'Universe zelf · lokaal voorstel met back-up'
     : wantsChanges($('#message').value)
       ? 'Universe kan bestanden in dit project wijzigen.'
-      : 'Enter verstuurt · Shift + Enter voor nieuwe regel';
+      : job()?.standalone
+        ? 'Typ /universe met je opdracht om Universe zelf aan te passen.'
+        : 'Enter verstuurt · Shift + Enter voor nieuwe regel';
 }
 let voice = null;
 let talkRec,
@@ -2403,6 +2405,14 @@ $('#composer').onsubmit = async (e) => {
       (staged(focused).length
         ? 'Analyseer de bijlage en vat de belangrijkste informatie samen.'
         : ''),
+    editingUniverse =
+      !studio &&
+      job()?.standalone &&
+      (/^\/universe\s+\S/i.test(text) ||
+        (!/\b(niet|nooit|geen|via universe|clipverse)\b/i.test(text) &&
+          /^(?:(?:kan|kun|wil)\s+je\s+)?(?:verbeter|verander|update|fix|optimaliseer|maak|pas|herstel|voeg)\b.{0,75}\b(?:jezelf|universe)\b/i.test(
+            text,
+          ))),
     build = !studio && wantsChanges(task);
   if (!task || !r || sendingRoots.has(r) || $('#sendChat').disabled) return;
   if (!studio && selfRequest(task)) {
@@ -2413,7 +2423,7 @@ $('#composer').onsubmit = async (e) => {
     return openWorkshop(task.replace(/^\/universe(?:\s+|$)/i, ''), true);
   }
   if (
-    (!studio && !(await projectDesk.permission(r, build))) ||
+    (!studio && !(await projectDesk.permission(r, build || editingUniverse))) ||
     focused !== r ||
     sendingRoots.has(r)
   )
@@ -2442,7 +2452,7 @@ $('#composer').onsubmit = async (e) => {
           task,
           build,
           attachments,
-          approved: build,
+          approved: build || editingUniverse,
           ...exception,
           ...(studio
             ? {

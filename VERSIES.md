@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.49.0
+
+- Start maximaal drie leerrondes tegelijk. Een volgende ronde wacht op een vrije plek. Elke ronde heeft een eigen stopknop en eigen toestemming voor extra Codex. Terugdraaien geldt voor de groep.
+- Typ `/universe` gevolgd door een wijzigingsopdracht in een losse chat. Universe kan geselecteerde eigen bronbestanden aanpassen met de ingestelde toegang en een lokale back-up.
+
 ## v0.48.3
 
 - **Lokale Studio-modellen** krijgen een antwoordvorm die past bij de beschikbare Studio-functies. Universe toetst hun voorstellen daarna aan dezelfde controles en rechten als die van online modellen.
