@@ -1,7 +1,7 @@
 ---
 name: Functie voorstellen
 about: Beschrijf wat je met Universe makkelijker wilt kunnen doen.
-title: "[Idee] "
+title: '[Idee] '
 ---
 
 ## Wat wil je bereiken?

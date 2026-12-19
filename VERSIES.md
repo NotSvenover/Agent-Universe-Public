@@ -4,6 +4,13 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.43.0
+
+- **Volg in brein** opent één overzicht met al je kennis. Nieuwe punten zijn tijdens een ronde doorzoekbaar. Je ziet het totaal, de groei en de actieve onderzoekers.
+- Onder **Updates** kun je een versie laden zodra Universe geen lopend werk meer heeft. De app behoudt je lokale browseradres.
+- De oude weergave **Missies** is verdwenen. Gesprekken, projecten en eerder opgeslagen kennis blijven beschikbaar.
+- De broncode is opgemaakt en per onderdeel ingedeeld. In de [wegwijzer](docs/WEGWIJZER.md) vind je snel welk bestand je moet aanpassen.
+
 ## v0.42.1
 
 - Bij het starten kan Universe een afgeronde ronde zonder Codex uit een apart lokaal profiel overnemen. Het controleert of de kennisbank intussen is gewijzigd en bewaart een herstelpunt.
