@@ -34,52 +34,55 @@ const repair = plan === 'studio-repair',
   brief = plan === 'brief',
   write = plan === 'write',
   interview = plan === 'interview';
-const structured = write || interview || repair;
-const schema = repair
-  ? {
-      type: 'object',
-      properties: {
-        patches: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              file: { type: 'integer' },
-              edits: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    from: { type: 'integer' },
-                    to: { type: 'integer' },
-                    text: { type: 'string' },
+const studio = plan?.type === 'studio-proposal';
+const structured = write || interview || repair || studio;
+const schema = studio
+  ? plan.schema
+  : repair
+    ? {
+        type: 'object',
+        properties: {
+          patches: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                file: { type: 'integer' },
+                edits: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      from: { type: 'integer' },
+                      to: { type: 'integer' },
+                      text: { type: 'string' },
+                    },
                   },
                 },
               },
             },
           },
         },
-      },
-    }
-  : write
-    ? {
-        type: 'object',
-        properties: {
-          files: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                path: { type: 'string' },
-                find: { type: 'string' },
-                replace: { type: 'string' },
+      }
+    : write
+      ? {
+          type: 'object',
+          properties: {
+            files: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  path: { type: 'string' },
+                  find: { type: 'string' },
+                  replace: { type: 'string' },
+                },
               },
             },
+            summary: { type: 'string' },
           },
-          summary: { type: 'string' },
-        },
-      }
-    : { type: 'object', properties: { questions: { type: 'array', items: { type: 'string' } } } };
+        }
+      : { type: 'object', properties: { questions: { type: 'array', items: { type: 'string' } } } };
 const grammar = structured
   ? await llama.createGrammarForJsonSchema(schema)
   : brief
@@ -112,22 +115,24 @@ const hint =
       : ' Geef een helder, inhoudelijk antwoord met concrete details waar relevant.';
 const result = await session.prompt(request + hint + (key === 'qwen' ? ' /no_think' : ''), {
   grammar,
-  budgets: brief ? { thoughtTokens: 40 } : undefined,
-  maxTokens: repair
-    ? 1100
-    : write
-      ? 2900
-      : brief
-        ? key === 'deepseek'
-          ? 230
-          : 150
-        : patch
-          ? 1800
-          : plan
-            ? 220
-            : key === 'deepseek'
-              ? 1800
-              : 900,
+  budgets: brief || studio ? { thoughtTokens: 40 } : undefined,
+  maxTokens: studio
+    ? 1300
+    : repair
+      ? 1100
+      : write
+        ? 2900
+        : brief
+          ? key === 'deepseek'
+            ? 230
+            : 150
+          : patch
+            ? 1800
+            : plan
+              ? 220
+              : key === 'deepseek'
+                ? 1800
+                : 900,
   temperature: 0.1,
 });
 console.log(
