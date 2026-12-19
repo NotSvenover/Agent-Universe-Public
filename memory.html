@@ -263,7 +263,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
  const names={
   logo:'M2 7V2H7M17 2H22V7M22 17V22H17M7 22H2V17 M8 8h.1M11 7h.1M14 7h.1M17 9h.1M6.5 11h.1M9.5 11h.1M12.5 10h.1M15.5 12h.1M18 13h.1M7.5 14h.1M10.5 14h.1M13 13h.1M15 16h.1M11 17h.1',
   brain:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
-  newConversation:'M3 4H21V17H9L4 21V17H3Z M12 7V14M8.5 10.5H15.5',projects:'M3 6V4H10L12 6H21V20H3Z M3 9H21',home:'M3 11L12 3 21 11 M6 10V21H18V10M10 21V15H14V21',
+  newConversation:'M3 4H21V17H9L4 21V17H3Z M12 7V14M8.5 10.5H15.5',projects:'M3 6V4H10L12 6H21V20H3Z M3 9H21',
   agent:'M5 5H19V18H5Z M9 10V13M15 10V13M9 21H15 M12 2V5 M2 9V14 M22 9V14',
   search:'M18 10A8 8 0 1 1 2 10A8 8 0 0 1 18 10M16 16L22 22',
   add:'M12 4V20M4 12H20',minus:'M5 12H19',plus:'M4 12H20M12 4V20',
@@ -289,7 +289,6 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
  ${nav('find','Geheugen','search','#a6cfff')}
  ${nav('agents','Agents','agent','#ffc2fa')}
  ${nav('levels','Levels','levels','#eb9dff')}
- ${nav('missions','Missies','home','#f9e580')}
  <div class="amDivider"></div>
  ${nav('add','Onthouden','add','#cfd2d9','amAux')}
  ${nav('network','AI-netwerk','network','#cfd2d9','amAux')}
@@ -337,7 +336,6 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
   <input id="amPicture" type="file" accept="image/png,image/jpeg,image/webp" hidden>`
  document.body.append(rail)
  $('main>section').append(shell)
- $('header').insertAdjacentHTML('beforeend','<button id="amReturn">Brein</button>')
  const Q=s=>shell.querySelector(s),all=s=>[...shell.querySelectorAll(s)]
  const title=Q('#amPanelTitle'),card=Q('#amCard'),box=Q('#amContent'),quick=Q('#amQuick'),matches=Q('#amMatches')
  const tooltip=Q('#amTip'),empty=Q('#amEmpty'),legend=Q('#amAgents'),play=Q('#amPlayback')
@@ -370,7 +368,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
  const confKey='universe.atlas.preferences'
  const seenPoints=new Set(),newPoints=new Set()
  let displayReady=false,arrivalTimer
- let data={rows:[],links:[],disabled:[]},version=0,universe=true,revision='',view='',param='',historyStack=[]
+ let data={rows:[],links:[],disabled:[]},version=0,revision='',view='',param='',historyStack=[]
  let selected='',scope='',role='',rows=[],groups=[],keys=new Map(),mode='brain',growing=false,filter='',pageSize=40
  let learnTimer,learnSerial=0,researchRoles=[],researchInfo='',lastResearch
  let temporaryPhoto='',flashTimer,liveNames=[],error='',query='',editing=false
@@ -428,15 +426,6 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
  }
  new MutationObserver(updateDock).observe($('#panelSwitch'),{attributes:true,attributeFilter:['aria-expanded']})
  for(const node of [$('#live'),$('#qbadge')])new MutationObserver(status).observe(node,{childList:true,subtree:true,characterData:true})
- function activate(v){
-  universe=v;document.body.classList.toggle('atlasMode',v)
-  sessionStorage.setItem('universe.screen',v?'brain':'missions')
-  scene.pause(!v);updateDock();status()
-  if(!v){close();if(growing)stopGrowth();draw()}
-  window.dispatchEvent(new Event('resize'))
- }
- $('#amReturn').onclick=()=>activate(true)
-
 
  function growth(on){
   if(on&&!rows.length)return notify('Voeg eerst een herinnering toe.')
@@ -459,7 +448,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
    if(!keys){b?.remove();continue}
    if(!b){b=document.createElement('button');b.className='amRecall';turn.append(b)}
    b.textContent='Geheugen · '+keys.length+' '+(keys.length===1?'bron':'bronnen')
-   b.onclick=()=>{activate(true);open('sources',turn.dataset.turn)}
+   b.onclick=()=>open('sources',turn.dataset.turn)
   }
  }
  function recentChanges(incoming){
@@ -682,7 +671,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
    <p>Een vastgezette notitie krijgt voorrang. Afbeeldingen in het geheugen blijven lokaal. Alleen hun beschrijving kan meegaan.</p></div>
    <div class="amSub"><h3>Zo werkt het brein</h3><p>Een helder punt opent een kernpunt of een eigen notitie. Maximaal twee concrete bevindingen van andere agents kunnen erbij komen. Gewone vragen blijven buiten het geheugen. Alleen echte herinneringen vormen het model. Een nieuwe herinnering licht vier seconden op. Je vindt alle nieuwe punten via Geheugen → Nieuw sinds openen. Grotere punten zijn vaker als context meegestuurd of staan vast.</p>
    <p>Sleep om te draaien. Zoom met je muiswiel of met twee vingers. Na het inzoomen kun je het beeld verschuiven. Met Home ga je terug.</p>
-   ${button('missions','Eerdere weergaven')}</div>`
+   </div>`
   if(Q('#amFor')){
    const select=Q('#amFor')
    select.selectedIndex=Math.max(0,roots().findIndex(j=>j.id===(param||scope||root())))
@@ -1067,7 +1056,6 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
   if(op==='network')return $('#showNet').click()
   if(op==='talk')return $('#openTalk').click()
   if(op==='meter')return $('#qbadge').click()
-  if(op==='missions')return activate(false)
   if(op==='new'){close();choose('');return}
   if(op==='learning'){open('learning');return}
   if(op==='researchExtra'){
@@ -1155,7 +1143,8 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
    if(root()===id){
     if($('#message').value.trim()===task){$('#message').value='';$('#message').style.height='auto'}
     seen.set(id,'Opgeslagen in het projectgeheugen.')
-    if(universe){if(scope&&scope!==id){scope=id;update()}open('detail',key)}
+    if(scope&&scope!==id){scope=id;update()}
+    open('detail',key)
    }
   }catch(err){seen.set(id,err.message)}
   finally{sendingRoots.delete(id);chatRender()}
@@ -1168,7 +1157,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
  window.addEventListener('universe:state',()=>refresh())
  window.addEventListener('universe:project',()=>{decorate();if(scope&&root()&&scope!==root()){scope=root();close();update()}})
  document.addEventListener('keydown',e=>{
-  if(!universe||document.querySelector('dialog[open]'))return
+  if(document.querySelector('dialog[open]'))return
   if(e.key==='Escape'){
    if(growing)stopGrowth()
    if(view||!matches.hidden){close();e.stopImmediatePropagation()}
@@ -1176,10 +1165,12 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open('find')}
  },true)
  const reopenLearning=location.hash==='#verbeteren'||sessionStorage.getItem(learningTab)==='true'
- activate(roundViewer||reopenLearning||sessionStorage.getItem('universe.screen')!=='missions')
+ document.body.classList.add('atlasMode')
+ scene.pause(false);updateDock();status()
+ window.dispatchEvent(new Event('resize'))
  markNav()
  if(previous)refresh()
- if(universe&&reopenLearning)open('learning')
+ if(reopenLearning)open('learning')
  else learningRequest('status')
  window.addEventListener('pageshow',e=>{if(e.persisted)learningRequest('status')})
 
