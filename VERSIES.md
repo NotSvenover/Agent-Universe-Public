@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.13
+
+- Elke vorm heeft een eigen 3D-beweging en staat midden in de vrije ruimte. Bij wisselen loopt de beweging vloeiend door. Extra rollen verschijnen op basis van ruimte en recente activiteit.
+
 ## v0.50.12
 
 - Universe deelt het weektegoed bij dagstart door het aantal resterende kalenderdagen. Beide gedeeltelijke zaterdagen tellen bij een reset op zaterdagavond mee.
