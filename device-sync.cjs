@@ -116,7 +116,7 @@ function create({base,dir,allJobs,jobs,running,projects,save,vault,origin}){
   if(op==='deviceNow'&&key)return run()
   throw Error('Controleer de koppeling.')
  }
- function start(){if(key)run();setInterval(()=>{if(key&&!busy)run()},90000).unref()}
+ function start(ready=()=>true){if(key&&ready())run();setInterval(()=>{if(key&&!busy&&ready())run()},90000).unref()}
  return {start,state,action}
 }
 module.exports={create,files}
