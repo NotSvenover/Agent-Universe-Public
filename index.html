@@ -806,6 +806,10 @@ function missionPanel(j){
 function limits(n){return [1,2,3,4,5].map(k=>'<option '+(k===n?'selected':'')+' value="'+k+'">'+k+' tegelijk</option>').join('')}
 function automatic(){return ready&&$('#mode').value==='auto'}
 let metering=false,currentQuota=null
+function dayBreakdown(b){
+ const fmt=n=>n.toLocaleString('nl-NL')
+ return fmt(b.spent??b.used)+' vandaag'+(b.carry?' + '+fmt(b.carry)+' van gisteren':'')+' · '+fmt(b.left??Math.max(0,b.limit-b.used))+' over'
+}
 async function dailyChoice(root,{manual=false,force=false}={}){
  const pref=window.projectDesk?.pref?.(root)||{}
  const selected=pref.model||routeSettings.routes?.[root]||routeSettings.routing||'Hybride'
@@ -816,9 +820,9 @@ async function dailyChoice(root,{manual=false,force=false}={}){
  if(!q?.dayOnly||!q.daily)return {}
  const d=$('#dayChoice'),b=q.daily
  if(d.open)return null
- $('#dayValue').textContent='Vandaag '+b.used.toLocaleString('nl-NL')+'% gebruikt · dagbudget '+b.limit+'%'
+ $('#dayValue').textContent=b.used.toLocaleString('nl-NL')+' / '+b.limit+' procentpunt · '+dayBreakdown(b)
  $('#dayMeter').value=b.used
- $('#dayInfo').textContent=(b.hard?'Je dagbudget is bereikt.':'Universe houdt het laatste procentpunt vrij omdat metingen kunnen achterlopen.')+' '+(manual?'Deze opdracht vereist Codex.':'De andere beschikbare AI’s kunnen doorgaan.')+' Om middernacht begint een nieuwe dag.'
+ $('#dayInfo').textContent=(b.hard?'Je dagbudget is bereikt.':'Universe houdt het laatste procentpunt vrij omdat metingen kunnen achterlopen.')+' '+(manual?'Deze opdracht vereist Codex.':'De andere beschikbare AI’s kunnen doorgaan.')+' Extra verbruik boven de grens gaat af van je volgende dagbudget.'
  d.querySelector('button[value=skip]').hidden=manual
  d.querySelector('button[value=skip]').autofocus=!manual
  d.returnValue='cancel'
@@ -851,13 +855,13 @@ async function inspectQuota(op){
  }).catch(()=>{})
  $('#budget').hidden=false;$('#qbadge').hidden=false
  $('#qbadge').textContent=q.daily?'Codex · '+q.daily.used.toLocaleString('nl-NL')+'/'+q.daily.limit+'%':q.windows.length?'Codex · '+q.remaining+'% over':'Codex · onbekend'
- $('#qbadge').title=q.reason||'Vandaag gebruikt van je weektegoed. Krapste venster nog '+q.remaining+'%.'
+ $('#qbadge').title=q.daily?'Dagbudget · '+dayBreakdown(q.daily)+(q.reason?' · '+q.reason:''):q.reason||'Krapste venster nog '+q.remaining+'%.'
  $('#windows').innerHTML=q.windows.map(w=>'<div class="qrow"><div>'+(w.minutes===300?'5 uur':w.minutes===10080?'Week':w.minutes+' min')+' <small> · reset '+new Date(w.reset).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</small></div><strong>'+w.left+'%</strong></div><div class="qbar '+(w.left<=q.reserve+5?'warn':'')+'"><i style="width:'+w.left+'%"></i><em style="left:'+q.reserve+'%"></em></div>').join('')
  if(q.daily){
   const b=q.daily
-  $('#windows').insertAdjacentHTML('afterbegin','<div class="qrow"><div>Vandaag <small> · van weektegoed</small></div><strong>'+b.used.toLocaleString('nl-NL')+' / '+b.limit+'%</strong></div><div class="qbar '+(b.hold?'warn':'')+'"><i style="width:'+Math.min(100,b.used*100/b.limit)+'%"></i></div>')
+  $('#windows').insertAdjacentHTML('afterbegin','<div class="qrow"><div>Dagbudget</div><strong>'+b.used.toLocaleString('nl-NL')+' / '+b.limit+'%</strong></div><div class="qbar '+(b.hold?'warn':'')+'"><i style="width:'+Math.min(100,b.used*100/b.limit)+'%"></i></div><small>'+esc(dayBreakdown(b))+'</small>')
  }
- $('#qnotice').textContent=q.reason||(q.daily?'Accountbreed · nieuwe dag om 00.00 uur.':'')
+ $('#qnotice').textContent=q.reason||(q.daily?'Accountbreed · overschrijding gaat af van de volgende dag.':'')
  $('#qsummary').textContent='Reserve '+q.reserve+'% · geen nieuwe stappen bij '+(q.reserve+5)+'%'
  $('#reading').textContent='Meting '+new Date(q.at).toLocaleTimeString('nl-NL')
  $('#reserve').value=String(q.reserve)

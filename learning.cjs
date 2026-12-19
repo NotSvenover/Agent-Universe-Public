@@ -198,7 +198,7 @@ const discover=require('./design-discovery.cjs'),visual=require('./design-view.c
 function safeDesign(d){
  try{return ['Webdesign','Appcode'].includes(d.area)&&visual.allowed(new URL(d.url))&&typeof d.text==='string'&&d.text.length<850&&d.key===discover.keyFor(d.area==='Webdesign'?d.url:d.repo)&&(!d.files||d.files.every(f=>f.startsWith('https://github.com/')&&visual.allowed(new URL(f))))}catch{return false}
 }
-function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
+function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,expand=focus.expand,find=discover.find,scan=visual.scan,app=discover.app,changed=()=>{},now=Date.now}={}){
  const previews=new Map()
  const session=require('./learning-session.cjs').create(dir,now)
  let round=null
@@ -237,20 +237,21 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
   }
   return batch
  }
- let designSources
- async function inspectDesign(signal,more=false){
+ let designSources,appsPaused=false
+ async function inspectDesign(signal,more=false,maxItems=Infinity){
   const [sites,apps]=designSources??=await find(signal)
   signal.throwIfAborted()
   const pending=list=>list.filter(s=>!data.seen[s.key]||now()-data.seen[s.key]>7*86400000)
-  const targets=pending(sites).slice(0,more?sites.length:6),repos=pending(apps).slice(0,more?apps.length:3)
-  status.discovered=sites.length+apps.length
+  const targets=pending(sites).slice(0,more?sites.length:6),repos=appsPaused?[]:pending(apps).slice(0,more?apps.length:3)
+  status.discovered=Math.max(status.discovered||0,sites.length+apps.length)
   if(!status.discovered)event('Geen projectlijsten bereikbaar')
   const tasks=[]
   while(targets.length||repos.length){
    if(targets.length)tasks.push(targets.shift())
    if(repos.length)tasks.push(repos.shift())
   }
-  for(const src of tasks){
+  for(const src of tasks.slice(0,maxItems)){
+   if(appsPaused&&src.area==='Appcode')continue
    if(signal.aborted||now()>=status.end)return
    if(more)await require('node:timers/promises').setTimeout(1200,null,{signal})
    if(signal.aborted||now()>=status.end)return
@@ -260,6 +261,7 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
    const stop=AbortSignal.any([signal,AbortSignal.timeout(24000)])
    let result
    try{result=await (web?scan:app)(web?src.url:src,stop)}catch(e){
+    if(e.code==='GITHUB_LIMIT'){appsPaused=true;event('GitHub-limiet bereikt · appcode gepauzeerd');continue}
     event(src.title+' · '+(e.code==='MODULE_NOT_FOUND'||/executable|msedge/i.test(e.message)?'Installeer Edge en de extra onderdelen':'geen betrouwbare stijlmeting'))
    }
    if(signal.aborted||now()>=status.end)return
@@ -283,7 +285,7 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
   }
  }
  async function run(signal,improve,design){
-  let queue
+  let queue,expanded=false,nextReview=0
   if(round.topics?.length){
    design=false
    status.phase='Bronnen zoeken voor je onderwerpen'
@@ -300,7 +302,19 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
    try{await inspectDesign(signal)}catch{event('Stijlonderzoek onderbroken')}
   }
   while(!signal.aborted&&now()<status.end){
-   const batch=queue?queue.splice(0,4):nextRound()
+   let batch=queue?queue.splice(0,4):nextRound()
+   if(!batch.length&&!queue){
+    status.phase='Nieuwe programmeerdocumentatie zoeken'
+    const recent=Object.keys(data.seen).filter(k=>now()-data.seen[k]<86400000)
+    const more=await expand(catalog,recent,signal)
+    signal.throwIfAborted()
+    queue=more.queue
+    expanded=true
+    for(const area of more.failed)event(area+' · index niet bereikbaar')
+    event(queue.length+' extra documentatiepagina’s beschikbaar')
+    status.discovered=(status.discovered||0)+queue.length
+    batch=queue.splice(0,4)
+   }
    if(!batch.length){
     if(design&&!signal.aborted&&now()<status.end){
      status.phase='Volgende websites en apps onderzoeken'
@@ -309,6 +323,16 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
     status.phase=status.checked?'Ronde voltooid · geen nieuwe bronnen meer in deze selectie':'Geen nieuwe bronnen in deze selectie'
     return
    }
+   if(expanded&&nextReview){
+    if(design)try{await inspectDesign(signal,true,2)}catch{event('Stijlonderzoek onderbroken')}
+    // Cap broad discovery to four review batches/minute per provider.
+    if(now()<nextReview){
+     status.phase='Volgende broncontrole voorbereiden'
+     await require('node:timers/promises').setTimeout(nextReview-now(),null,{signal})
+    }
+   }
+   if(signal.aborted||now()>=status.end)return
+   if(expanded)nextReview=now()+15000
    status.phase='Bronnen lezen en beoordelen'
    status.current=batch.map(s=>s.area+' · '+s.title)
    const inputs=await Promise.all(batch.map(async src=>{
@@ -343,10 +367,10 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
   }
  }
  function begin(next,resumed=false){
-  round=next;designSources=undefined
+  round=next;designSources=undefined;appsPaused=false
   const {id,start,end,checked=0,added=0,failed=0,updated=0,reviews=0}=round
   const remaining=end-now()
-  status={id,start,end,checked,added,updated,failed,reviews,topics:round.topics,phase:'Bronnen ophalen',events:[],active:[],resumed}
+  status={id,start,end,checked,added,updated,failed,reviews,withoutCodex:round.withoutCodex===true,attempts:{...round.attempts},topics:round.topics,phase:'Bronnen ophalen',events:[],active:[],resumed}
   if(resumed)event('Ronde hervat tot de oorspronkelijke eindtijd.')
   if(remaining<=0){status.phase='Eindtijd bereikt';session.persist(round,status,'timeout');return state()}
   session.persist(round,status)
@@ -372,10 +396,10 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
   if(stored.reason==='active'&&stored.end>now()&&fs.existsSync(bak))return begin(stored,true)
   const {id,start,end,checked,added,updated,failed,reviews}=stored
   const done={finished:'Vorige ronde voltooid',stopped:'Handmatig gestopt',error:'Vorige ronde onderbroken',timeout:'Eindtijd bereikt',undone:'Laatste ronde teruggedraaid'}
-  Object.assign(status,{id,start,end,checked,added,updated,failed,reviews,phase:done[stored.reason]||(end<=now()?'Eindtijd bereikt':'Herstelpunt ontbreekt')})
+  Object.assign(status,{id,start,end,checked,added,updated,failed,reviews,withoutCodex:stored.withoutCodex===true,attempts:{...stored.attempts},phase:done[stored.reason]||(end<=now()?'Eindtijd bereikt':'Herstelpunt ontbreekt')})
   if(stored.reason==='active')session.persist(stored,status,end<=now()?'timeout':'error')
  }
- function action({key,limit,auto,design,topics}){
+ function action({key,limit,auto,design,topics,withoutCodex}){
   if(key==='status')return state()
   if(key==='stop'){
    if(ctrl){ctrl.abort();status.phase='Stoppen…';session.persist(round,status,'stopped')}
@@ -392,7 +416,8 @@ function create(dir,{read=download,review,finish=()=>{},plan=focus.plan,find=dis
    return state()
   }
   if(key!=='start'||!Number.isInteger(limit)||limit<1||limit>120||status.invalid)throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.')
-  const next=session.make(limit,auto,design)
+  if(withoutCodex!==undefined&&typeof withoutCodex!=='boolean')throw Error('Controleer de keuze voor Codex.')
+  const next=session.make(limit,auto,design,withoutCodex)
   next.topics=focus.parse(topics)
   fs.writeFileSync(bak+'.tmp',JSON.stringify(data),{mode:0o600})
   fs.renameSync(bak+'.tmp',bak)
