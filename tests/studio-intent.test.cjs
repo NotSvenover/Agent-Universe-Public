@@ -61,6 +61,8 @@ test('Direct Studio requests and questions are kept separate', () => {
     'Leg uit: maak blokken.',
   ])
     assert.equal(intent(s).work, false, s);
+  assert.equal(intent('Bouw een race. Na bevestiging loopt het duel door.').review, false);
+  assert.equal(intent('Bouw een race pas na mijn bevestiging.').review, true);
   assert.deepEqual(
     intent('Bouw een race. Gebruik één kleine, controleerbare Studio-wijziging na mijn akkoord.'),
     { work: true, review: true, single: true },

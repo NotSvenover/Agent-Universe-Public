@@ -42,7 +42,7 @@ function intent(task) {
         start,
       ));
   const review =
-    /\b(?:(?:na|met|wacht op|eerst om|pas na|vraag(?: me| mij)?(?: eerst)?) (?:mijn |mijn expliciete |expliciet |om )?(?:akkoord|toestemming|bevestiging|goedkeuring)|vraag (?:me |mij )?eerst|eerst (?:overleggen|laten zien|bevestigen)|nadat ik (?:akkoord|toestemming|goedkeuring)|before (?:editing|executing|making changes)|after (?:my )?(?:confirmation|approval)|ask (?:me )?first)\b/.test(
+    /\b(?:(?:na|met|wacht op|eerst om|pas na|vraag(?: me| mij)?(?: eerst)?) (?:mijn |mijn expliciete |expliciet |om )?(?:akkoord|toestemming|goedkeuring)|(?:na mijn|met mijn|pas na|wacht op|eerst om) (?:mijn )?bevestiging|vraag (?:me |mij )?eerst|eerst (?:overleggen|laten zien|bevestigen)|nadat ik (?:akkoord|toestemming|goedkeuring)|before (?:editing|executing|making changes)|after (?:my )?(?:confirmation|approval)|ask (?:me )?first)\b/.test(
       full,
     );
   const single =
