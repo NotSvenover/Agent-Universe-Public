@@ -237,8 +237,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           nearest[i] = min(
             nearest[i],
             (core[k] - prev[0]) ** 2 +
-              (core[k + 1] - prev[1]) ** 2 +
-              0.48 * (core[k + 2] - prev[2]) ** 2,
+            (core[k + 1] - prev[1]) ** 2 +
+            0.48 * (core[k + 2] - prev[2]) ** 2,
           );
         if (nearest[i] > far) {
           far = nearest[i];
@@ -1073,10 +1073,10 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         (opt.pointSize || 1) *
         clamp(
           (limit > 650 ? 2.45 : 3.2) +
-            1.4 * z +
-            (h % 37) / 55 +
-            0.57 * Math.log2(1 + row.used) +
-            (row.pinned ? 0.85 : 0),
+          1.4 * z +
+          (h % 37) / 55 +
+          0.57 * Math.log2(1 + row.used) +
+          (row.pinned ? 0.85 : 0),
           0.5,
           4.2,
         ) *
@@ -1388,18 +1388,18 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         next === 1
           ? 0
           : clamp(
-              toX * factor + (x - centerX) * (1 - factor),
-              -width * next * 0.49,
-              width * next * 0.49,
-            );
+            toX * factor + (x - centerX) * (1 - factor),
+            -width * next * 0.49,
+            width * next * 0.49,
+          );
       toY =
         next === 1
           ? 0
           : clamp(
-              toY * factor + (y - centerY) * (1 - factor),
-              -height * next * 0.5,
-              height * next * 0.5,
-            );
+            toY * factor + (y - centerY) * (1 - factor),
+            -height * next * 0.5,
+            height * next * 0.5,
+          );
     } else if (next === 1) {
       focusItem = null;
       toX = toY = 0;
@@ -1544,9 +1544,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     learning(start) {
       learned = start
         ? records
-            .filter((a) => a.row.type === 'Bron' && a.row.at >= start)
-            .sort((a, b) => b.row.at - a.row.at)
-            .slice(0, 4)
+          .filter((a) => a.row.type === 'Bron' && a.row.at >= start)
+          .sort((a, b) => b.row.at - a.row.at)
+          .slice(0, 4)
         : [];
       invalidate();
     },
@@ -1578,11 +1578,11 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     grow(on) {
       growth = on
         ? {
-            started: 0,
-            paused: false,
-            fraction: 0,
-            duration: clamp(records.length * 45, 4600, 15500),
-          }
+          started: 0,
+          paused: false,
+          fraction: 0,
+          duration: clamp(records.length * 45, 4600, 15500),
+        }
         : null;
       limit = on ? 0 : records.length;
       home();

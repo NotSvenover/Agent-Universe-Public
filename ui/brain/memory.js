@@ -97,11 +97,11 @@
   </div>
   <div class="amFloor">
    <div class="amForms" aria-label="Vorm">${Object.entries(forms)
-     .map(
-       ([id, name]) =>
-         `<button data-form="${id}" aria-pressed="${id === 'brain'}">${name}</button>`,
-     )
-     .join('')}</div>
+      .map(
+        ([id, name]) =>
+          `<button data-form="${id}" aria-pressed="${id === 'brain'}">${name}</button>`,
+      )
+      .join('')}</div>
    <form class="amAsk" id="amAsk"><input type="search" autocomplete="off" maxlength="160" placeholder="Zoek in je geheugen…" aria-label="Zoek in je geheugen" id="amQuick"><button class="amBtn amIcon" title="Zoeken" aria-label="Zoeken">${icon('search')}</button></form>
   </div>
   <div id="amPlayback" hidden><div class="amRow"><span></span><button data-am="playback" id="amPause">Pauze</button></div><input type="range" min="0" max="1000" value="0" aria-label="Groeimoment"></div>
@@ -220,7 +220,7 @@
   };
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(confKey) || '{}'));
-  } catch {}
+  } catch { }
   const clampSize = (n) => (Number.isFinite(n) ? Math.min(1.15, Math.max(0.45, n)) : 0.82);
   settings.pointSize = clampSize(settings.pointSize);
   const scene = createAtlasScene({
@@ -449,10 +449,10 @@
       g.work.sort((a, b) => b.at - a.at);
       g.label = g.work.length
         ? fmt(g.work.length) +
-          (g.work.length === 1 ? ' stap' : ' stappen') +
-          ' · ' +
-          fmt(g.count) +
-          ' in geheugen'
+        (g.work.length === 1 ? ' stap' : ' stappen') +
+        ' · ' +
+        fmt(g.count) +
+        ' in geheugen'
         : g.subtitle;
     }
     scene.update(rows, groups, edges, born);
@@ -584,13 +584,13 @@
     for (const r of list) {
       const text = norm(
         r.text +
-          ' ' +
-          r.agent +
-          ' ' +
-          r.type +
-          ' ' +
-          projectName(r.root) +
-          (r.library ? ' roblox ' + r.model + ' ' + r.tags : ''),
+        ' ' +
+        r.agent +
+        ' ' +
+        r.type +
+        ' ' +
+        projectName(r.root) +
+        (r.library ? ' roblox ' + r.model + ' ' + r.tags : ''),
       );
       if (!q.every((w) => text.includes(w))) continue;
       const score =
@@ -694,25 +694,25 @@
     const source =
       filter === 'hidden'
         ? data.rows.filter(
-            (r) => r.hidden && (!scope || scope === r.root || r.root === '@knowledge'),
-          )
+          (r) => r.hidden && (!scope || scope === r.root || r.root === '@knowledge'),
+        )
         : rows.filter(
-            (r) =>
-              !filter ||
-              (filter === 'recent'
-                ? newPoints.has(r.key)
-                : filter === 'roblox'
-                  ? r.library === 'roblox'
-                  : filter === 'pins'
-                    ? r.pinned
-                    : filter === 'notes'
-                      ? r.note
-                      : filter === 'used'
-                        ? r.used
-                        : filter === 'good'
-                          ? r.review === 'good'
-                          : true),
-          );
+          (r) =>
+            !filter ||
+            (filter === 'recent'
+              ? newPoints.has(r.key)
+              : filter === 'roblox'
+                ? r.library === 'roblox'
+                : filter === 'pins'
+                  ? r.pinned
+                  : filter === 'notes'
+                    ? r.note
+                    : filter === 'used'
+                      ? r.used
+                      : filter === 'good'
+                        ? r.review === 'good'
+                        : true),
+        );
     const found = search(query, source);
     Q('#amResults').innerHTML =
       `<div class="amTiny">${fmt(found.length)} resultaten</div>` +
@@ -733,14 +733,13 @@
     const items = groups.filter(
       (g) => !levels || rows.some((r) => r.agent === g.id && r.type === 'Resultaat'),
     );
-    return `<div class="amList">${
-      items
+    return `<div class="amList">${items
         .map((g) => {
           const d = levelData(g.id);
           return `<button data-group="${groups.indexOf(g)}" data-detail="${levels ? 'level' : 'agent'}" style="--c:${g.color}"><b><span>${esc(g.id)}</span><i>${levels ? 'Level ' + d.level : fmt(g.work.length || g.count)}</i></b><div class="amTiny">${levels ? d.good.length + ' goedgekeurd · ' + (d.next - d.good.length) + ' tot level ' + (d.level + 1) : g.label}</div>${levels ? `<span class="amLevel"><i style="width:${(d.good.length / d.next) * 100}%"></i></span>` : ''}</button>`;
         })
         .join('') || '<p>Nog geen afgerond werk in deze weergave.</p>'
-    }</div>`;
+      }</div>`;
   }
   const check = (name, label, on) =>
     `<label class="amCheck"><input type="checkbox" data-pref="${name}" ${on ? 'checked' : ''}>${label}</label>`;
@@ -873,22 +872,20 @@
    ${r.model ? `<div class="amTiny">${esc(r.model)}</div>` : ''}
    ${r.photo ? `<img class="amPhoto" src="${url}/atlas/image/${r.key}" alt="Eigen afbeelding">${button('shape', 'Gebruik als vorm')}` : ''}
    <div class="amProse">${esc(r.text)}</div>
-   ${
-     r.hidden
-       ? `<p>Uit het brein gehaald. De bron is behouden.</p>${button('hide', 'Terugzetten')}`
-       : `<div class="amRow">${button('pin', r.pinned ? 'Losmaken' : 'Vastzetten')}${button('ask', 'Vraag in chat')}${r.turn ? button('source', 'Open gesprek') : button('edit', 'Bewerken')}</div>
-     ${
-       level
-         ? `<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
+   ${r.hidden
+        ? `<p>Uit het brein gehaald. De bron is behouden.</p>${button('hide', 'Terugzetten')}`
+        : `<div class="amRow">${button('pin', r.pinned ? 'Losmaken' : 'Vastzetten')}${button('ask', 'Vraag in chat')}${r.turn ? button('source', 'Open gesprek') : button('edit', 'Bewerken')}</div>
+     ${level
+          ? `<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
      <div class="amRow">${button('good', 'Goedgekeurd', '', 'aria-pressed="' + (r.review === 'good') + '"')}${button('fix', 'Moet beter', '', 'aria-pressed="' + (r.review === 'fix') + '"')}</div>
      ${r.review ? `<div class="amResultMark">${r.review === 'good' ? 'Telt mee voor het level van deze agent.' : 'Deze bijdrage gaat niet mee in het extra geheugen.'}</div>` : ''}</div>`
-         : ''
-     }
+          : ''
+        }
      ${group.length ? `<h3>Uit hetzelfde antwoord</h3>${list(group, 5)}` : ''}
      ${sources.length ? `<h3>Meegegeven context</h3>${list(sources, 4)}` : ''}
      ${use.length ? `<h3>Gebruikt bij ${use.length} ${use.length === 1 ? 'vraag' : 'vragen'}</h3>${list(use, 6)}` : ''}
      <div class="amSub">${r.note ? button('delete', 'Notitie verwijderen', 'amDanger') : button('hide', 'Uit het brein halen')}<p>${r.note ? 'Verwijdert je eigen notitie van dit apparaat.' : 'Hiermee verberg je dit fragment en sluit je het uit van extra geheugen. Het gesprek blijft staan.'}</p></div>`
-   }`;
+      }`;
   }
 
   function researchTotal() {
@@ -940,29 +937,29 @@
       .join('');
     const images = r.preview
       ? '<div style="display:grid;grid-template-columns:3fr 1fr;gap:8px;margin:12px 0">' +
-        ['Desktop', 'Mobiel']
-          .map(
-            (name, i) =>
-              '<a target="_blank" rel="noopener" href="' +
-              url +
-              '/design/' +
-              r.key +
-              '/' +
-              i +
-              '"><img style="width:100%" alt="' +
-              name +
-              '" src="' +
-              url +
-              '/design/' +
-              r.key +
-              '/' +
-              i +
-              '"><small>' +
-              name +
-              '</small></a>',
-          )
-          .join('') +
-        '</div>'
+      ['Desktop', 'Mobiel']
+        .map(
+          (name, i) =>
+            '<a target="_blank" rel="noopener" href="' +
+            url +
+            '/design/' +
+            r.key +
+            '/' +
+            i +
+            '"><img style="width:100%" alt="' +
+            name +
+            '" src="' +
+            url +
+            '/design/' +
+            r.key +
+            '/' +
+            i +
+            '"><small>' +
+            name +
+            '</small></a>',
+        )
+        .join('') +
+      '</div>'
       : '';
     const files = (r.files || [])
       .map(
@@ -1065,9 +1062,9 @@
       (detail ? '<p>' + esc(detail) + '</p>' : '') +
       (q.day
         ? button(
-            'researchExtra',
-            d.running ? 'Extra Codex voor deze ronde' : 'Start ronde met extra Codex',
-          )
+          'researchExtra',
+          d.running ? 'Extra Codex voor deze ronde' : 'Start ronde met extra Codex',
+        )
         : '');
     if (node.dataset.message !== content) {
       node.innerHTML = content;
@@ -1100,10 +1097,10 @@
           items:
             key === 'start'
               ? {
-                  withoutCodex: Q('#learnWithoutCodex')?.checked === true,
-                  design: Q('#learnDesign')?.checked,
-                  topics: Q('#learnTopics')?.value.trim(),
-                }
+                withoutCodex: Q('#learnWithoutCodex')?.checked === true,
+                design: Q('#learnDesign')?.checked,
+                topics: Q('#learnTopics')?.value.trim(),
+              }
               : undefined,
         }),
       });
@@ -1170,7 +1167,7 @@
         '</p>' +
         (d.active.length
           ? '<h3>Bezig met beoordelen</h3>' +
-            d.active.map((name) => '<p>' + esc(name) + '</p>').join('')
+          d.active.map((name) => '<p>' + esc(name) + '</p>').join('')
           : '') +
         (d.current || []).map((x) => '<div class="amTiny">' + esc(x) + '</div>').join('') +
         (d.examples || [])
@@ -1335,15 +1332,13 @@
       ];
       const levels = view === 'level';
       box.innerHTML = `<div class="amMeta" style="--c:${c[0]}"><i class="amDot"></i>${c[1]}${param !== 'Jij' ? `<span class="amBadge">Level ${d.level}</span>` : ''}</div>
-    ${
-      param !== 'Jij'
-        ? `<div class="amReview">${stats.map(([label, n]) => `<div><b>${fmt(n)}</b>${label}</div>`).join('')}</div>
+    ${param !== 'Jij'
+          ? `<div class="amReview">${stats.map(([label, n]) => `<div><b>${fmt(n)}</b>${label}</div>`).join('')}</div>
      <div class="amRow">${button(levels ? 'results' : 'proof', levels ? 'Alle bijdragen' : 'Bekijk bewijs')}${button('levels', 'Alle levels')}</div>`
-        : ''
-    }
-    ${
-      liveNames.includes(param)
-        ? `<h3>Nu bezig</h3>${researchRoles.includes(param) ? esc(researchInfo) : ''}${jobs
+          : ''
+        }
+    ${liveNames.includes(param)
+          ? `<h3>Nu bezig</h3>${researchRoles.includes(param) ? esc(researchInfo) : ''}${jobs
             .filter((j) => !scope || scope === rootOf(j))
             .flatMap((j) =>
               j.team
@@ -1354,34 +1349,32 @@
                 ),
             )
             .join('')}`
-        : ''
-    }
-    ${
-      levels
-        ? `<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next - d.good.length} tot level ${d.level + 1}</div>${list(d.good, pageSize, 'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length ? `<h3>Moet beter</h3>${list(d.fix)}` : ''}`
-        : `${
-            work.length
-              ? `<h3>Afgeronde stappen · ${fmt(work.length)}</h3>${work
-                  .slice(0, pageSize)
-                  .map(
-                    (w) =>
-                      `<p>${esc(projectName(w.project))} · ${esc(w.model || 'Lokaal')}<br><small>${esc(when(w.at))}</small></p>`,
-                  )
-                  .join('')}`
-              : ''
+          : ''
+        }
+    ${levels
+          ? `<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next - d.good.length} tot level ${d.level + 1}</div>${list(d.good, pageSize, 'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length ? `<h3>Moet beter</h3>${list(d.fix)}` : ''}`
+          : `${work.length
+            ? `<h3>Afgeronde stappen · ${fmt(work.length)}</h3>${work
+              .slice(0, pageSize)
+              .map(
+                (w) =>
+                  `<p>${esc(projectName(w.project))} · ${esc(w.model || 'Lokaal')}<br><small>${esc(when(w.at))}</small></p>`,
+              )
+              .join('')}`
+            : ''
           }${items.length ? `<h3>${fmt(items.length)} herinneringen</h3>${list(items)}` : '<p>Geen eigen kernpunten. Tussenadviezen blijven buiten het geheugen.</p>'}`
-    }
+        }
     ${(levels ? Math.max(d.good.length, d.fix.length) : Math.max(items.length, work.length)) > pageSize ? button('more', 'Meer laden') : ''}`;
     }
     if (view === 'scope') {
       title.textContent = 'Projecten in beeld';
       box.innerHTML = `<p>Bekijk alles samen of focus op één project. De chat gebruikt alleen het geheugen van haar eigen project.</p>
     <div class="amList"><button data-scope="all">Alle gesprekken ${!scope ? '✓' : ''}</button>${roots()
-      .map(
-        (j, i) =>
-          `<button data-scope="${i}">${esc(projectName(j.id))} ${scope === j.id ? '✓' : ''}<div class="amTiny">${data.rows.filter((r) => !r.hidden && r.root === j.id).length} herinneringen</div></button>`,
-      )
-      .join('')}</div>${button('projects', 'Projectbeheer')}`;
+          .map(
+            (j, i) =>
+              `<button data-scope="${i}">${esc(projectName(j.id))} ${scope === j.id ? '✓' : ''}<div class="amTiny">${data.rows.filter((r) => !r.hidden && r.root === j.id).length} herinneringen</div></button>`,
+          )
+          .join('')}</div>${button('projects', 'Projectbeheer')}`;
     }
     if (view === 'photo') {
       title.textContent = 'Jouw foto';
@@ -1394,8 +1387,8 @@
   function getThumb(key) {
     return key
       ? fetch(url + '/atlas/image/' + key)
-          .then((res) => res.blob())
-          .then((blob) => createImageBitmap(blob))
+        .then((res) => res.blob())
+        .then((blob) => createImageBitmap(blob))
       : fetchLocal();
   }
   function fetchLocal() {
@@ -1683,7 +1676,7 @@
     scene.configure(settings);
     try {
       localStorage.setItem(confKey, JSON.stringify(settings));
-    } catch {}
+    } catch { }
   });
   box.addEventListener('change', async (e) => {
     const pref = e.target.dataset.pref;
