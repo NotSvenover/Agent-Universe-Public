@@ -202,6 +202,8 @@ Na een mislukte controle kan Universe maximaal drie reparaties proberen met deze
 
 **Optionele extra controle op Windows**. Universe kan vóór elke reparatie alle betrokken scripts lokaal op syntaxis controleren. Gebruik hiervoor alleen `luau-compile.exe` uit `luau-windows.zip` van [Luau 0.751](https://github.com/luau-lang/luau/releases/tag/0.751). Zet het bestand in `%LOCALAPPDATA%\AgentUniverse\tools\luau\0.751\`. Universe controleert de hash en voert alleen de compilatiestap uit. Zonder deze extra tool blijven de Play-tests werken.
 
+Wisselt Universe tijdens een bouwstap van model, dan krijgt de opvolger de al gelezen fragmenten met hun objectpad. Deze kopie bestaat alleen tijdens het kiezen van de volgende actie. Een bewerking begint daarna met de actuele situatie. Bij gekoppelde online modellen kunnen de relevante fragmenten zoals gebruikelijk naar die aanbieders gaan.
+
 De adviseurs hebben bij een bewerkopdracht samen 12 seconden met een online uitvoerder of 24 seconden met een lokale uitvoerder. Uitvoeren en controleren kosten extra tijd. Universe geeft de uitvoerder na elke actie de resterende ruimte door. Na de laatste toegestane actie kan de uitvoerder nog een verslag geven als er modelaanroepen over zijn. Per Studio-bericht zijn er maximaal 12 uitvoerstappen en 32 modelaanroepen voor de uitvoerder. Daarna blijven de stappen zichtbaar en kun je gericht verdergaan. De beschikbaarheid en limieten van de gekozen AI’s blijven gelden.
 
 In **Brein** zie je de huidige stap en de actieve rollen. Een draaiende ring markeert de agent die werkt. Stippellijnen verbinden gelijktijdige bijdragen en lichtsporen tonen de overdracht aan de agent die antwoordt. Een agent zonder eigen kennispunten krijgt tijdelijk een icoon.
