@@ -1,6 +1,32 @@
 const fs=require('fs'),p=require('path'),http=require('http'),{spawn}=require('child_process'),{randomUUID:uuid}=require('crypto')
 const dir=process.env.UNIVERSE_DATA||p.join(process.env.LOCALAPPDATA,'AgentUniverse'),cwd=p.join(dir,'studio'),file=p.join(dir,process.env.UNIVERSE_DATA?'missions.json':'missions-v2.json')
 fs.mkdirSync(cwd,{recursive:true})
+let token='/'+uuid(),url,last=Date.now(),resumePort=0
+const instance=p.join(dir,'universe-instance.json')
+if(!process.env.UNIVERSE_DATA){
+ try{
+ const active=JSON.parse(fs.readFileSync(instance))
+ if(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f-]{36}$/.test(active.url)){
+ try{process.kill(active.pid,0)}
+ catch(e){
+  // A just-stopped, verified idle instance can retain its loopback origin and browser drafts.
+  if(e.code!=='ESRCH'||!process.argv.includes('--resume-window='+active.pid))throw e
+  const here=new URL(active.url)
+  if(Number(here.port)<1024)throw e
+  resumePort=Number(here.port);token=here.pathname
+ }
+ if(!resumePort){
+ spawn('explorer.exe',[active.url],{windowsHide:false,detached:true,stdio:'ignore'}).unref()
+ process.exit(0)
+ }
+ }
+ }catch{}
+ try{
+  const transfer=require('./learning-transfer.cjs').restore(dir)
+  if(transfer==='active')console.warn('De aparte leerronde loopt. Start na afloop opnieuw om kennis in te lezen.')
+  if(transfer==='kept-local-usage')console.warn('Nieuwe kennis ingelezen. De lokale verbruikscijfers zijn intussen veranderd en blijven behouden.')
+ }catch{console.warn('De aparte leerronde kon niet veilig worden ingelezen. De bestanden blijven bewaard.')}
+}
 const desktop=require('./desktop.cjs')
 const vault=require('./vault.cjs')(dir)
 let geminiKey=process.env.GEMINI_API_KEY||''
@@ -251,8 +277,6 @@ async function executeMission(j){
  if(j.team.every(a=>a.state==='Klaar'))j.state='Klaar'
  }finally{running.delete(j.id);save()}
 }
-let token='/'+uuid(),url,last=Date.now(),resumePort=0
-const instance=p.join(dir,'universe-instance.json')
 const researchers=require('./research-review.cjs').create({fleet,meter,codexModel,checked,routing})
 async function learningAction({key,limit,auto,items,codexOnce,id}){
  if(codexOnce||key==='allowCodex'){
@@ -270,25 +294,6 @@ async function learningAction({key,limit,auto,items,codexOnce,id}){
  const result=learning.action({key,limit,auto,design:items?.design,topics:items?.topics,withoutCodex:items?.withoutCodex})
  if(key==='start'&&codexOnce)researchers.allow(result.id,codexOnce)
  return {...result,canExcludeCodex:true,codex:researchers.status()}
-}
-if(!process.env.UNIVERSE_DATA){
- try{
- const active=JSON.parse(fs.readFileSync(instance))
- if(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f-]{36}$/.test(active.url)){
- try{process.kill(active.pid,0)}
- catch(e){
-  // A just-stopped, verified idle instance can retain its loopback origin and browser drafts.
-  if(e.code!=='ESRCH'||!process.argv.includes('--resume-window='+active.pid))throw e
-  const here=new URL(active.url)
-  if(Number(here.port)<1024)throw e
-  resumePort=Number(here.port);token=here.pathname
- }
- if(!resumePort){
- spawn('explorer.exe',[active.url],{windowsHide:false,detached:true,stdio:'ignore'}).unref()
- process.exit(0)
- }
- }
- }catch{}
 }
 const workshop=require('./workshop.cjs')({allJobs,base,chat,counters,localAI,dir,running,save})
 const devices=require('./device-sync.cjs').create({base,dir,allJobs,jobs,running,projects,save,vault})
