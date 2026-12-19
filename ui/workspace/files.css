@@ -1,79 +1,471 @@
-.workTime{display:grid;grid-template-columns:.75fr 1.15fr 1.15fr;gap:6px;max-width:100%;margin:12px 0 8px;padding:10px 0 0;border-top:1px solid #8797aa30;text-align:left;overflow-wrap:anywhere;font-family:"Segoe UI",sans-serif}
-.workTime>div{display:grid;gap:3px;align-content:start}
-#sidePanel #dialog .workTime small,#dash .netJob .workTime small{display:block;color:#9daab6;font-size:11px;line-height:1.35}
-#sidePanel #dialog .workTime b,#dash .netJob .workTime b{font-size:clamp(11px,.88vw,14px);line-height:1.4;color:#edf4fa;font-weight:600;font-variant-numeric:tabular-nums}
-#sidePanel #dialog .workTime [data-time=rest],#dash .netJob .workTime [data-time=rest]{color:#8de2ce}
-.workTime span{grid-column:1/-1;color:#9daab6;font:11px/1.45 "Segoe UI",sans-serif;margin-top:3px}
-#sidePanel #dialog small.workedFor,#dash .netJob small.workedFor{display:block;margin:6px 0 3px;color:#99a8b7;font:11px "Segoe UI",sans-serif}
+.workTime {
+  display: grid;
+  grid-template-columns: 0.75fr 1.15fr 1.15fr;
+  gap: 6px;
+  max-width: 100%;
+  margin: 12px 0 8px;
+  padding: 10px 0 0;
+  border-top: 1px solid #8797aa30;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-family: 'Segoe UI', sans-serif;
+}
+.workTime > div {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+#sidePanel #dialog .workTime small,
+#dash .netJob .workTime small {
+  display: block;
+  color: #9daab6;
+  font-size: 11px;
+  line-height: 1.35;
+}
+#sidePanel #dialog .workTime b,
+#dash .netJob .workTime b {
+  font-size: clamp(11px, 0.88vw, 14px);
+  line-height: 1.4;
+  color: #edf4fa;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#sidePanel #dialog .workTime [data-time='rest'],
+#dash .netJob .workTime [data-time='rest'] {
+  color: #8de2ce;
+}
+.workTime span {
+  grid-column: 1/-1;
+  color: #9daab6;
+  font:
+    11px/1.45 'Segoe UI',
+    sans-serif;
+  margin-top: 3px;
+}
+#sidePanel #dialog small.workedFor,
+#dash .netJob small.workedFor {
+  display: block;
+  margin: 6px 0 3px;
+  color: #99a8b7;
+  font:
+    11px 'Segoe UI',
+    sans-serif;
+}
 
-body.atlasMode #providers{display:none!important}
-#sidePanel #composer #deskBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 7px;padding-top:5px;border-top:1px solid #ffffff0f}
-#sidePanel #composer #deskBar :is(button,select){display:inline-flex;align-items:center;gap:6px;padding:4px 7px!important;height:27px;color:#c0c6d0;border:1px solid #2b3038!important;font:12px 'Segoe UI',sans-serif!important;background:transparent!important;margin:0;width:auto;min-width:0}
-#deskBar svg,#sourceDesk svg,#intakeStep svg,.councilTrace svg{display:inline-block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#sidePanel #composer #deskBar :is(#askFirst[aria-pressed=true],#teamPicker,#deskOpen[data-picked]){color:#92f4d8;border-color:#376457!important}
-#sidePanel #composer #deskBar button:hover{border-color:#6f7a8a!important;color:white}
-#sidePanel #composer #deskPicks{margin:0;gap:4px;flex-wrap:wrap}
-#sidePanel #composer #deskPicks button{font:11px/1.3 var(--am,monospace);color:#86e2cf;overflow-wrap:anywhere;white-space:normal;max-width:100%;padding:5px 8px}
-#sidePanel #composer #deskPicks:empty{display:none}
-#sidePanel #dialog #intakeStep{padding:10px 0;width:100%;margin:2px 0}
-#intakeStep .interHead{display:flex;align-items:center;gap:8px;font:600 14px var(--am,monospace);margin-bottom:8px;color:#9beed7}
-#intakeStep fieldset{border:0;border-left:1px solid #36564f;padding:0 12px 12px;margin:12px 0 14px;min-width:0}
-#intakeStep fieldset legend{padding:0 0 6px;font:600 15px/1.4 'Segoe UI',sans-serif;color:#f2f4f4;width:100%;overflow-wrap:anywhere}
-#intakeStep fieldset input,#intakeStep fieldset textarea{margin:4px 0 0!important;min-height:42px;width:100%;max-width:100%;padding:10px;font:14px/1.4 'Segoe UI',sans-serif;resize:vertical}
-#intakeStep .choices{display:flex;gap:6px;flex-wrap:wrap}
-#intakeStep button{width:auto;margin:0;padding:7px 10px;white-space:normal;text-align:left;font:13px/1.35 'Segoe UI',sans-serif}
-#sidePanel #intakeStep button[aria-pressed=true]{color:#a1f2de!important;border-color:#75dbc2!important}
-#sidePanel #intakeStep button[type=submit],#sourceDesk .sdPositive{background:#a2f1d8!important;color:#051610!important;font-weight:650}
-#intakeStep output{display:block;color:#ffaba9;font-size:13px}
-#sidePanel #dialog .councilTrace{border:1px solid #2d3237;border-radius:7px;padding:8px 11px;margin:8px 0 10px;font:12px/1.5 'Segoe UI',sans-serif}
-#sidePanel #dialog .councilTrace summary{cursor:pointer;color:#a6e8d7;line-height:1.4}
-#sidePanel #dialog .councilTrace .traceItem{margin-top:10px;padding-top:8px;border-top:1px solid #292c30;overflow-wrap:anywhere}
-#sidePanel #dialog .traceItem p{font:13px/1.5 'Segoe UI',sans-serif;white-space:pre-wrap;color:#abb3ba}
-#sidePanel #dialog .traceItem strong{display:block;font:600 12px/1.4 var(--am,monospace);color:#d6dbdf;margin:0}
-#sidePanel #dialog .traceMeter{height:3px;margin:10px 0 4px;display:flex;gap:3px}
-#sidePanel #dialog .traceMeter i{height:100%;background:#343841;flex:1}
-#sidePanel #dialog .traceMeter .completed{background:#8ee6cd}
-#sidePanel #dialog .traceMeter .active{background:#95afff}
-#sidePanel #dialog .traceMeter .skipped{background:#dfaa75}
-#sourceDesk{color-scheme:dark;display:none;background:#090b0d;color:#e5e9ec;font:14px/1.45 'Segoe UI',sans-serif;padding:0;border:1px solid #35383d;border-radius:12px;width:min(1070px,96vw);height:min(740px,94dvh);max-height:94dvh;max-width:96vw;box-shadow:0 25px 100px #000b}
-#sourceDesk[open]{display:flex;flex-direction:column}
-#sourceDesk::backdrop{background:#000a;backdrop-filter:blur(7px)}
-#sourceDesk [hidden],#sidePanel #composer #deskBar [hidden]{display:none!important}
-#sourceDesk :is(button,input,select,textarea){font:inherit;min-width:0;width:auto;padding:8px 11px;color:#dfe3e9;background:#101316;border:1px solid #33373b;border-radius:6px;margin:0;line-height:1.3;letter-spacing:0}
-#sourceDesk button:hover{border-color:#7c8b91;background:#171b20}
-#sourceDesk h2{color:#f3f6f7;margin:0;font:600 19px var(--am,monospace)}
-#sourceDesk .sdTop,#sourceDesk .sdFoot,#sourceDesk .sdSub{display:flex;align-items:center;gap:10px;padding:15px 19px;border-bottom:1px solid #27292e;flex-wrap:wrap}
-#sourceDesk .sdTop>:last-child{margin-left:auto}
-#sourceDesk .sdTop>span{display:flex;align-items:center;color:#8ce4cb;gap:9px}
-#sourceDesk .sdTop svg{width:20px;height:20px}
-#sourceDesk .sdBody{flex:1;display:grid;grid-template-columns:270px minmax(0,1fr);min-height:0}
-#sourceDesk .sdSide,#sourceDesk .sdMain{display:flex;min-width:0;min-height:0;flex-direction:column;gap:10px;padding:14px}
-#sourceDesk .sdSide{border-right:1px solid #27292e;background:#0d0f12}
-#sourceDesk .sdSub{padding:0 0 10px}
-#sourceDesk #sdPick{flex:1;overflow-y:auto;min-height:0;scrollbar-width:thin}
-#sourceDesk #sdPick button{border:0;border-radius:4px;background:transparent;display:flex;width:100%;text-align:left;overflow-wrap:anywhere;gap:8px;padding:8px 7px;font:12px/1.5 var(--am,monospace);color:#bcc4ce}
-#sourceDesk #sdPick button:hover,#sourceDesk #sdPick button[aria-current=true]{background:#182b28;color:#a1f4d9}
-#sourceDesk .sdMain input{flex:1;font-family:var(--am,monospace);font-size:13px}
-#sourceDesk #sdText{flex:1;width:100%;min-height:60px;font:14px/1.6 Consolas,monospace;white-space:pre;tab-size:2;background:#060709;padding:14px;color:#d2dce6;resize:none}
-#sourceDesk .sdFoot{border-top:1px solid #27292e;border-bottom:none;justify-content:flex-end}
-#sourceDesk output{font-size:13px;color:#a9b4c3;flex:1;overflow-wrap:anywhere;min-width:170px}
-#sourceDesk output.bad{color:#ffaaa1}
-#sourceDesk #sdLinkBox{background:#14171a;border-bottom:1px solid #27292e;padding:12px 18px;font-size:13px}
-#sourceDesk #sdLinkBox input{width:min(380px,100%);margin:7px 4px 0 0}
-#sourceDesk #sdLinkBox p{margin:0 0 4px;overflow-wrap:anywhere}
-#sourceDesk #sdLinkBox button{margin:4px}
-#sourceDesk #sdFolder{max-width:100%;text-overflow:ellipsis}
-#sourceDesk #sdAccess{white-space:nowrap;font-size:12px;color:#a0e9ce}
-@media(max-width:720px){
- #sourceDesk .sdBody{display:flex;flex-direction:column}
- #sourceDesk .sdSide{max-height:36%;gap:5px;border-bottom:1px solid #27292e}
- #sourceDesk :is(.sdTop,.sdSide,.sdMain,.sdFoot){padding:9px}
- #sourceDesk .sdMain{flex:1}
- #sourceDesk :is(button,input,select){font-size:12px;padding:6px}
- #sourceDesk .sdFoot output{font-size:12px;flex-basis:100%}
- #sourceDesk .sdTop h2{font-size:16px}
- #sourceDesk .sdSub{padding:0;margin:0;border:0}
- #sourceDesk #sdText{font-size:13px}
- #sidePanel #composer #deskBar{gap:4px}
- #sidePanel #composer #deskBar :is(button,select){font-size:11px!important;height:24px;padding:3px 5px!important}
+body.atlasMode #providers {
+  display: none !important;
+}
+#sidePanel #composer #deskBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 2px 0 7px;
+  padding-top: 5px;
+  border-top: 1px solid #ffffff0f;
+}
+#sidePanel #composer #deskBar :is(button, select) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px !important;
+  height: 27px;
+  color: #c0c6d0;
+  border: 1px solid #2b3038 !important;
+  font:
+    12px 'Segoe UI',
+    sans-serif !important;
+  background: transparent !important;
+  margin: 0;
+  width: auto;
+  min-width: 0;
+}
+#deskBar svg,
+#sourceDesk svg,
+#intakeStep svg,
+.councilTrace svg {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#sidePanel
+  #composer
+  #deskBar
+  :is(#askFirst[aria-pressed='true'], #teamPicker, #deskOpen[data-picked]) {
+  color: #92f4d8;
+  border-color: #376457 !important;
+}
+#sidePanel #composer #deskBar button:hover {
+  border-color: #6f7a8a !important;
+  color: white;
+}
+#sidePanel #composer #deskPicks {
+  margin: 0;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#sidePanel #composer #deskPicks button {
+  font: 11px/1.3 var(--am, monospace);
+  color: #86e2cf;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  max-width: 100%;
+  padding: 5px 8px;
+}
+#sidePanel #composer #deskPicks:empty {
+  display: none;
+}
+#sidePanel #dialog #intakeStep {
+  padding: 10px 0;
+  width: 100%;
+  margin: 2px 0;
+}
+#intakeStep .interHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px var(--am, monospace);
+  margin-bottom: 8px;
+  color: #9beed7;
+}
+#intakeStep fieldset {
+  border: 0;
+  border-left: 1px solid #36564f;
+  padding: 0 12px 12px;
+  margin: 12px 0 14px;
+  min-width: 0;
+}
+#intakeStep fieldset legend {
+  padding: 0 0 6px;
+  font:
+    600 15px/1.4 'Segoe UI',
+    sans-serif;
+  color: #f2f4f4;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+#intakeStep fieldset input,
+#intakeStep fieldset textarea {
+  margin: 4px 0 0 !important;
+  min-height: 42px;
+  width: 100%;
+  max-width: 100%;
+  padding: 10px;
+  font:
+    14px/1.4 'Segoe UI',
+    sans-serif;
+  resize: vertical;
+}
+#intakeStep .choices {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#intakeStep button {
+  width: auto;
+  margin: 0;
+  padding: 7px 10px;
+  white-space: normal;
+  text-align: left;
+  font:
+    13px/1.35 'Segoe UI',
+    sans-serif;
+}
+#sidePanel #intakeStep button[aria-pressed='true'] {
+  color: #a1f2de !important;
+  border-color: #75dbc2 !important;
+}
+#sidePanel #intakeStep button[type='submit'],
+#sourceDesk .sdPositive {
+  background: #a2f1d8 !important;
+  color: #051610 !important;
+  font-weight: 650;
+}
+#intakeStep output {
+  display: block;
+  color: #ffaba9;
+  font-size: 13px;
+}
+#sidePanel #dialog .councilTrace {
+  border: 1px solid #2d3237;
+  border-radius: 7px;
+  padding: 8px 11px;
+  margin: 8px 0 10px;
+  font:
+    12px/1.5 'Segoe UI',
+    sans-serif;
+}
+#sidePanel #dialog .councilTrace summary {
+  cursor: pointer;
+  color: #a6e8d7;
+  line-height: 1.4;
+}
+#sidePanel #dialog .councilTrace .traceItem {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #292c30;
+  overflow-wrap: anywhere;
+}
+#sidePanel #dialog .traceItem p {
+  font:
+    13px/1.5 'Segoe UI',
+    sans-serif;
+  white-space: pre-wrap;
+  color: #abb3ba;
+}
+#sidePanel #dialog .traceItem strong {
+  display: block;
+  font: 600 12px/1.4 var(--am, monospace);
+  color: #d6dbdf;
+  margin: 0;
+}
+#sidePanel #dialog .traceMeter {
+  height: 3px;
+  margin: 10px 0 4px;
+  display: flex;
+  gap: 3px;
+}
+#sidePanel #dialog .traceMeter i {
+  height: 100%;
+  background: #343841;
+  flex: 1;
+}
+#sidePanel #dialog .traceMeter .completed {
+  background: #8ee6cd;
+}
+#sidePanel #dialog .traceMeter .active {
+  background: #95afff;
+}
+#sidePanel #dialog .traceMeter .skipped {
+  background: #dfaa75;
+}
+#sourceDesk {
+  color-scheme: dark;
+  display: none;
+  background: #090b0d;
+  color: #e5e9ec;
+  font:
+    14px/1.45 'Segoe UI',
+    sans-serif;
+  padding: 0;
+  border: 1px solid #35383d;
+  border-radius: 12px;
+  width: min(1070px, 96vw);
+  height: min(740px, 94dvh);
+  max-height: 94dvh;
+  max-width: 96vw;
+  box-shadow: 0 25px 100px #000b;
+}
+#sourceDesk[open] {
+  display: flex;
+  flex-direction: column;
+}
+#sourceDesk::backdrop {
+  background: #000a;
+  backdrop-filter: blur(7px);
+}
+#sourceDesk [hidden],
+#sidePanel #composer #deskBar [hidden] {
+  display: none !important;
+}
+#sourceDesk :is(button, input, select, textarea) {
+  font: inherit;
+  min-width: 0;
+  width: auto;
+  padding: 8px 11px;
+  color: #dfe3e9;
+  background: #101316;
+  border: 1px solid #33373b;
+  border-radius: 6px;
+  margin: 0;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+#sourceDesk button:hover {
+  border-color: #7c8b91;
+  background: #171b20;
+}
+#sourceDesk h2 {
+  color: #f3f6f7;
+  margin: 0;
+  font: 600 19px var(--am, monospace);
+}
+#sourceDesk .sdTop,
+#sourceDesk .sdFoot,
+#sourceDesk .sdSub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 19px;
+  border-bottom: 1px solid #27292e;
+  flex-wrap: wrap;
+}
+#sourceDesk .sdTop > :last-child {
+  margin-left: auto;
+}
+#sourceDesk .sdTop > span {
+  display: flex;
+  align-items: center;
+  color: #8ce4cb;
+  gap: 9px;
+}
+#sourceDesk .sdTop svg {
+  width: 20px;
+  height: 20px;
+}
+#sourceDesk .sdBody {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  min-height: 0;
+}
+#sourceDesk .sdSide,
+#sourceDesk .sdMain {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+#sourceDesk .sdSide {
+  border-right: 1px solid #27292e;
+  background: #0d0f12;
+}
+#sourceDesk .sdSub {
+  padding: 0 0 10px;
+}
+#sourceDesk #sdPick {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+#sourceDesk #sdPick button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  display: flex;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  gap: 8px;
+  padding: 8px 7px;
+  font: 12px/1.5 var(--am, monospace);
+  color: #bcc4ce;
+}
+#sourceDesk #sdPick button:hover,
+#sourceDesk #sdPick button[aria-current='true'] {
+  background: #182b28;
+  color: #a1f4d9;
+}
+#sourceDesk .sdMain input {
+  flex: 1;
+  font-family: var(--am, monospace);
+  font-size: 13px;
+}
+#sourceDesk #sdText {
+  flex: 1;
+  width: 100%;
+  min-height: 60px;
+  font:
+    14px/1.6 Consolas,
+    monospace;
+  white-space: pre;
+  tab-size: 2;
+  background: #060709;
+  padding: 14px;
+  color: #d2dce6;
+  resize: none;
+}
+#sourceDesk .sdFoot {
+  border-top: 1px solid #27292e;
+  border-bottom: none;
+  justify-content: flex-end;
+}
+#sourceDesk output {
+  font-size: 13px;
+  color: #a9b4c3;
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 170px;
+}
+#sourceDesk output.bad {
+  color: #ffaaa1;
+}
+#sourceDesk #sdLinkBox {
+  background: #14171a;
+  border-bottom: 1px solid #27292e;
+  padding: 12px 18px;
+  font-size: 13px;
+}
+#sourceDesk #sdLinkBox input {
+  width: min(380px, 100%);
+  margin: 7px 4px 0 0;
+}
+#sourceDesk #sdLinkBox p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+#sourceDesk #sdLinkBox button {
+  margin: 4px;
+}
+#sourceDesk #sdFolder {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+#sourceDesk #sdAccess {
+  white-space: nowrap;
+  font-size: 12px;
+  color: #a0e9ce;
+}
+@media (max-width: 720px) {
+  #sourceDesk .sdBody {
+    display: flex;
+    flex-direction: column;
+  }
+  #sourceDesk .sdSide {
+    max-height: 36%;
+    gap: 5px;
+    border-bottom: 1px solid #27292e;
+  }
+  #sourceDesk :is(.sdTop, .sdSide, .sdMain, .sdFoot) {
+    padding: 9px;
+  }
+  #sourceDesk .sdMain {
+    flex: 1;
+  }
+  #sourceDesk :is(button, input, select) {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #sourceDesk .sdFoot output {
+    font-size: 12px;
+    flex-basis: 100%;
+  }
+  #sourceDesk .sdTop h2 {
+    font-size: 16px;
+  }
+  #sourceDesk .sdSub {
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  #sourceDesk #sdText {
+    font-size: 13px;
+  }
+  #sidePanel #composer #deskBar {
+    gap: 4px;
+  }
+  #sidePanel #composer #deskBar :is(button, select) {
+    font-size: 11px !important;
+    height: 24px;
+    padding: 3px 5px !important;
+  }
 }
