@@ -122,11 +122,15 @@ async function propose({
   history = [],
   continuation = '',
   remaining,
+  evidence = new Map(),
   policy = intent(task),
 }) {
   const size = compact ? 1400 : 12000;
-  const observations = [];
-  const seen = new Set();
+  // Every provider working on this proposal sees the same bounded read
+  // results. Discard these observations as soon as an action is chosen.
+  const reading = ({ label, value }) => label + '\n' + clipped(value, compact ? 710 : 5200);
+  const observations = [...evidence.values()].map(reading);
+  const seen = new Set(evidence.keys());
   const tools = session.tools.filter((t) => policy.work || t.read);
   let correction = '';
   for (let turn = 0; turn < 5; turn++) {
@@ -221,11 +225,22 @@ async function propose({
     }
     if (!step.read) return step;
     const key = JSON.stringify([step.tool, step.args]);
-    if (seen.has(key) || seen.size >= 3) throw Error('Dezelfde Studio-informatie is al opgehaald.');
+    if (seen.has(key) || seen.size >= 3) {
+      if (correction) throw Error('Dezelfde Studio-informatie is al opgehaald.');
+      correction =
+        'Deze Studio-informatie is al opgehaald. Gebruik de bovenstaande resultaten voor de volgende actie of rond af als het werk klaar is. Vraag deze gegevens niet opnieuw op.';
+      continue;
+    }
     seen.add(key);
     phase('Studio lezen · ' + step.tool);
     const value = await session.read(step.tool, step.args);
-    observations.push('Gelezen met ' + step.tool + '\n' + clipped(value, compact ? 710 : 5200));
+    const path = require('../projects/studio-step.cjs').safeOutput(
+      step.args.target_file || step.args.path,
+      180,
+    );
+    const row = { label: 'Gelezen met ' + step.tool + (path ? ' · ' + path : ''), value };
+    evidence.set(key, row);
+    observations.push(reading(row));
   }
   throw Error('Geen bruikbaar Studio-voorstel.');
 }

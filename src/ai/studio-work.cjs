@@ -120,6 +120,7 @@ async function work({
     return receipt(actions, step);
   }
   async function next() {
+    const evidence = new Map();
     while (index < models.length && calls < maxCalls) {
       signal.throwIfAborted();
       const model = models[index];
@@ -132,6 +133,7 @@ async function work({
         return await propose({
           ...opt,
           task,
+          evidence,
           history,
           continuation,
           remaining: limit - actions.length - interruptions,
