@@ -2,11 +2,20 @@ const { randomUUID } = require('node:crypto');
 const { privateText } = require('./project-files.cjs');
 const { build } = require('./roblox.cjs');
 const step = require('./studio-step.cjs');
+const { request } = require('./studio-checks.cjs');
 
 // The server owns the target, permissions and exact tool arguments. A job only
 // persists the place name and outcome labels, never an action payload or lease.
-function create({ studio, changed = () => {}, clock = Date.now, automatic = () => false }) {
+function create({
+  studio,
+  changed = () => {},
+  clock = Date.now,
+  automatic = () => false,
+  testEnabled = () => true,
+  dir,
+}) {
   const turns = new WeakMap();
+  const scenarios = new WeakMap();
   let connection,
     opening = false,
     owner,
@@ -69,7 +78,7 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
     changed();
     return true;
   }
-  function attach(j, lease) {
+  function attach(j, lease, test) {
     const link = check(j.rootId, lease);
     if (!studio.alive()) throw Error('Studio is gesloten. Verbind opnieuw.');
     if (owner || opening) throw Error('Wacht tot de Studio-opdracht klaar is.');
@@ -78,6 +87,7 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
     j.studio = { label: link.label };
     j.explicitAsk = true;
     j.approved = false;
+    if (test != null) scenarios.set(j, request(test));
     turns.set(j, link);
   }
   function validate(j) {
@@ -128,9 +138,7 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
     validate(j);
     signal.throwIfAborted();
     if (owner || opening) throw Error('Studio is bezig.');
-    owner = j;
     const link = connection;
-    changed();
     const available = (name) => link.tools.find((t) => t.name === name);
     const guard = () => {
       signal.throwIfAborted();
@@ -149,6 +157,32 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
       return privateText(value) ? '[Afgeschermde gegevens niet gedeeld]' : value.slice(0, 8000);
     }
     const direct = policy.work && !policy.review && automatic(j.rootId);
+    const canTest = () => direct && automatic(j.rootId) && testEnabled(j.rootId);
+    const qa = require('./studio-scope.cjs').create({
+      task: j.task,
+      policy,
+      explicit: scenarios.get(j),
+      enabled: canTest(),
+      request,
+      dir,
+      guard,
+      canTest,
+      async raw(name, args) {
+        if (!available(name)?.read) throw Error('Studio kan deze scripts niet teruglezen.');
+        const out = await call(name, args, 'read');
+        guard();
+        return String(out.result || '');
+      },
+      async run(program, scope, phase) {
+        return studio.playtest(link.id, { signal, phase, program, scope });
+      },
+      record(checks) {
+        (j.studio.tests ??= []).push({ checks });
+        changed();
+      },
+    });
+    owner = j;
+    changed();
     const used = new Set();
     let writing = false,
       closed = false,
@@ -215,8 +249,20 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
       return (await apply(name, args, false)).message;
     }
 
-    async function perform(name, args, phase) {
+    async function perform(name, args, phase, patch) {
       preflight(name, args);
+      if (patch) {
+        if (
+          !qa?.allowChanges ||
+          !canTest() ||
+          name !== 'multi_edit' ||
+          args !== patch.args ||
+          patch.path !== args.file_path
+        )
+          throw Error('Geen geldige scriptreparatie.');
+        await qa.verify(patch.path, patch.before);
+      } else if (qa?.requested) throw Error('Eerst testen in de gekoppelde wereld.');
+      else await qa?.track(name, args);
       used.add(step.identity(name, args));
       writing = true;
       const previous = before;
@@ -230,7 +276,10 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
         (j.studio.steps ??= []).push(item);
         phase('Resultaat controleren');
         const snapshot = await context();
-        if (name === 'multi_edit' && available('script_read')?.read) {
+        if (patch) {
+          await qa.verify(patch.path, patch.after);
+          item.check = 'Hele script teruggelezen';
+        } else if (name === 'multi_edit' && available('script_read')?.read) {
           const content = await read('script_read', { target_file: args.file_path });
           const addition = args.edits
             .at(-1)
@@ -271,8 +320,14 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
       changed();
     }
     return {
-      tools: link.tools.filter((t) => t.read || step.allowed(t.name)),
+      tools: link.tools.filter(
+        (t) =>
+          t.read ||
+          (step.allowed(t.name) &&
+            !(qa && t.name === 'start_stop_play' && !/^(?:start|stop)\b/i.test(j.task.trim()))),
+      ),
       context,
+      qa,
       read,
       execute,
       perform,

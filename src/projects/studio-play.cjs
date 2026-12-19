@@ -14,17 +14,27 @@ function stateOf(value) {
 function newErrors(before, after, scope = []) {
   // Never send the full output log, user chat or unrelated warnings to the team.
   const signature = (s) => s.replace(/^\s*(?:\d{2}:\d\d:\d\d[.,]\d+|\[[^\]]+\])\s*/, '').trim();
-  const older = new Set(String(before).split(/\r?\n/).map(signature));
+  const older = new Map();
+  for (const entry of String(before).split(/\r?\n/)) {
+    older.set(entry, (older.get(entry) || 0) + 1);
+  }
+  // Suppress only occurrences already present, never a new repeat in this run.
+  const fresh = (line) => {
+    const count = older.get(line) || 0;
+    if (!count) return true;
+    older.set(line, count - 1);
+    return false;
+  };
   const names = scope.map((name) => name.split('.').at(-1).toLowerCase());
   return [
     ...new Set(
       String(after)
         .split(/\r?\n/)
+        .filter(fresh)
         .map(signature)
         .filter(
           (line) =>
             line &&
-            !older.has(line) &&
             !privateText(line) &&
             /(?:script error|error:|runtime error|syntax error|stack begin|attempt to |is not a valid member|expected .+ got|invalid argument|infinite yield possible|:\d+:\s+\S+)/i.test(
               line,

@@ -86,3 +86,9 @@ test('Only new relevant errors can leave the log', () => {
     'ServerScriptService.X:42: attempt to call nil',
   ]);
 });
+
+test('a repeated error during the new Play run must not become a pass', () => {
+  const line = 'ServerScriptService.Demo:40: attempt to index nil';
+  assert.deepEqual(newErrors(line, line + '\n' + line), [line]);
+  assert.deepEqual(newErrors('12:00:00.000 ' + line, '12:00:01.000 ' + line), [line]);
+});
