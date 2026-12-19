@@ -221,7 +221,9 @@ https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repos
 
 ## GitHub
 
-Het [openbare netwerk](https://github.com/NotSvenover/Agent-Universe-Public/network) laat zien hoe functies en hun onderdelen worden samengevoegd. Werk per functie vanuit `development`, maak daar zo nodig kleinere branches voor en voeg deze met `git merge --no-ff` terug. Test de combinatie op `development` met `node --test *.test.cjs` en controleer de wijzigingen met `git diff --check main..development`. Neem de geteste versie daarna op in `main`. Publiceer alleen de bedoelde codebranches. Houd de synchronisatiebranch privé.
+Het [openbare netwerk](https://github.com/NotSvenover/Agent-Universe-Public/network) laat zien hoe functies en hun onderdelen worden samengevoegd. Werk per functie vanuit `development`, maak daar zo nodig kleinere branches voor en voeg deze met `git merge --no-ff` terug. Test de combinatie op `development` met `node --test "tests/*.test.cjs"` en controleer de wijzigingen met `git diff --check main..development`. Neem de geteste versie daarna op in `main`. Publiceer alleen de bedoelde codebranches. Houd de synchronisatiebranch privé.
+
+[Bekijk alle codebranches](https://github.com/NotSvenover/Agent-Universe-Public/branches/all). [GitHub Network](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/understanding-connections-between-repositories) toont maximaal 100 recent gepushte branches. Het [overzicht van de vertakkingen](docs/BRANCHES.md) laat zien hoe de onderdelen van de update samenkomen en hoe je de geschiedenis zelf bekijkt.
 
 [Bekijk de wijzigingen](https://github.com/NotSvenover/Agent-Universe-Public/commits/main/) per commit. [Traffic](https://github.com/NotSvenover/Agent-Universe-Public/graphs/traffic) toont bezoeken en clones voor beheerders.
 
