@@ -2172,6 +2172,8 @@ function chatRender() {
             t.id +
             t.state +
             (t.council?.phase || '') +
+            (t.studio?.tests?.length || 0) +
+            ':' +
             (t.studio?.steps?.map((step) => (step.checked ? 'c' : 'p')).join('') || '') +
             t.team.map((a) => a.state + a.model).join(),
         )
@@ -2257,6 +2259,7 @@ function chatRender() {
                 .join('') +
               '</ol></details>'
             : '') +
+          studioReports(t) +
           '<p>' +
           formatAnswer(answer) +
           '</p><button class="copyTurn" data-copy="' +
@@ -2866,3 +2869,40 @@ async function poll() {
   setTimeout(poll, document.hidden ? 6000 : 1000);
 }
 fetch(url + '/models').finally(poll);
+
+function studioReports(t) {
+  const rounds = t.studio?.tests || [];
+  return rounds
+    .map(({ checks }, i) => {
+      const passed = checks.filter((c) => c.pass).length;
+      const pending = passed < checks.length;
+      const show = pending && i === rounds.length - 1;
+      const rows = checks.map(
+        (c) =>
+          '<li class="' +
+          (c.pass ? 'rbPassed' : 'rbFailed') +
+          '"><b>' +
+          (c.pass ? '✓' : '×') +
+          '</b> ' +
+          esc(c.name) +
+          (c.detail ? '<small>' + esc(c.detail) + '</small>' : '') +
+          '</li>',
+      );
+      return (
+        '<details class="rbSteps rbTests' +
+        (pending ? ' rbNeedsWork' : '') +
+        '"' +
+        (show ? ' open' : '') +
+        '><summary>Play · ronde ' +
+        (i + 1) +
+        ' · ' +
+        passed +
+        ' van ' +
+        checks.length +
+        ' geslaagd</summary><ul>' +
+        rows.join('') +
+        '</ul></details>'
+      );
+    })
+    .join('');
+}

@@ -1082,7 +1082,11 @@ const server = http
         return send(await learningAction({ key, limit, auto, items, codexOnce, id }));
       if (op === 'fleet') return send(await fleet.status(true));
       if (op === 'strategy') {
-        if (items && Object.hasOwn(items, 'studioAuto') && studioChat.state()?.busy)
+        if (
+          items &&
+          (Object.hasOwn(items, 'studioAuto') || Object.hasOwn(items, 'studioChecks')) &&
+          studioChat.state()?.busy
+        )
           throw Error('Rond de Studio-opdracht af voor je de uitvoerstand wijzigt.');
         stateRevision++;
         if (id !== 'default' && !allJobs().some((row) => !row.rootId && row.id === id))
