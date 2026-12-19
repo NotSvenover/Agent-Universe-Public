@@ -260,6 +260,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     const online = available.filter((m) => !localModel(m));
     const choices = online.length ? online : available;
     const m = background || chooseModel(choices, index, avoid);
+    if (!background && queued?.model === m) {
+      await queued.result;
+      guard();
+      if (down.has(m)) return invoke(input, index, query, step, avoid);
+    }
     if (background && !choices.includes(background)) throw Error('Model niet beschikbaar');
     if (typeof input === 'function') input = input(m);
     if (!background) {
@@ -325,6 +330,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   }
   // One read-only proposal may overlap the current step. Only the main loop
   // can touch the staging directory, commit evidence or invoke a reviewer.
+  delete c.preparing;
   let queued;
   function prepare(i, current) {
     if (
@@ -336,7 +342,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       !/^gpt-/i.test(current)
     )
       return;
-    const model = ['Gemini 3.5 Flash-Lite', 'Gemini'].find(
+    const model = ['Gemini 3.5 Flash-Lite', 'Gemini', 'GitHub Copilot'].find(
       (m) => candidates.includes(m) && !down.has(m),
     );
     if (!model) return;
@@ -363,7 +369,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       (reply) => ({ reply }),
       () => null,
     );
+    c.preparing = { step: i + 1, model };
+    save();
     queued = { i, job, model, snapshot, stats, memory, query, result };
+    result
+      .finally(() => {
+        delete c.preparing;
+      })
+      .catch(() => {});
   }
   leader.state = 'Bezig';
   leader.start = Date.now();
@@ -424,6 +437,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
                 ({ shown, body } = source);
                 leader.model = saved.model;
                 step.prepared = (step.prepared || 0) + 1;
+                step.preparedBy = saved.model;
                 Object.assign(step, {
                   ...saved.stats,
                   memoryChecks: (step.memoryChecks || 0) + (saved.stats.memoryChecks || 0),
@@ -436,7 +450,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           }
           if (!reply) {
             const job = draft(part, pendingGroups, selected, requests, feedback, previousProposal);
-            if (attempt === 0)
+            if (attempt % candidates.length === 0)
               prepare(
                 order.slice(order.indexOf(i) + 1).find((n) => steps[n].state !== 'Getest'),
                 candidates[0],

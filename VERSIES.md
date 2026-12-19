@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.11
+
+- Als Gemini ontbreekt kan Copilot een voorstel voorbereiden terwijl Codex werkt. Meerdere gevraagde stukken uit hetzelfde bestand worden naast elkaar gelezen.
+
 ## v0.50.10
 
 - Gemini kan tijdens een Codex-zelfupdate een tweede voorstel voorbereiden. De controles blijven opeenvolgend.
