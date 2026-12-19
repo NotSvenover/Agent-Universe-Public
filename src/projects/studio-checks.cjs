@@ -1,5 +1,5 @@
 // Runtime expectations are plain data. They stay fixed between repair rounds.
-// Only an explicit local test request supplies interaction steps.
+// Test programs are constant. They consume normalized observations as data.
 const { privateText } = require('./project-files.cjs');
 const short = (s, max = 80) => {
   if (

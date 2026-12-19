@@ -61,6 +61,57 @@ async function work({
       : '';
     throw Error(progress + reason);
   }
+  async function askForChecks(input, parse, optional = false) {
+    let reason = '';
+    let attempts = 0;
+    for (const model of models) {
+      if (optional && attempts) return [];
+      if (!eligible(model)) continue;
+      const opt = options(model, current);
+      for (let i = 0; i < 2 && attempts < 6 && calls < maxCalls; i++) {
+        signal.throwIfAborted();
+        if (!eligible(model)) break;
+        calls++;
+        attempts++;
+        let raw;
+        try {
+          raw = await opt.ask(input(opt, reason));
+        } catch (e) {
+          signal.throwIfAborted();
+          failed(model, e);
+          break;
+        }
+        signal.throwIfAborted();
+        try {
+          return parse(raw);
+        } catch (e) {
+          failed(model, e);
+          if (optional) return [];
+          reason = safeOutput(e.message, 200);
+        }
+      }
+      if (attempts >= 6 || calls >= maxCalls) break;
+    }
+    if (optional) return [];
+    stop(
+      'De Play-test is niet geslaagd. Geen bruikbare reparatie ontvangen binnen de beschikbare limieten. Bekijk de mislukte controles.',
+    );
+  }
+
+  async function finish(step) {
+    if (session.qa?.needed()) {
+      return require('./studio-verify.cjs').verify({
+        task,
+        session,
+        signal,
+        phase,
+        propose: askForChecks,
+        actions,
+        limit,
+      });
+    }
+    return receipt(actions, step);
+  }
   async function next() {
     while (index < models.length && calls < maxCalls) {
       signal.throwIfAborted();
@@ -124,11 +175,12 @@ async function work({
     stop(
       'De gekoppelde Studio-sessie biedt geen bewerkfuncties. Controleer de MCP-koppeling in Studio.',
     );
+  if (session.qa?.requested) return finish();
   while (actions.length < limit) {
     const step = await next();
     signal.throwIfAborted();
     if (step.answer) return step.answer;
-    if (step.done) return receipt(actions, step);
+    if (step.done) return finish(step);
     const stepPhase = (value) => phase('Stap ' + (actions.length + 1) + ' · ' + value);
     stepPhase('Uitvoeren in Studio · ' + step.tool);
     const action = await session.perform(step.tool, step.args, stepPhase);
@@ -152,8 +204,7 @@ async function work({
         '\n' +
         action.result.slice(0, 800),
     );
-    if (policy.single || (actions.length === 1 && !needsFollowUp(task, step)))
-      return receipt(actions);
+    if (policy.single || (actions.length === 1 && !needsFollowUp(task, step))) return finish();
   }
   stop(
     'De grens van ' + limit + ' Studio-stappen is bereikt. De laatste actie wordt niet herhaald.',

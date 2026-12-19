@@ -509,6 +509,8 @@ const roblox = require('../projects/roblox.cjs').create({ counters });
 const studioChat = require('../projects/studio-session.cjs').create({
   studio: roblox,
   automatic: () => fleet.prefs.read('default').studioAuto === true,
+  testEnabled: () => fleet.prefs.read('default').studioChecks !== false,
+  dir,
   changed: () => {
     stateRevision++;
   },
@@ -1224,10 +1226,14 @@ const server = http
         next.approved = approved === true;
         next.interviewRequested = interview === true;
         next.explicitAsk = next.standalone || intent === 'ask';
-        if (studioChat.has(next.rootId) || items?.studio !== undefined) {
+        if (
+          studioChat.has(next.rootId) ||
+          items?.studio !== undefined ||
+          items?.studioTest !== undefined
+        ) {
           if (selection?.length || scope || next.edit || /^\/canva(?:\s|$)/i.test(next.task))
             throw Error('Ontkoppel Studio om een andere werkruimte te gebruiken.');
-          studioChat.attach(next, items?.studio);
+          studioChat.attach(next, items?.studio, items?.studioTest);
         }
         if (next.standalone && (selection?.length || scope))
           throw Error(

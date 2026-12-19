@@ -352,6 +352,7 @@ function create({
             )
               throw Error('Alleen de ingebouwde speltest kan in de testspeler draaien.');
             step.args.datamodel_type = 'Client';
+            if (tool(name).inputSchema.properties.timeout) step.args.timeout = 45;
           }
           cancel?.throwIfAborted();
           const reply = await link.call(name, step.args);
