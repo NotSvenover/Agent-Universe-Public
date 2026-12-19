@@ -1,0 +1,126 @@
+#rbWindow {
+  width: min(495px, calc(100vw - 24px));
+}
+#rbExample {
+  padding: 12px 15px;
+  color: #e4fbf7;
+  background: #132623;
+  border-left: 2px solid #78e1be;
+  border-radius: 3px 8px 8px 3px;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+#rbHow {
+  font-size: 13px;
+  color: #b1c6d6;
+}
+#rbHow summary {
+  cursor: pointer;
+}
+#rbWindow .uvFoot {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+#rbNotice:empty,
+#rbError:empty,
+#rbActive[hidden],
+#rbConsent[hidden],
+#rbQuick[hidden],
+#composer:has(#rbActive:not([hidden])) :is(#deskPicks, #deskOpen, #chatIntent, #queueMsg) {
+  display: none !important;
+}
+#atlasRail #rbOpen.rbBound {
+  color: var(--amHi);
+}
+#composer #rbActive {
+  background: #0a1a1b;
+  border: 1px solid #24554c;
+  padding: 7px 10px;
+  color: #b8fce7;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
+  min-width: 0;
+}
+#rbActive > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  background: none;
+  padding: 0;
+  position: static;
+  border: 0;
+}
+#rbLabel {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#rbIndicator {
+  background: #62e8bf;
+  box-shadow: 0 0 7px #62e8bf5e;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+#rbActive.rbLost #rbIndicator {
+  background: #f9b861;
+}
+#composer #rbActive button {
+  font: inherit;
+  padding: 5px 8px;
+  cursor: pointer;
+  border: 1px solid #41645b;
+  color: #dcf7ed;
+  background: #0d2222;
+  border-radius: 6px;
+}
+#composer #rbActive button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#composer #rbActive button:not(:disabled):hover {
+  border-color: #adffed;
+}
+#composer #rbActive #rbYes {
+  color: #0a191a;
+  background: #86f1d4;
+  font-weight: 600;
+}
+#rbConsent {
+  display: block;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #345651;
+  overflow: auto;
+  max-height: min(350px, 38vh);
+}
+#rbConsent p {
+  margin: 8px 0;
+  color: #ccddd9;
+}
+#rbArgs {
+  font:
+    12px/1.5 Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 18vh;
+  overflow: auto;
+  color: #f6faf8;
+  background: #080e11;
+  padding: 8px 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+}
+#rbError {
+  display: block;
+  color: #ffca9b;
+  margin-top: 5px;
+}

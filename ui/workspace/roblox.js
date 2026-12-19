@@ -1,181 +1,203 @@
 (() => {
   const el = (id) => document.getElementById(id);
-  const win = el('rbWindow'),
-    place = el('rbPlace'),
-    select = el('rbTool'),
-    model = el('rbModel');
+  const win = el('rbWindow');
   if (!win || !el('atlasRail') || location.hash === '#live-verbeteren') return;
-  let state,
-    ticket,
-    working = false;
-  const mode = () => win.querySelector('[name=rbAccess]:checked').value;
-  const block = {
-    name: 'Voorbeeldblok',
-    shape: 'Block',
-    pos: [0, 5, 0],
-    size: [8, 1, 6],
-    rgb: [80, 160, 240],
+  const icon =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 2 16 4-4 16L2 18z M10 9l5 1-1 5-5-1z"/></svg>';
+  const rail = document.createElement('button');
+  rail.id = 'rbOpen';
+  rail.title = 'Roblox Studio';
+  rail.setAttribute('aria-label', rail.title);
+  rail.className = 'amNav';
+  rail.innerHTML = icon + '<span>Roblox Studio</span>';
+  el('atlasRail').querySelector('.growSpace').before(rail);
+  const quick = document.createElement('button');
+  quick.type = 'button';
+  quick.id = 'rbQuick';
+  quick.title = 'Roblox Studio verbinden met deze chat';
+  quick.innerHTML = icon + 'Studio';
+  el('deskBar').append(quick);
+  el('chatNotice').before(el('rbActive'));
+  let preview,
+    opening = false,
+    deciding = false,
+    previous;
+  const state = () => routeSettings.studioChat;
+  const forRoot = (root) => (state()?.root === root ? state() : null);
+  const post = async (key, root, items = {}, approved = false) => {
+    const res = await fetch(url + '/action', {
+      method: 'POST',
+      body: JSON.stringify({ op: 'studioChat', key, id: root, items, approved }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw Error(data);
+    return data;
   };
-  function note(text, error = false) {
+  function message(text = '', error = false) {
     el('rbNotice').textContent = text;
     el('rbNotice').classList.toggle('uvWarn', error);
   }
-  function busy(value) {
-    working = value;
-    for (const node of win.querySelectorAll('button,textarea,select,input')) {
-      if (node.id !== 'rbClose' && node.id !== 'rbExit') node.disabled = value;
-    }
-    if (!value) {
-      el('rbPlan').disabled = !model.value;
-      el('rbPart').disabled = mode() !== 'build';
-    }
+  function show() {
+    const link = state();
+    el('rbChatTitle').textContent = link
+      ? projectName(link.root)
+      : job()
+        ? projectName(rootOf(job()))
+        : 'Nieuwe chat';
+    el('rbChoose').hidden = true;
+    el('rbHow').open = false;
+    el('rbConnect').textContent = 'Verbinden';
+    el('rbConnect').hidden = !!link;
+    el('rbClose').hidden = !link;
+    el('rbGo').hidden = !link;
+    el('rbIntro').hidden = !!link;
+    el('rbClose').disabled = !!link?.busy;
+    message(
+      link ? (link.connected ? 'Verbonden met ' : 'Verbinding verloren met ') + link.label : '',
+      !!link && !link.connected,
+    );
+    if (!win.open) win.showModal();
   }
-  async function post(key, data = {}) {
-    const res = await fetch(location.pathname + '/action', {
-      method: 'POST',
-      body: JSON.stringify({ op: 'studio', key, ...data }),
-    });
-    const reply = await res.json();
-    if (!res.ok) throw Error(reply);
-    return reply;
+  function go(root) {
+    win.close();
+    panel(true);
+    tab = 'chat';
+    const target = threadJobs(root)[0] || rootJob(root);
+    if (target && rootOf(job()) !== root) choose(target.id);
+    else render();
+    el('message').focus();
   }
-  function bind(button, fn) {
-    button.type = 'button';
-    button.onclick = async (e) => {
-      e.stopPropagation();
-      if (working && button.id !== 'rbClose') return;
-      busy(true);
-      note('Even geduld…');
-      try {
-        await fn();
-      } catch (e) {
-        note(e.message, true);
-      } finally {
-        busy(false);
+  async function connect() {
+    if (opening) return;
+    opening = true;
+    el('rbConnect').disabled = true;
+    el('rbExit').disabled = true;
+    message('Studio zoeken…');
+    try {
+      if (!job()) await newStandalone();
+      const root = rootOf(job());
+      if (!root) throw Error('Open een chat en probeer opnieuw.');
+      const reply = await post('connect', root, {
+        target: el('rbChoose').hidden ? undefined : el('rbPlace').value,
+      });
+      if (reply.choices) {
+        el('rbChoose').hidden = false;
+        el('rbPlace').replaceChildren(
+          ...reply.choices.map(
+            (s, i) => new Option(i + 1 + ' · ' + s.name + (s.mode ? ' · ' + s.mode : ''), s.id),
+          ),
+        );
+        message();
+        el('rbPlace').focus();
+        return;
       }
-    };
-  }
-  function describe() {
-    const item = state.tools.find((t) => t.name === select.value);
-    if (!item) return;
-    el('rbDescription').textContent =
-      (item.read ? 'Lezen · ' : 'Akkoord vereist · ') + item.description;
-    el('rbSchema').textContent = JSON.stringify(item.schema, null, 2);
-    const fields = (item.schema.required || []).filter(
-      (k) => !['studio_id', 'datamodel_type'].includes(k),
-    );
-    el('rbArgs').value = JSON.stringify(Object.fromEntries(fields.map((k) => [k, null])), null, 2);
-  }
-  function draw(data) {
-    state = data;
-    ticket = null;
-    el('rbConsent').hidden = true;
-    el('rbWork').hidden = !state.connected;
-    el('rbClose').hidden = !state.connected;
-    el('rbConnect').textContent = state.connected ? 'Vensters vernieuwen' : 'Verbinden';
-    place.replaceChildren(new Option('Kies een venster…', ''));
-    for (const s of state.studios)
-      place.add(new Option(s.name + (s.mode ? ' · ' + s.mode : ''), s.id));
-    const sorted = [...state.models].sort(
-      (a, b) => Number(b.includes('Coder')) - Number(a.includes('Coder')),
-    );
-    model.replaceChildren(...sorted.map((m) => new Option(m, m)));
-    if (!sorted.length)
-      model.add(new Option('Download eerst lokale modellen via AI instellen', ''));
-    select.replaceChildren(...state.tools.map((t) => new Option(t.name, t.name)));
-    if (state.tools.some((t) => t.name === 'get_studio_state')) select.value = 'get_studio_state';
-    el('rbAdvanced').textContent = 'Studio-functies (' + state.tools.length + ')';
-    describe();
-    el('rbOutput').textContent = '';
-    el('rbImage').hidden = true;
-    note(
-      !state.connected
-        ? 'Geen verbinding.'
-        : state.studios.length
-          ? 'Kies je plaats voordat je verdergaat.'
-          : 'Geen vensters gevonden. Open een plaats en vernieuw.',
-    );
-  }
-  function result(reply) {
-    const p = reply.proposal;
-    el('rbOutput').textContent = '';
-    el('rbImage').hidden = true;
-    if (p) {
-      ticket = p.ticket;
-      el('rbPreview').textContent = [p.studio, p.tool, JSON.stringify(p.arguments, null, 2)].join(
-        '\n\n',
-      );
-      el('rbConsent').hidden = false;
-      el('rbWork').hidden = true;
-      note('Akkoord nodig voor ' + p.tool);
-      el('rbPreview').focus();
-      return;
+      routeSettings.studioChat = reply;
+      go(root);
+      await load();
+    } catch (e) {
+      message(e.message, true);
+      el('rbChoose').hidden = true;
+      el('rbHow').open = true;
+      el('rbConnect').textContent = 'Opnieuw verbinden';
+    } finally {
+      opening = false;
+      el('rbConnect').disabled = false;
+      el('rbExit').disabled = false;
     }
-    el('rbOutput').textContent = reply.result || 'De opdracht is verwerkt.';
-    if (reply.image) {
-      el('rbImage').src = reply.image;
-      el('rbImage').hidden = false;
-    }
-    note('Resultaat');
-    el('rbOutput').focus();
   }
-  async function action(key, more = {}) {
-    if (!place.value) throw Error('Kies eerst het juiste Studio-venster.');
-    const items = { studio: place.value, mode: mode(), ...more };
-    const data = key === 'plan' ? { model: model.value, task: el('rbTask').value } : {};
-    result(await post(key, { items, ...data }));
+  function fail(e) {
+    if (win.open) message(e.message, true);
+    else el('rbError').textContent = e.message;
+  }
+  async function detach() {
+    const link = state();
+    if (!link) return;
+    try {
+      await post('close', link.root, { lease: link.lease });
+      routeSettings.studioChat = null;
+      win.close();
+      render();
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  }
+  async function review(link) {
+    const ticket = link.approval.ticket;
+    preview = ticket;
+    el('rbYes').disabled = true;
+    el('rbAction').textContent = 'Toestemming nodig · ' + link.approval.tool;
+    el('rbArgs').textContent = 'Voorstel ophalen…';
+    try {
+      const result = await post('preview', link.root, { ticket, lease: link.lease });
+      if (preview !== ticket) return;
+      const args = { ...result.arguments };
+      delete args.studio_id;
+      delete args.datamodel_type;
+      el('rbArgs').textContent =
+        result.tool === 'execute_luau' && Object.keys(args).length === 1
+          ? args.code
+          : JSON.stringify(args, null, 2);
+      el('rbYes').disabled = false;
+    } catch (e) {
+      if (preview === ticket) el('rbArgs').textContent = e.message;
+    }
   }
   async function decide(approved) {
-    const id = ticket;
-    ticket = null;
-    el('rbConsent').hidden = true;
-    el('rbWork').hidden = false;
-    result(await post('decide', { id, approved }));
-  }
-  select.onchange = describe;
-  win.querySelectorAll('[name=rbAccess]').forEach((x) => (x.onchange = () => busy(false)));
-  place.onchange = () => {
-    el('rbOutput').textContent = '';
-    el('rbImage').hidden = true;
-    note(place.selectedOptions[0].textContent);
-  };
-  bind(el('rbConnect'), async () => draw(await post('connect')));
-  bind(el('rbClose'), async () => draw(await post('close')));
-  bind(el('rbRead'), () => action('tool', { name: 'search_game_tree', args: { max_depth: 3 } }));
-  bind(el('rbPart'), () => action('tool', { name: 'build_parts', args: { parts: [block] } }));
-  bind(el('rbPlan'), () => action('plan'));
-  bind(el('rbSubmit'), () => {
-    let args;
+    const link = forRoot(focused);
+    if (!link?.approval || deciding || link.approval.ticket !== preview) return;
+    deciding = true;
+    el('rbYes').disabled = el('rbNo').disabled = true;
     try {
-      args = JSON.parse(el('rbArgs').value);
-    } catch {
-      throw Error('Ongeldige JSON. Controleer aanhalingstekens en komma’s.');
+      await post('decision', link.root, { lease: link.lease, ticket: preview }, approved);
+      await load();
+    } catch (e) {
+      fail(e);
+      preview = undefined;
+      await load().catch(() => {});
+    } finally {
+      deciding = false;
+      el('rbNo').disabled = false;
     }
-    return action('tool', { name: select.value, args });
-  });
-  bind(el('rbYes'), () => decide(true));
-  bind(el('rbNo'), () => decide(false));
-  el('rbExit').onclick = () => win.close();
-  win.onclose = () => {
-    ticket = null;
-    post('close').catch(() => {});
-    win.querySelector('[value=read]').checked = true;
-    el('rbOutput').textContent = '';
-    el('rbPreview').textContent = '';
-    el('rbTask').value = '';
-    el('rbImage').removeAttribute('src');
-    el('rbImage').hidden = true;
+  }
+  function paint(root) {
+    const link = forRoot(root);
+    rail.classList.toggle('rbBound', !!state()?.connected);
+    quick.hidden = !!link;
+    el('rbActive').hidden = !link;
+    if (previous !== link?.lease) {
+      previous = link?.lease;
+      el('rbError').textContent = '';
+      hint();
+    }
+    const ticket = link?.approval?.ticket;
+    el('rbConsent').hidden = !ticket;
+    if (ticket !== preview) {
+      preview = undefined;
+      el('rbArgs').textContent = '';
+      if (ticket) review(link);
+    }
+    if (!link) return;
+    el('rbActive').classList.toggle('rbLost', !link.connected);
+    el('rbLabel').textContent = (link.connected ? 'Studio · ' : 'Verbinding weg · ') + link.label;
+    el('rbLabel').title = el('rbLabel').textContent;
+    el('rbDetach').disabled = link.busy;
+    el('rbDetach').title = link.busy ? 'Stop de opdracht om te ontkoppelen' : 'Studio ontkoppelen';
+    el('chatIntent').hidden = el('deskOpen').hidden = el('queueMsg').hidden = true;
+    el('sendChat').disabled ||= !link.connected || link.busy;
+  }
+  win.oncancel = (e) => {
+    if (opening) e.preventDefault();
   };
-  const link = document.createElement('button');
-  link.id = 'rbOpen';
-  link.title = 'Roblox Studio';
-  link.setAttribute('aria-label', link.title);
-  link.className = 'amNav';
-  link.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 2 16 4-4 16L2 18z M10 9l5 1-1 5-5-1z"/></svg><span>Roblox Studio</span>';
-  el('atlasRail').querySelector('.growSpace').before(link);
-  bind(link, async () => {
-    win.showModal();
-    draw(await post('status'));
-  });
+  rail.onclick = quick.onclick = show;
+  el('rbExit').onclick = () => win.close();
+  el('rbGo').onclick = () => {
+    if (state()) go(state().root);
+    else show();
+  };
+  el('rbConnect').onclick = connect;
+  el('rbClose').onclick = el('rbDetach').onclick = detach;
+  el('rbYes').onclick = () => decide(true);
+  el('rbNo').onclick = () => decide(false);
+  window.studioChat = { forRoot, paint };
 })();
