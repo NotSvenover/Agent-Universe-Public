@@ -315,11 +315,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   for (const s of steps)
     if (s.attempts >= 4 && s.requests?.length && s.requestAt == null) s.requests = [];
   const down = new Map();
-  const invoke = async (input, index, query, step, avoid, background) => {
+  const invoke = async (input, index, query, step, avoid, background, tried = new Set()) => {
+    const originalInput = input;
     guard();
     for (const [model, until] of down) if (Date.now() >= until) down.delete(model);
-    const available = candidates.filter((m) => !down.has(m));
+    const available = candidates.filter((m) => !down.has(m) && !tried.has(m));
     if (!available.length) {
+      if (background || tried.size) throw Error('Geen ander beschikbaar model.');
       const wait = Math.min(...down.values()) - Date.now();
       if (!Number.isFinite(wait)) throw Error('Geen model meer beschikbaar.');
       update('Tijdelijke modelgrens · automatisch verder binnen 65 seconden');
@@ -328,11 +330,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     }
     const online = available.filter((m) => !localModel(m));
     const choices = online.length ? online : available;
-    const m = background || chooseModel(choices, index, avoid);
+    const last = [...tried].at(-1);
+    const alternate =
+      /^Gemini/.test(last) && choices.find((name) => /^Gemini/.test(name) && name !== avoid);
+    const m = background || alternate || chooseModel(choices, index, avoid);
     if (!background && queued?.model === m) {
       await queued.result;
       guard();
-      if (down.has(m)) return invoke(input, index, query, step, avoid);
+      if (down.has(m)) return invoke(input, index, query, step, avoid, undefined, tried);
     }
     if (background && !choices.includes(background)) throw Error('Model niet beschikbaar');
     if (typeof input === 'function') input = input(m);
@@ -362,15 +367,27 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
         step.lastDurationMs = Date.now() - started;
       }
     } catch (err) {
-      if (/timeout|timed out|operation was aborted/i.test(err.message) && !signal.aborted)
-        down.set(m, Date.now() + 60000);
-      else if (/429|quota|limit|overload|503|unavailable|geen chattegoed/i.test(err.message))
-        down.set(
-          m,
-          /minuutlimiet|HTTP 429|503|overload|per minute/i.test(err.message)
-            ? Date.now() + 65000
-            : Infinity,
-        );
+      guard();
+      const reason = String(err.message);
+      const timeout = /timeout|timed out|operation was aborted/i.test(reason);
+      if (
+        !timeout &&
+        !/429|quota|limit|limiet|overload|503|unavailable|geen chattegoed|dagbudget|codex-reserve/i.test(
+          reason,
+        )
+      )
+        throw err;
+      const permanent = /daglimiet|daily|per day|dagbudget|codex-reserve|geen chattegoed/i.test(
+        reason,
+      );
+      down.set(m, permanent ? Infinity : Date.now() + (timeout ? 60000 : 65000));
+      tried.add(m);
+      // A transport failure isn't a rejected proposal. Rebuild the prompt for
+      // the replacement (including compact local context) without stacking memory.
+      if (!background && candidates.some((name) => !down.has(name) && !tried.has(name))) {
+        update('Modelwissel na ' + (timeout ? 'time-out' : 'limiet') + ' · ' + m);
+        return invoke(originalInput, 0, query, step, avoid, undefined, tried);
+      }
       throw err;
     }
   };
