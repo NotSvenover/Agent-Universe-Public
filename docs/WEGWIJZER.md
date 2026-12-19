@@ -21,7 +21,8 @@ Open de map met **Start Universe.cmd** in je editor. In VS Code kun je met **Ctr
 | Claude en Fable | [src/ai/claude-code.cjs](../src/ai/claude-code.cjs) | `probe`, `prepare` en `decide` |
 | De zes lokale downloads | [src/ai/model-downloads.cjs](../src/ai/model-downloads.cjs) | `manifest` en `one` |
 | Inklapbare onderdelen | [ui/app/panelen.js](../ui/app/panelen.js) | `toggle` en `panelen.css` |
-| Roblox Studio | [ui/workspace/roblox.js](../ui/workspace/roblox.js) en [src/projects/roblox.cjs](../src/projects/roblox.cjs) | `submit` en `studio-mcp.cjs` |
+| Roblox Studio in de chat | [ui/workspace/roblox.js](../ui/workspace/roblox.js) en [src/projects/studio-session.cjs](../src/projects/studio-session.cjs) | Koppelen, tijdelijk akkoord en stoppen |
+| AI-team voor Roblox | [src/ai/studio-plan.cjs](../src/ai/studio-plan.cjs) en [src/projects/roblox.cjs](../src/projects/roblox.cjs) | `propose`, `submit` en `studio-mcp.cjs` |
 | Onderwerpen herkennen | [src/learning/learning-topics.cjs](../src/learning/learning-topics.cjs) | `rank` en `plan` |
 
 Na een wijziging in **ui** kun je doorgaans meteen verversen met **Ctrl+F5**. Bewaar eerst je conceptbericht. Een eerder gekozen puntdikte in de instellingen heeft voorrang op de standaardwaarde.
