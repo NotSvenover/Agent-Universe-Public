@@ -23,9 +23,6 @@ function context(files, names, part, requested = [], compact = false) {
   const windows = compact ? [3250, 1100, 550] : [10600, 4800, 2500, 1400];
   for (const [idx, name] of names.slice(0, windows.length).entries()) {
     const lines = files.get(name).text.split(/\r?\n/);
-    const request = requested.find(
-      (r) => r.path === name && Number.isInteger(r.line) && r.line > 0 && r.line <= lines.length,
-    );
     const scores = lines.map((line) =>
       [...new Set(tokens(line))].reduce((n, t) => n + (words.has(t) ? 1 : 0), 0),
     );
@@ -42,23 +39,37 @@ function context(files, names, part, requested = [], compact = false) {
         center = i;
       }
     }
-    if (request) center = request.line - 1;
+    const centers = [
+      ...new Set(
+        requested
+          .filter(
+            (r) =>
+              r.path === name && Number.isInteger(r.line) && r.line > 0 && r.line <= lines.length,
+          )
+          .map((r) => r.line - 1),
+      ),
+    ].slice(0, 4);
+    if (!centers.length) centers.push(center);
     const indices = new Set();
     const cost = (i) => lines[i].length + String(i + 1).length + 3;
-    let remaining = windows[idx],
-      left = center - 1,
-      right = center;
-    while (left >= 0 || right < lines.length) {
-      const forward =
-        right < lines.length && (left < 0 || right - center <= 2 * (center - left - 1));
-      const i = forward ? right++ : left--;
-      if (cost(i) > remaining) {
-        if (forward) right = lines.length;
-        else left = -1;
-        continue;
-      }
+    let remaining = windows[idx];
+    // Fill each requested region outwards in turn, sharing the same token budget.
+    function add(i) {
+      if (indices.has(i + 1)) return true;
+      if (i < 0 || i >= lines.length || cost(i) > remaining) return false;
       indices.add(i + 1);
       remaining -= cost(i);
+      return true;
+    }
+    const edges = centers.filter(add).flatMap((i) => [
+      { i, delta: 1 },
+      { i, delta: -1 },
+    ]);
+    while (edges.length && remaining > 0) {
+      for (let j = edges.length - 1; j >= 0; j--) {
+        const e = edges[j];
+        if (!add((e.i += e.delta))) edges.splice(j, 1);
+      }
     }
     shown.set(name, indices);
     output.push(
@@ -164,7 +175,7 @@ function prompt(part, body, catalog, feedback) {
     'Source excerpts with 1-based line numbers. Gaps are omitted. For additional context return {"read":[{"path":"...","line":123}]}.',
     body,
     example(catalog),
-    'Work incrementally. If this goal is broad, implement one concrete missing capability and a behavioral test for it, then report honest remaining work. Prefer a small change inside an existing function. Use the actual API from the provided source. Avoid modifying unrelated lines. Always include a nonempty runnable test using const assert = require("node:assert/strict"); const test = require("node:test"); and require("../src/...") with the real path. For UI code test a related data function or the actual UI source in a VM. Never import network or launch command processes.',
+    'Return one object immediately, with no introduction or progress messages. Implement the priority group with concrete behavioral tests for every bullet in it. Use edits: [] if already implemented. Report honest remaining work. Prefer a small change inside an existing function. Use the actual API from the provided source. Avoid modifying unrelated lines. Always include a nonempty runnable test using const assert = require("node:assert/strict"); const test = require("node:test"); and require("../src/...") with the real path. For UI code test a related data function or the actual UI source in a VM. Never import network or launch command processes.',
     'Return ONLY valid JSON. {"edits":[{"path":"existing path","start":10,"end":12,"code":"new lines without numeric prefixes"}],"test":"complete runnable node:test JS as a JSON string","summary":"what changed","remaining":"specific unmet requirements, empty string only if none"}. Replace inclusive line ranges shown above, retain needed lines. Include concrete behavior tests using require("node:test"), const assert=require("node:assert/strict") and require("../src/...") from tests/. No mocks of the behavior under test or trivial checks. Tests may write to os.tmpdir() only. If already implemented show proof with a passing behavioral test and edits: [].',
     feedback ? 'Last attempt, fix this problem:\n' + feedback : '',
   ].join('\n');
@@ -245,6 +256,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   const fast = (m) => (m === 'Gemini 3.5 Flash-Lite' ? 0 : m === 'Gemini' ? 1 : 2);
   if (j.withoutCodex) candidates.sort((a, b) => fast(a) - fast(b));
   if (!candidates.length) throw Error('Geen toegestaan model beschikbaar.');
+  // Context requests from older versions could stay pinned for every later round.
+  for (const s of steps)
+    if (s.attempts >= 4 && s.requests?.length && s.requestAt == null) s.requests = [];
   const down = new Map();
   const invoke = async (input, index, query, step, avoid, background) => {
     guard();
@@ -348,14 +362,18 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     if (!model) return;
     const part = parts[i],
       step = steps[i],
-      requests = step.requests || [];
+      requests = step.attempts - step.requestAt >= 2 ? [] : step.requests || [];
     const selected = [
       ...new Set([
         ...requests.map((r) => r.path).filter((n) => files.has(n)),
         ...plan.rank(part, files),
       ]),
     ];
-    const pending = focusGroups(requirements(part.goal), { ...step, attempts: step.attempts + 1 });
+    const pending = focusGroups(requirements(part.goal), {
+      ...step,
+      requests,
+      attempts: step.attempts + 1,
+    });
     const query = [
       part.title,
       (pending[0] || part.goal).slice(0, 450),
@@ -395,6 +413,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       const part = parts[i],
         step = steps[i];
       if (step.state === 'Getest') continue;
+      if (step.requests?.length && step.attempts - step.requestAt >= 2) step.requests = [];
       let feedback = step.reason || '',
         requests = step.requests || [],
         previousProposal = '';
@@ -462,11 +481,18 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
             'Previous proposed changes for correction (NOT applied): ' +
             JSON.stringify(reply).slice(0, 6500);
           guard();
-          if (Array.isArray(reply.read) && reply.read.length) {
+          if (Array.isArray(reply.read) && reply.read.length && !reply.test) {
             requests = reply.read
               .filter((r) => files.has(r?.path) && Number.isInteger(r.line))
               .slice(0, 4);
+            if (!requests.length || requests.every((r) => shown.get(r.path)?.has(r.line))) {
+              requests = step.requests = [];
+              throw Error(
+                'Those lines are already visible or invalid. Return an edit and test using the supplied source.',
+              );
+            }
             step.requests = requests;
+            step.requestAt = step.attempts;
             previousProposal = '';
             feedback =
               'Work from the requested additional context. Supply the actual change and test now.';
@@ -487,8 +513,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
               ),
           );
           if (missing?.length) {
-            requests = missing.slice(0, 4).map((e) => ({ path: e.path, line: e.start }));
+            requests = missing
+              .slice(0, 4)
+              .map((e) => ({ path: e.path, line: Math.floor((e.start + e.end) / 2) }));
             step.requests = requests;
+            step.requestAt = step.attempts;
             throw Error(
               'Missing context added. Correct the line numbers and use only visible lines.',
             );
@@ -515,6 +544,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
             [
               'Independent code review. Original goal:',
               part.goal,
+              'Already verified assertions (recheck relevance, never assume untested integration):',
+              JSON.stringify(step.evidence || {}).slice(0, 2600),
+              'A passing behavioral test can establish existing behavior even when edits is empty. Require evidence for each group. Return one JSON object with verified, safe, missing and evidence.',
               'Source before patch:',
               body,
               'Candidate:',
