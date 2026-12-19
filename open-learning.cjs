@@ -1,7 +1,7 @@
 // User-initiated entry point for a round that may still belong to an older window.
 const fs=require('node:fs'),path=require('node:path')
 const read=(dir,file)=>JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'))
-async function address(dir,request=fetch){
+async function owner(dir,request=fetch,expected){
  let profile=dir,id
  if(fs.existsSync(path.join(dir,'learning-transfer.json'))){
   const marker=read(dir,'learning-transfer.json')
@@ -12,6 +12,7 @@ async function address(dir,request=fetch){
   if(!round||round.id!==marker.id)throw Error()
   if(round.reason==='active'){profile=other;id=round.id}
  }
+ if(expected&&(!id||expected!==id))throw Error()
  const {url,pid}=read(profile,'universe-instance.json')
  if(!Number.isSafeInteger(pid)||pid<=0||typeof url!=='string'||!/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}\/[0-9a-f-]{36}$/.test(url))throw Error()
  process.kill(pid,0) // Read-only existence test.
@@ -20,11 +21,24 @@ async function address(dir,request=fetch){
  if(!response.ok)throw Error()
  const info=await response.json()
  if(!info?.phase||id&&info.id!==id)throw Error()
- return url+(id?'#live-verbeteren':'#verbeteren')
+ return {address:url+(id?'#live-verbeteren':'#verbeteren'),info}
+}
+async function address(dir,request){
+ return (await owner(dir,request)).address
+}
+async function describe(dir,state,request){
+ if(!state.external||!state.running)return state
+ try{
+  const {info}=await owner(dir,request,state.id)
+  if(!info.running||!info.withoutCodex||info.start!==state.start||info.end!==state.end)return state
+  const list=a=>Array.isArray(a)?a.filter(s=>typeof s==='string').slice(0,12):[]
+  // Never send the other window's private address, controls or authorization to this tab.
+  return {...state,phase:String(info.phase).slice(0,150),active:list(info.active),current:list(info.current),events:list(info.events)}
+ }catch{return state}
 }
 if(require.main===module){
  address(path.join(process.env.LOCALAPPDATA,'AgentUniverse')).then(url=>{
   require('node:child_process').spawn('explorer.exe',[url],{detached:true,stdio:'ignore'}).unref()
  }).catch(()=>{console.error('Geen bereikbaar leervenster. Open Start Universe.cmd en klik op Verbeteren.');process.exitCode=1})
 }
-module.exports={address}
+module.exports={address,describe}
