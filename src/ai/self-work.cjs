@@ -157,6 +157,20 @@ function prompt(part, body, catalog, feedback) {
     feedback ? 'Last attempt, fix this problem:\n' + feedback : '',
   ].join('\n');
 }
+function focusGroups(targets, step) {
+  const groups = outstanding(targets, step.evidence || {});
+  // Give another group a turn after a round of four failed attempts.
+  if (groups.length > 1 && !step.requests?.length) {
+    const offset = Math.floor(Math.max(0, step.attempts - 1) / 4) % groups.length;
+    return groups.slice(offset).concat(groups.slice(0, offset));
+  }
+  return groups;
+}
+function chooseModel(choices, index, avoid) {
+  const others = choices.filter((m) => m !== avoid);
+  const pool = others.length ? others : choices;
+  return pool[index % pool.length];
+}
 async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   const plan = require('../projects/self-plan.cjs');
   const parts = plan.split(j.selfTask || j.task),
@@ -220,7 +234,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   if (j.withoutCodex) candidates.sort((a, b) => fast(a) - fast(b));
   if (!candidates.length) throw Error('Geen toegestaan model beschikbaar.');
   const down = new Map();
-  const invoke = async (input, index, query, step) => {
+  const invoke = async (input, index, query, step, avoid) => {
     guard();
     for (const [model, until] of down) if (Date.now() >= until) down.delete(model);
     const available = candidates.filter((m) => !down.has(m));
@@ -229,11 +243,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       if (!Number.isFinite(wait)) throw Error('Geen model meer beschikbaar.');
       update('Tijdelijke modelgrens · automatisch verder binnen 65 seconden');
       await require('node:timers/promises').setTimeout(Math.max(1, wait), undefined, { signal });
-      return invoke(input, index, query, step);
+      return invoke(input, index, query, step, avoid);
     }
     const online = available.filter((m) => !localModel(m));
     const choices = online.length ? online : available;
-    const m = choices[index % choices.length];
+    const m = chooseModel(choices, index, avoid);
     if (typeof input === 'function') input = input(m);
     leader.model = m;
     save();
@@ -302,7 +316,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           ...new Set([...requests.map((r) => r.path).filter((n) => files.has(n)), ...ranked]),
         ];
         let shown, body;
-        const pendingGroups = outstanding(targets, step.evidence || {});
+        const pendingGroups = focusGroups(targets, step);
         const query = [
           part.title,
           (pendingGroups[0] || part.goal).slice(0, 450),
@@ -320,14 +334,17 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
                 {
                   ...part,
                   goal:
-                    'Focus on: ' + (pendingGroups[0] || part.goal) + '\nFull goal: ' + part.goal,
+                    'Priority: ' +
+                    (pendingGroups[0] || part.goal) +
+                    '\nCover every item of that group together. Test each item explicitly. Reuse working behavior. Avoid repeating already proven groups.\nFull goal: ' +
+                    part.goal,
                 },
                 body,
                 selected.slice(0, 20),
                 feedback + '\n' + previousProposal.slice(0, 2200),
               );
             },
-            attempt % 2,
+            attempt,
             query,
             step,
           );
@@ -383,6 +400,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           update(prefix + ' · Gedrag testen');
           const count = await check.runTests(dest, signal, reply.test);
           guard();
+          const author = leader.model;
           const proof = await invoke(
             [
               'Independent code review. Original goal:',
@@ -392,22 +410,24 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
               'Candidate:',
               JSON.stringify({ edits: reply.edits, test: reply.test }),
               'Tests passed: ' + count,
-              ...pendingGroups,
+              'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
+              ...pendingGroups.slice(1),
               'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
               'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
             ].join('\n'),
-            (attempt + 1) % 2,
+            attempt,
             query,
             step,
+            author,
           );
           guard();
           const testName = 'self-' + i + '-' + step.attempts + '.test.cjs';
           const evidence = evidenceFor(targets, step.evidence, proof, reply.test, testName);
           const missingProof = outstanding(targets, evidence);
           const reason = [
+            proof.verified === true ? '' : proof.missing || 'Incomplete verification',
             missingProof.length ? 'Missing behavioral evidence: ' + missingProof[0] : '',
             reply.remaining,
-            proof.verified === true ? '' : proof.missing || 'Incomplete verification',
           ]
             .filter(Boolean)
             .join(' ')
@@ -424,6 +444,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           previousProposal = '';
           step.tests = (step.tests || 0) + count;
           step.files = [...new Set([...(step.files || []), ...edits.map((f) => f.name)])];
+          if (gained) step.requests = requests = [];
           if (reason) {
             feedback = step.reason = reason;
             step.state = 'Deels getest';
@@ -488,4 +509,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     '.'
   );
 }
-module.exports = { run, compactPrompt, context, parse, requirements, evidenceFor, outstanding };
+module.exports = {
+  focusGroups,
+  chooseModel,
+  run,
+  compactPrompt,
+  context,
+  parse,
+  requirements,
+  evidenceFor,
+  outstanding,
+};
