@@ -94,6 +94,7 @@ function organize(j, inventory, prefs, vision = false) {
     prefs.mode === 'one' && j.preferred && j.preferred !== 'Hybride' ? j.preferred : null;
   const options = [...new Set(inventory.models)].filter(
     (m) =>
+      !((j.withoutCodex || j.council?.withoutCodex) && codex(m)) &&
       (!single || (single === 'Codex' ? codex(m) : single === m)) &&
       !prefs.excluded?.includes(m) &&
       (prefs.mode !== 'offline' || isLocal(m)) &&
@@ -373,6 +374,7 @@ function create({
       ask,
       blocked = false;
     async function invoke(a, input, plan = false, write = false, frames) {
+      if (j.withoutCodex && codex(a.model)) throw Error('Codex uitgesloten voor deze opdracht.');
       const model = a.model,
         external = /^(Gemini|Gemma .* · Google|OpenRouter · )/.test(model);
       const limit = write
@@ -454,7 +456,7 @@ function create({
           ? self.snapshot(j.selfTask || j.task)
           : source.select(dirPath, j.task, j.files, j.edit);
       }
-      const inventory = await fleet.status(false, c.mode === 'offline', j);
+      const inventory = await fleet.status(false, c.mode === 'offline', j, !!j.withoutCodex);
       if (inventory.quota?.dayOnly) c.daySkipped = true;
       else delete c.daySkipped;
       if (!live()) return;
@@ -476,6 +478,33 @@ function create({
         }
       }
       ask = checked(j);
+      if (
+        j.selfEdit &&
+        ((j.selfTask || j.task).length > 1100 ||
+          require('../projects/self-plan.cjs').split(j.selfTask || j.task).length > 1)
+      ) {
+        const leader = j.team.at(-1);
+        j.team = [leader];
+        c.withoutCodex = !!j.withoutCodex;
+        const result = await require('./self-work.cjs').run({
+          j,
+          dir,
+          models: layout.leaders,
+          signal: ctrl.signal,
+          save,
+          allowed: () =>
+            live() &&
+            fleet.prefs.read(root).access !== 'read' &&
+            (fleet.prefs.read(root).access !== 'ask' || j.approved),
+          ask: (model, input) => invoke({ ...leader, model }, input),
+        });
+        if (!live()) return;
+        leader.result = result;
+        leader.end = Date.now();
+        leader.state = j.state = 'Klaar';
+        c.phase = 'Getest en opgeslagen';
+        return;
+      }
       const prior = j.rootId ? chat.recent(allJobs(), j, true) : {};
       const media = j.media?.length ? require('../chat/media-chat.cjs').context(j.media) : '';
       const memory = j.selfEdit ? '' : remember(j);

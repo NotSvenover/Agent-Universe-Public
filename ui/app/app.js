@@ -2224,6 +2224,22 @@ function chatRender() {
           '</div>';
         if (t.state === 'Wacht op jou') return mine + (window.projectDesk?.intake(t) || '');
         if (t.council && t.state === 'Bezig') answer = t.council.phase + '…';
+        if (t.council?.steps?.length)
+          answer =
+            (answer || '') +
+            '\n\n' +
+            t.council.steps
+              .map(
+                (s, i) =>
+                  i +
+                  1 +
+                  '. ' +
+                  s.title +
+                  ' · ' +
+                  s.state +
+                  (s.tests ? ' · ' + s.tests + ' tests' : ''),
+              )
+              .join('\n');
         return (
           mine +
           '<div class="turn" data-turn="' +

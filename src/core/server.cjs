@@ -387,6 +387,7 @@ function checked(j) {
         });
     }
     if (codexModel(model)) {
+      if (j.withoutCodex) throw Error('Deze opdracht blijft zonder Codex.');
       const q = await meter.check(1500, j);
       if (q.hold || signal.aborted || j.state !== 'Bezig') {
         if (q.hold && !j.council) protect(j, q);
@@ -1257,6 +1258,9 @@ const server = http
           );
         if (selfTask) {
           next.selfTask = selfTask;
+          next.withoutCodex =
+            items?.withoutCodex === true ||
+            /\b(?:zonder codex|without codex)\b/i.test(selfTask.split('\n')[0]);
           if (attachments?.length) throw Error('Stuur een Universe-wijziging zonder bijlagen.');
           next.selfEdit = next.edit = true;
           next.explicitAsk = false;
