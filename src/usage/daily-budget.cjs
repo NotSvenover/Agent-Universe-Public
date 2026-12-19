@@ -1,8 +1,7 @@
 // Account-wide percentage points. No chat data, token estimates or permanent exceptions.
 const fs = require('node:fs'),
   path = require('node:path');
-const limit = 14,
-  weekMinutes = 7 * 24 * 60;
+const weekMinutes = 7 * 24 * 60;
 // Count calendar dates, independently of short and long daylight-saving days.
 const dayIndex = (timestamp) => Date.parse(bounds(timestamp).day + 'T00:00:00Z') / 86400000;
 const round = (n) => Math.round(n * 1000) / 1000;
@@ -33,16 +32,6 @@ function valid(s) {
     Number.isSafeInteger(s.since) &&
     s.since <= s.at
   );
-}
-function carried(s) {
-  if (!s) return 0;
-  if (s.v === 2) return s.carry;
-  // v1 stored today's spend but overwrote yesterday's reading at midnight.
-  // We can recover it only if this week began yesterday and midnight is covered.
-  const { start } = bounds(s.at);
-  const weekStart = s.weekEnd - weekMinutes * 60000;
-  if (s.since !== start || dayIndex(weekStart) !== dayIndex(start) - 1) return 0;
-  return round(Math.max(0, s.high - s.spent - limit));
 }
 function advance(previous, window, at) {
   if (previous != null && (!valid(previous) || at < previous.at))
@@ -77,7 +66,7 @@ function advance(previous, window, at) {
     rolling &&
     weekBeganToday &&
     previous.weekEnd === window.reset &&
-    (carried(previous) > 0 ||
+    (previous.carry > 0 ||
       previous.spent > previous.high ||
       (previous.high > previous.spent && used < previous.spent && previous.since === start));
   if (previousWeek || mixed) {
@@ -95,24 +84,24 @@ function advance(previous, window, at) {
     high = Math.max(used, previous.high);
     spent += high - previous.high;
   } else if (weekBeganToday) spent = used;
-  const days = previous ? dayIndex(at) - dayIndex(previous.at) : 0;
-  // Yesterday's excess reduces today's allowance. Unused allowance never accumulates.
-  const carry =
-    days > 0
-      ? round(Math.max(0, carried(previous) + previous.spent - limit * days))
-      : carried(previous);
-  return { v: 2, day, since, at, weekEnd: window.reset, high, spent: round(spent), carry };
+  return { v: 2, day, since, at, weekEnd: window.reset, high, spent: round(spent), carry: 0 };
 }
 function describe(s) {
   const { start, reset } = bounds(s.at);
-  const carry = carried(s),
-    used = round(s.spent + carry);
+  // The endpoint is exclusive. A reset exactly at midnight gives the old
+  // window no time on the new date. Count partial days and local DST days.
+  const days = Math.max(1, dayIndex(s.weekEnd - 1) - dayIndex(s.at) + 1);
+  const opening = round(Math.min(100, Math.max(0, 100 - s.high + s.spent)));
+  const limit = Math.round((opening * 100) / days) / 100;
+  const used = s.spent;
   // A one-point buffer compensates for rounded or delayed account reports.
   return {
     day: s.day,
     used,
     spent: s.spent,
-    carry,
+    carry: 0,
+    opening,
+    days,
     limit,
     left: round(Math.max(0, limit - used)),
     since: s.since,
@@ -172,7 +161,7 @@ function create(dir) {
 function combine(q, daily) {
   if (q.hold || !daily.hold) return { ...q, daily };
   const reason = daily.hard
-    ? 'Dagbudget van 14 procentpunt bereikt.'
+    ? 'Dagbudget van ' + daily.limit.toLocaleString('nl-NL') + ' procentpunt bereikt.'
     : 'Laatste procentpunt van het dagbudget beschermd.';
   return {
     ...q,
@@ -183,4 +172,4 @@ function combine(q, daily) {
     reason: reason + ' Andere AI’s kunnen verder.',
   };
 }
-module.exports = { bounds, advance, describe, create, combine, limit, weekMinutes };
+module.exports = { bounds, advance, describe, create, combine, weekMinutes };

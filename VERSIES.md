@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.12
+
+- Universe deelt het weektegoed bij dagstart door het aantal resterende kalenderdagen. Beide gedeeltelijke zaterdagen tellen bij een reset op zaterdagavond mee.
+- Zelfupdates kunnen eerder geslaagde deeltests opnieuw uitvoeren en meenemen bij de beoordeling. Genummerde controlelijsten worden volledig verwerkt.
+
 ## v0.50.11
 
 - Als Gemini ontbreekt kan Copilot een voorstel voorbereiden terwijl Codex werkt. Meerdere gevraagde stukken uit hetzelfde bestand worden naast elkaar gelezen.

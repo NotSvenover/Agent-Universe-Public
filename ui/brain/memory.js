@@ -1153,7 +1153,11 @@
           ? 'Codex gepauzeerd'
           : 'Codex binnen dagbudget';
     const amount = Number.isFinite(q.used)
-      ? ' · ' + q.used.toLocaleString('nl-NL') + ' / ' + q.limit + ' procentpunt'
+      ? ' · ' +
+        q.used.toLocaleString('nl-NL') +
+        ' / ' +
+        q.limit.toLocaleString('nl-NL') +
+        ' procentpunt'
       : '';
     const detail = q.day
       ? 'De andere AI’s kunnen doorgaan. Geef alleen voor deze ronde extra ruimte als je meer wilt gebruiken. Je reserve blijft beschermd.'

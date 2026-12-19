@@ -393,7 +393,7 @@
       case 'codex':
         return [
           q.daily
-            ? fmt(q.daily.used) + ' / ' + q.daily.limit + '% dagbudget'
+            ? fmt(q.daily.used) + ' / ' + q.daily.limit.toLocaleString('nl-NL') + '% dagbudget'
             : fmt(q.remaining) + '% over',
           q.dayOnly
             ? 'Dagbudget beschermd · per opdracht beslissen'
@@ -415,7 +415,9 @@
                 '  ·  Reserve ' +
                 q.reserve +
                 '%',
-          q.daily ? Math.min(100, (q.daily.used / q.daily.limit) * 100) : q.remaining,
+          q.daily
+            ? Math.min(100, (q.daily.limit ? q.daily.used / q.daily.limit : 1) * 100)
+            : q.remaining,
         ];
       case 'pilot':
         return p?.unlimited
@@ -483,13 +485,13 @@
       if (b)
         body +=
           '<div>' +
-          metric('Dagbudget', fmt(b.used) + ' / ' + b.limit + '%') +
-          gauge(Math.min(100, (b.used / b.limit) * 100), f.id) +
+          metric('Dagbudget', fmt(b.used) + ' / ' + b.limit.toLocaleString('nl-NL') + '%') +
+          gauge(Math.min(100, (b.limit ? b.used / b.limit : 1) * 100), f.id) +
           '</div><small>' +
           html(dayBreakdown(b)) +
           '</small><small>Accountbreed' +
           (b.partial ? ' sinds ' + html(date(b.since)) : '') +
-          ' · om middernacht gaat het overschot van je nieuwe budget af. Vanaf 13 punten vraagt Universe per opdracht toestemming. Bij 14 punten stopt lopend Codex-werk zonder toestemming. De accountmeter kan achterlopen.</small>';
+          ' · Om middernacht en bij de weekreset verdeelt Universe het resterende tegoed over de resterende kalenderdagen. Het laatste procentpunt blijft beschermd. De accountmeter kan achterlopen.</small>';
       for (const w of q.windows || []) {
         const title =
           w.minutes === 300 ? '5 uur' : w.minutes === 10080 ? 'Week' : w.minutes + ' min';
