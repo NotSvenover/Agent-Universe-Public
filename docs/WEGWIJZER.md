@@ -17,6 +17,12 @@ Open de map met **Start Universe.cmd** in je editor. In VS Code kun je met **Ctr
 | Het AI-netwerk                        | [ui/network](../ui/network)                                                      | `studio.js` en `studio.css`             |
 | De bestandskiezer                     | [ui/workspace](../ui/workspace)                                                  | `files.html`, `files.css` en `files.js` |
 | De updateknop                         | [ui/updates/update.js](../ui/updates/update.js)                                  | `programButton`                         |
+| De eerste start | [ui/app/eerste-start.js](../ui/app/eerste-start.js) en [src/ai/eerste-start.cjs](../src/ai/eerste-start.cjs) | `showForm` en `save` |
+| Claude en Fable | [src/ai/claude-code.cjs](../src/ai/claude-code.cjs) | `probe`, `prepare` en `decide` |
+| De zes lokale downloads | [src/ai/model-downloads.cjs](../src/ai/model-downloads.cjs) | `manifest` en `one` |
+| Inklapbare onderdelen | [ui/app/panelen.js](../ui/app/panelen.js) | `toggle` en `panelen.css` |
+| Roblox Studio | [ui/workspace/roblox.js](../ui/workspace/roblox.js) en [src/projects/roblox.cjs](../src/projects/roblox.cjs) | `submit` en `studio-mcp.cjs` |
+| Onderwerpen herkennen | [src/learning/learning-topics.cjs](../src/learning/learning-topics.cjs) | `rank` en `plan` |
 
 Na een wijziging in **ui** kun je doorgaans meteen verversen met **Ctrl+F5**. Bewaar eerst je conceptbericht. Een eerder gekozen puntdikte in de instellingen heeft voorrang op de standaardwaarde.
 
