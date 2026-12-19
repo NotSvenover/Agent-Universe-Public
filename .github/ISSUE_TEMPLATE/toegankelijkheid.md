@@ -1,7 +1,7 @@
 ---
 name: Toegankelijkheid melden
 about: Meld een drempel bij bediening, leesbaarheid, geluid of beweging.
-title: "[Toegankelijkheid] "
+title: '[Toegankelijkheid] '
 ---
 
 ## Waar loop je vast?
