@@ -9,6 +9,7 @@ const tree = (scripts) =>
   JSON.stringify(scripts.map((fullPath) => ({ fullPath, className: 'Script' })));
 function harness({
   task = 'Test de ronde en herstel de fouten',
+  regression = false,
   stale = false,
   fail = false,
   drop = false,
@@ -37,6 +38,8 @@ function harness({
     canTest: () => true,
     run: async () => {
       plays++;
+      if (regression && source !== 'return false')
+        return { output: 'UV_CHECKS=[false]', errors: ['error'] };
       if (stale) source = 'return "user edit"';
       return { output: 'UV_CHECKS=[' + (!fail && source === 'return 1') + ']', errors: [] };
     },
@@ -171,4 +174,14 @@ test('only evidenced inputs can be chosen for an explicit interactive Play test'
     ),
     [],
   );
+});
+
+test('a worse verified state rolls back to the last better snapshot and repeats Play before stopping', async () => {
+  const h = harness({ regression: true });
+  await assert.rejects(h.run(), /grens/);
+  const { source, plays, writes, results } = h.state();
+  assert.equal(source, 'return false');
+  assert.equal(plays, 7);
+  assert.equal(writes, 6);
+  assert.equal(results.at(-1).at(-1).pass, true);
 });

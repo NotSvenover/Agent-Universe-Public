@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.47.1
+
+- **Reparaties controleren** gebruikt een lokaal aanwezige, gecontroleerde Luau-compiler om ongeldige reparaties vóór uitvoering af te wijzen. Er is meer tijd voor langere scripts.
+- **Terugzetten** laat Universe bij slechtere testresultaten de betere stand van dezelfde opdracht terugzetten en opnieuw testen. Bij gelijke fouten in een vervangen Studio-logboek blijft de melding zichtbaar.
+
 ## v0.47.0
 
 - **Testen en herstellen** laat Universe in de gekoppelde Studio-chat zelf een Play-test doen. Na een mislukte controle kan het de betrokken scripts herstellen, volledig teruglezen en opnieuw testen.
