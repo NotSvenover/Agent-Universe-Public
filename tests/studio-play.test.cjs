@@ -1,0 +1,88 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { play, newErrors, stateOf } = require('../src/projects/studio-play.cjs');
+const edit =
+  '- Current Studio Mode:  Edit\n- Available DataModels:  Edit\n- Focused DataModel in the viewport:  Edit';
+const active =
+  '- Current Studio Mode:  Play\n- Available DataModels: Edit, Server, Client\n- Focused DataModel in the viewport: Client';
+
+function fixture(options = {}) {
+  const calls = [],
+    control = new AbortController();
+  let playing = options.joined;
+  const run = () =>
+    play({
+      tries: 2,
+      wait: async () => {},
+      signal: control.signal,
+      program: 'only-test',
+      phase() {},
+      async call(name, args) {
+        calls.push([name, args]);
+        if (name === 'get_studio_state')
+          return playing
+            ? options.loading
+              ? 'Current Studio Mode: Play\nAvailable DataModels: Server'
+              : active
+            : edit;
+        if (name === 'get_console_output')
+          return playing ? 'ServerScriptService.Demo:5: attempt to index nil' : '';
+        if (name === 'start_stop_play') {
+          if (args.is_start && options.failedStart) throw Error('refused');
+          playing = args.is_start;
+          if (playing && options.abort) control.abort();
+          return 'ok';
+        }
+        if (name === 'execute_luau') {
+          assert.equal(args.datamodel_type, 'Client');
+          assert.equal(args.code, 'only-test');
+          if (options.fail) throw Error('bad test');
+          return 'pass';
+        }
+        throw Error('unexpected');
+      },
+    });
+  return {
+    run,
+    steps: () => calls.filter(([k]) => k === 'start_stop_play').map(([, args]) => args.is_start),
+    playing: () => playing,
+  };
+}
+test('An isolated Studio run checks new errors and returns to Edit', async () => {
+  assert.equal(stateOf(edit).edit, true);
+  const s = fixture();
+  const out = await s.run();
+  assert.equal(out.output, 'pass');
+  assert.match(out.errors[0], /Demo/);
+  assert.deepEqual(s.steps(), [true, false]);
+  assert.equal(s.playing(), false);
+});
+test('Owned Play sessions are closed on signal, unready client or failed probe', async () => {
+  for (const options of [{ abort: true }, { fail: true }, { loading: true }]) {
+    const s = fixture(options);
+    await assert.rejects(s.run());
+    assert.deepEqual(s.steps(), [true, false]);
+    assert.equal(s.playing(), false);
+  }
+});
+test('An existing or unconfirmed Play session cannot be stopped', async () => {
+  const existing = fixture({ joined: true });
+  await assert.rejects(existing.run(), /bestaande/);
+  assert.deepEqual(existing.steps(), []);
+  assert.equal(existing.playing(), true);
+  const failed = fixture({ failedStart: true });
+  await assert.rejects(failed.run(), /refused/);
+  assert.deepEqual(failed.steps(), [true]);
+});
+test('Only new relevant errors can leave the log', () => {
+  const old = 'ServerScriptService.X:20: old failure';
+  const after = [
+    old,
+    'password = "abcdefgh1234" ServerScriptService.X:3: syntax error',
+    'nice game',
+    'ServerScriptService.X:42: attempt to call nil',
+  ].join('\n');
+  assert.deepEqual(newErrors(old, after, ['ServerScriptService.X']), [
+    'ServerScriptService.X:42: attempt to call nil',
+  ]);
+});
