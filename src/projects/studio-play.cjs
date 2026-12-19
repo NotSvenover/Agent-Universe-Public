@@ -26,28 +26,38 @@ function newErrors(before, after, scope = []) {
     return false;
   };
   const names = scope.map((name) => name.split('.').at(-1).toLowerCase());
-  return [
-    ...new Set(
-      String(after)
-        .split(/\r?\n/)
-        .filter(fresh)
-        .map(signature)
-        .filter(
-          (line) =>
-            line &&
-            !privateText(line) &&
-            /(?:script error|error:|runtime error|syntax error|stack begin|attempt to |is not a valid member|expected .+ got|invalid argument|infinite yield possible|:\d+:\s+\S+)/i.test(
-              line,
-            ) &&
-            (!names.length ||
-              names.some((name) => line.toLowerCase().includes(name)) ||
-              /\b(?:StarterPlayerScripts|ServerScriptService|ReplicatedStorage|PlayerScripts|StarterGui)\b/i.test(
-                line,
-              )),
-        )
-        .map((line) => line.slice(0, 240)),
-    ),
-  ].slice(0, 5);
+  const inScope = (line) => names.some((name) => line.toLowerCase().includes(name));
+  const output = String(after).split(/\r?\n/);
+  const errors = new Set();
+  for (let i = 0; i < output.length; i++) {
+    const line = signature(output[i]);
+    const isNew = fresh(output[i]);
+    if (
+      !line ||
+      privateText(line) ||
+      !/(?:script error|error:|runtime error|syntax error|attempt to |is not a valid member|expected .+ got|invalid argument|infinite yield possible|:\d+:\s+\S+)/i.test(
+        line,
+      )
+    )
+      continue;
+    // Studio can replace the prior log with exactly the same error on every
+    // run. Treat a repeated, scoped Luau diagnostic as unresolved.
+    const trace = output
+      .slice(i + 1, i + 3)
+      .map(signature)
+      .find((l) => /^Script ['"].+['"], Line \d+/i.test(l) && inScope(l) && !privateText(l));
+    const direct = inScope(line);
+    if (!isNew && before !== after) continue;
+    if (!isNew && !(direct && /:\d+:\s+\S+/.test(line)) && !trace) continue;
+    if (names.length && !direct && !trace) continue;
+    const message = (line + (trace ? ' · ' + trace : '')).replace(
+      /\bPlayers\.[^.'"\s]+\./g,
+      'Players.[player].',
+    );
+    errors.add(message.slice(0, 320));
+    if (errors.size >= 5) break;
+  }
+  return [...errors];
 }
 
 // The parent owns the Studio lock throughout the run. Only the exact window

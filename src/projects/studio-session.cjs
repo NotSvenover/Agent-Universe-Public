@@ -272,6 +272,7 @@ function create({
           closed = true;
           return action;
         }
+        if (patch?.restore) action.label = 'Eerdere stand teruggezet · ' + patch.path;
         const item = { tool: name, label: action.label, checked: false };
         (j.studio.steps ??= []).push(item);
         phase('Resultaat controleren');

@@ -29,7 +29,30 @@ async function verify({ task, session, signal, phase, propose, actions, limit, m
     }
   }
   const before = actions.length;
-  let first;
+  let first,
+    best,
+    retryNote = '',
+    repairs = 0,
+    justRestored = false;
+  async function apply(patches, stage, restoring = false) {
+    signal.throwIfAborted();
+    await qa.prepare(scripts, patches);
+    for (const patch of patches) {
+      signal.throwIfAborted();
+      phase(
+        (restoring ? 'Betere stand terugzetten · ' : 'Herstellen · ') +
+          patch.path.split('.').at(-1),
+      );
+      const action = await session.perform('multi_edit', patch.args, stage, patch);
+      if (action.declined) throw Error('Reparatie niet uitgevoerd.');
+      actions.push(action);
+      scripts = scripts.map((s) =>
+        s.path === patch.path ? { path: s.path, text: patch.after } : s,
+      );
+    }
+    await qa.same(scripts);
+    phase('Reparatie teruggelezen · opnieuw testen');
+  }
   for (let run = 1; ; run++) {
     signal.throwIfAborted();
     const stage = (value) => phase('Play ' + run + ' · ' + value);
@@ -67,37 +90,55 @@ async function verify({ task, session, signal, phase, propose, actions, limit, m
     };
     if (!qa.allowChanges) stop('Binnen deze opdracht zijn geen extra bewerkingen toegestaan.');
     if (!scripts.length) stop('Geen betrokken scripts gevonden om te herstellen.');
-    if (run > maxRepairs || actions.length >= limit)
+    // A runtime regression must not become the next baseline. Restore only
+    // the exact scripts this turn changed, after a fresh equality check.
+    const score = report.filter((c) => c.pass).length + (report.at(-1).pass ? report.length : 0);
+    if (best && score < best.score && !justRestored) {
+      const undo = scripts.flatMap(({ path, text }, i) => {
+        const after = best.scripts[i].text;
+        if (text === after) return [];
+        const args = { file_path: path, edits: [{ old_string: text, new_string: after }] };
+        session.preflight('multi_edit', args);
+        return [{ path, before: text, after, args, restore: true }];
+      });
+      if (!undo.length || actions.length + undo.length > limit)
+        stop('Geen veilig herstel meer mogelijk.');
+      retryNote =
+        'A prior attempt was rolled back because more checks failed. Avoid that regression. Rejected results: ' +
+        safeOutput(JSON.stringify(report.filter((c) => !c.pass)), 1200);
+      await apply(undo, stage, true);
+      justRestored = true;
+      continue;
+    }
+    justRestored = false;
+    best = { score, scripts };
+    if (repairs >= maxRepairs || actions.length >= limit)
       stop('De grens voor automatisch herstellen is bereikt.');
     if (scripts.reduce((n, s) => n + s.text.length, 0) > 50000)
       stop('De geselecteerde scripts zijn samen te groot voor een nauwkeurige reparatie.');
-    phase('Reparatie ' + run + ' · ' + safeOutput(failed, 90));
+    repairs++;
+    phase('Reparatie ' + repairs + ' · ' + safeOutput(failed, 90));
     // Providers can fail over only during planning. Before touching the place
     // every patch in the batch must be valid against the same tested snapshot.
     const patches = await propose(
-      (opt, reason) => prompt({ task, checks, report, scripts, reason, advice: opt.advice }),
+      (opt, reason) =>
+        prompt({
+          task,
+          checks,
+          report,
+          scripts,
+          reason: [retryNote, reason].filter(Boolean).join('\n'),
+          advice: opt.advice,
+        }),
       (raw) => {
         const plans = plan(raw, scripts);
-        if (plans.length + actions.length > limit)
+        if (plans.length * 2 + actions.length > limit)
           throw Error('Te veel wijzigingen voor deze reparatie.');
         for (const p of plans) session.preflight('multi_edit', p.args);
         return plans;
       },
     );
-    signal.throwIfAborted();
-    await qa.prepare(scripts, patches);
-    for (const patch of patches) {
-      signal.throwIfAborted();
-      phase('Herstellen · ' + patch.path.split('.').at(-1));
-      const action = await session.perform('multi_edit', patch.args, stage, patch);
-      if (action.declined) stop('Reparatie niet uitgevoerd.');
-      actions.push(action);
-      scripts = scripts.map((s) =>
-        s.path === patch.path ? { path: s.path, text: patch.after } : s,
-      );
-    }
-    await qa.same(scripts);
-    phase('Reparatie teruggelezen · opnieuw testen');
+    await apply(patches, stage);
   }
 }
 module.exports = { verify };

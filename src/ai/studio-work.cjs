@@ -64,11 +64,12 @@ async function work({
   async function askForChecks(input, parse, optional = false) {
     let reason = '';
     let attempts = 0;
+    let validReplies = 0;
     for (const model of models) {
       if (optional && attempts) return [];
       if (!eligible(model)) continue;
       const opt = options(model, current);
-      for (let i = 0; i < 2 && attempts < 6 && calls < maxCalls; i++) {
+      for (let i = 0; i < 2 && validReplies < 6 && attempts < 10 && calls < maxCalls; i++) {
         signal.throwIfAborted();
         if (!eligible(model)) break;
         calls++;
@@ -82,15 +83,16 @@ async function work({
           break;
         }
         signal.throwIfAborted();
+        validReplies++;
         try {
           return parse(raw);
         } catch (e) {
           failed(model, e);
           if (optional) return [];
-          reason = safeOutput(e.message, 200);
+          reason = safeOutput(e.message, 500);
         }
       }
-      if (attempts >= 6 || calls >= maxCalls) break;
+      if (validReplies >= 6 || attempts >= 10 || calls >= maxCalls) break;
     }
     if (optional) return [];
     stop(
