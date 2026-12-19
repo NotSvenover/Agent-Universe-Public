@@ -35,7 +35,34 @@ async function fixture(t, daily = false) {
    return c
   }
  }
+ const roblox=require('./src/projects/roblox.cjs'), makeStudio=roblox.create
+ let actionCount=0
+ roblox.create=(options)=>makeStudio({...options,models:()=>[],connect:async()=>({
+   alive:()=>true,close(){},
+   tools:['search_game_tree','execute_luau'].map(name=>({name,inputSchema:{properties:{
+     studio_id:{},max_depth:{},head_limit:{},code:{},datamodel_type:{}
+   }}})),
+   async call(name,args){
+     if(name==='list_roblox_studios')return {structuredContent:[{id:'one',name:'Sample place',mode:'Edit'}]}
+     if(args.studio_id!=='one')throw Error('Incorrect window')
+     if(name==='search_game_tree')return {content:[{type:'text',text:'Workspace.TestSpawn'}]}
+     if(name==='execute_luau'){
+       actionCount++
+       if(args.code==='return 0')throw Error('Studio offline')
+       return {content:[{type:'text',text:'Executed '+actionCount}]}
+     }
+     throw Error('Onverwachte actie')
+   }
+ })})
  require('./src/ai/local-ai.cjs').generate=async(model,input,signal,plan)=>{
+  if(input.includes('eindredacteur voor de verbonden Roblox')){
+    if(!input.includes('Workspace.TestSpawn'))throw Error('Geen projectcontext')
+    if(input.endsWith('Bouw een rood blok'))return JSON.stringify({tool:'build_parts',args:{parts:[
+      {name:'Red',pos:[0,1,1],size:[8,2,8],rgb:[255,0,0]}]}})
+    if(input.endsWith('Voer een test uit'))return JSON.stringify({tool:'execute_luau',args:{code:'return 42'}})
+    if(input.endsWith('Voer de fouttest uit'))return JSON.stringify({tool:'execute_luau',args:{code:'return 0'}})
+    return JSON.stringify({answer:'TestSpawn staat in Workspace.'})
+  }
   if(input.includes('vier verdiepingen')&&input.includes('Klaverhorst'))return 'De toren heeft vier verdiepingen.'
   if(plan==='brief')return 'Dit tijdelijke advies wordt niet opgeslagen.'
   if(plan==='patch')return JSON.stringify({find:'',replace:'score = 7\n'})
@@ -252,5 +279,114 @@ test(
       assert.equal(job.codexOnce, undefined);
       assert.ok((await get('usage')).hold);
     }
+  },
+);
+
+test(
+  'Studio in a normal conversation uses the usual AI team, survives a reload and never writes twice',
+  { timeout: 15000 },
+  async (t) => {
+    const { action, get } = await fixture(t);
+    const a = await action({ op: 'newChat' }),
+      b = await action({ op: 'newChat' });
+    const api = (key, items = {}, approved = false, status = 200) =>
+      action({ op: 'studioChat', id: a, key, items, approved }, status);
+    const { lease, label } = await api('connect');
+    assert.equal(label, 'Sample place');
+    assert.equal((await get('state')).studioChat.root, a);
+    await action({ op: 'chat', id: a, task: 'Wijzig het bestand' }, 400);
+    await action({ op: 'chat', id: b, items: { studio: lease }, task: 'Bouw een rood blok' }, 400);
+    await action({ op: 'studio', key: 'close' }, 400);
+    const wait = async (test) => {
+      for (let i = 0; i < 120; i++) {
+        const s = await get('state');
+        if (test(s)) return s;
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      const s = await get('state');
+      assert.fail(JSON.stringify(s.jobs[0]));
+    };
+    const chat = (id, task) => action({ op: 'chat', id, task, items: { studio: lease } });
+    const finished = () => wait((s) => s.busy.length === 0);
+    let id = await chat(a, 'Welke objecten staan in Workspace?');
+    const first = (await finished()).jobs[0];
+    assert.equal(first.edit, false);
+    assert.equal(first.state, 'Klaar');
+    assert.ok(first.team.length > 1);
+    assert.ok(first.team.at(-1).sources.length);
+    assert.match(first.team.at(-1).result, /TestSpawn/);
+    id = await chat(id, 'Bouw een rood blok');
+    assert.match((await finished()).jobs[0].team.at(-1).result, /Executed 1/);
+    id = await chat(id, 'Voer een test uit');
+    const request = (await wait((s) => s.studioChat?.approval)).studioChat.approval;
+    assert.equal(request.job, id);
+    const auth = { lease, ticket: request.ticket };
+    assert.doesNotMatch(JSON.stringify(await get('state')), /return 42/);
+    assert.equal((await api('preview', auth)).arguments.code, 'return 42');
+    await api('close', { lease }, false, 400);
+    await api('decision', auth, false);
+    await api('decision', auth, true, 400);
+    assert.match((await finished()).jobs[0].team.at(-1).result, /niet gewijzigd/);
+    id = await chat(id, 'Voer een test uit');
+    const ok = (await wait((s) => s.studioChat?.approval)).studioChat.approval;
+    await api('decision', { lease, ticket: ok.ticket }, true);
+    assert.match((await finished()).jobs[0].team.at(-1).result, /Executed 2/);
+    id = await chat(id, 'Voer de fouttest uit');
+    const err = (await wait((s) => s.studioChat?.approval)).studioChat.approval;
+    await api('decision', { lease, ticket: err.ticket }, true);
+    const failed = await finished();
+    assert.equal(failed.jobs[0].state, 'Fout');
+    assert.ok(!failed.studioChat.approval);
+    await action({ op: 'resume', id }, 400);
+    await action({ op: 'chat', id: b, task: 'Welke kleur past bij dit logo?' });
+    const normal = (await finished()).jobs[0];
+    assert.equal(normal.studio, undefined);
+    assert.match(normal.team.at(-1).result, /paars/);
+    id = await chat(id, 'Voer een test uit');
+    const stopped = (await wait((s) => s.studioChat?.approval)).studioChat.approval;
+    await action({ op: 'stop', id });
+    await api('decision', { lease, ticket: stopped.ticket }, true, 400);
+    assert.equal((await finished()).jobs[0].state, 'Gestopt');
+    await api('close', { lease });
+    assert.equal((await get('state')).studioChat, null);
+    await action({ op: 'chat', id, task: 'Bouw een rood blok', items: { studio: lease } }, 400);
+  },
+);
+
+test(
+  'a project can use Studio without turning its interview or queue into a disk edit',
+  { timeout: 15000 },
+  async (t) => {
+    const { action, get } = await fixture(t);
+    const id = await action({ op: 'create', task: 'World' });
+    const { lease } = await action({ op: 'studioChat', key: 'connect', id });
+    await action({ op: 'enqueue', id, items: ['Change files'] }, 400);
+    await action({ op: 'trash', id }, 400);
+    await action(
+      { op: 'chat', id, task: 'Bouw een rood blok', build: true, items: { studio: lease } },
+      400,
+    );
+    const turn = await action({
+      op: 'chat',
+      id,
+      task: 'Welke objecten staan in Workspace?',
+      interview: true,
+      items: { studio: lease },
+    });
+    const pending = (await get('state')).jobs[0];
+    assert.equal(pending.state, 'Wacht op jou');
+    assert.ok(!pending.interview.questions.some((q) => q.id === 'intent'));
+    const items = Object.fromEntries(
+      pending.interview.questions.map((q) => [q.id, q.options?.[0] || 'Geef een kort overzicht']),
+    );
+    await action({ op: 'respond', id: turn, items, approved: true });
+    for (let i = 0; i < 80 && (await get('state')).busy.length; i++)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    const done = (await get('state')).jobs[0];
+    assert.equal(done.state, 'Klaar');
+    assert.equal(done.edit, false);
+    assert.equal(done.approved, false);
+    assert.match(done.team.at(-1).result, /TestSpawn/);
+    await action({ op: 'studioChat', key: 'close', id, items: { lease } });
   },
 );

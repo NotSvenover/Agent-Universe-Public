@@ -46,6 +46,7 @@
   min-width: 0;
 }
 #rbActive > header {
+  height: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -60,6 +61,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+#rbActive strong,
+#rbWindow strong {
+  font: inherit;
+  letter-spacing: normal;
+  font-weight: 650;
+}
+#rbActive #rbLabel {
+  font-size: 13px;
+}
+#rbActive #rbConsent {
+  background: none;
+  color: #e3fff4;
+  padding: 10px 0 0;
+  height: auto;
+  position: static;
+}
+#rbActive #rbConsent p {
+  line-height: 1.4;
 }
 #rbIndicator {
   background: #62e8bf;

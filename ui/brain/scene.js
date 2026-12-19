@@ -895,7 +895,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       [g.pref, 1.7],
       [-g.pref, -1.7],
     ]) {
-      const distance = compact ? 16 : 21;
+      const distance = g.busy ? 27 : compact ? 16 : 21;
       const ex = Math.round(tx + side * distance),
         ey = Math.round(ty + v * distance);
       const left = side > 0 ? ex : ex - w,
@@ -1068,14 +1068,23 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       g.z = 0;
     }
     const placed = (g) => current === 'picture' || g.placed || g.busy || senders.has(g.id);
+    const participants = agents.filter((g) => g.busy || senders.has(g.id));
     const visible = agents
       .filter(placed)
+      .filter(
+        (g) =>
+          g.busy ||
+          senders.has(g.id) ||
+          !participants.some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38),
+      )
       .sort((a, b) => score(b) - score(a))
       .filter(
         (g, i) => i < capacity || g === hover || senders.has(g.id) || g.busy || role === g.id,
       );
-    for (const { x, y } of visible)
-      regions.push({ left: x - 13, top: y - 13, right: x + 13, bottom: y + 13 });
+    for (const { x, y, busy } of visible) {
+      const gap = busy ? 20 : 13;
+      regions.push({ left: x - gap, top: y - gap, right: x + gap, bottom: y + gap });
+    }
     ctx.globalCompositeOperation = 'lighter';
     for (const item of records) {
       if (item.i >= limit) break;
@@ -1096,10 +1105,21 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           ? max(0, 1 - abs(age - (clamp(core[pos * 3], -1, 1) + 1) * 1450 - 500) / 620)
           : clamp(1 - age / 4000, 0, 1);
       const arrival = growth ? 0 : pulse;
+      if (!hit) continue;
+      // Pulse the working role's existing colour sector. Only a source that was
+      // actually read gets a transfer line. Keep every memory in its own place.
+      const energy =
+        group.busy && !growth
+          ? opt.motion && !reduced.matches
+            ? max(0, sin(time * 3.1 - Math.hypot(x - group.x, y - group.y) * 0.045))
+            : 0.55
+          : 0;
       const a = focus
         ? 1
-        : max(arrival, clamp(0.59 + z * 1.06 + 0.03 * sin(time * 1.35 + (h % 543)), 0.105, 1));
-      if (!hit) continue;
+        : max(
+            arrival,
+            clamp(0.59 + z * 1.06 + 0.03 * sin(time * 1.35 + (h % 543)) + energy * 0.32, 0.105, 1),
+          );
       const radius =
         (opt.pointSize || 1) *
         clamp(
@@ -1112,7 +1132,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           4.2,
         ) *
         min(2.2, sqrt(zoom));
-      const r = (focus ? max(3.2, radius * 1.4) : radius) * clamp(scale / 320, 0.85, 1);
+      const r =
+        (focus ? max(3.2, radius * 1.4) : radius * (1 + energy * 0.25)) *
+        clamp(scale / 320, 0.85, 1);
       const color = group.color;
       if (hit && (focus || radius > 1.17 || item.i % 3 === 0))
         glow(x, y, r * (focus ? 9 : 5.7), color, a * (focus ? 1 : 0.6));

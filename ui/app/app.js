@@ -1365,8 +1365,10 @@ async function dailyChoice(root, { manual = false, force = false } = {}) {
 }
 function quotaUI() {
   if (!metering) return;
+  const link = window.studioChat?.forRoot(focused);
   if (chatReady && job())
     $('#sendChat').disabled =
+      (link && (!link.connected || link.busy)) ||
       (!selfRequest($('#message').value) &&
         (busy.includes(id) || ['Bezig', 'Gepauzeerd', 'Wacht op jou'].includes(job().state))) ||
       sendingRoots.has(focused);
@@ -2415,7 +2417,12 @@ $('#composer').onsubmit = async (e) => {
     }
     return openWorkshop(task.replace(/^\/universe(?:\s+|$)/i, ''), true);
   }
-  if ((!studio && !(await projectDesk.permission(r, build))) || focused !== r || sendingRoots.has(r)) return;
+  if (
+    (!studio && !(await projectDesk.permission(r, build))) ||
+    focused !== r ||
+    sendingRoots.has(r)
+  )
+    return;
   cancelVoice();
   sendingRoots.add(r);
   seen.delete(r);
@@ -2428,6 +2435,10 @@ $('#composer').onsubmit = async (e) => {
     });
     if (!exception || focused !== r || id !== old) return;
     const attachments = await uploadMedia(r);
+    if (focused !== r || id !== old) return;
+    window.dispatchEvent(
+      new CustomEvent('universe:chat-send', { detail: { root: r, pending: true } }),
+    );
     const res = await fetch(url + '/action', {
         method: 'POST',
         body: JSON.stringify({
@@ -2439,7 +2450,11 @@ $('#composer').onsubmit = async (e) => {
           approved: build,
           ...exception,
           ...(studio
-            ? { items: { studio: studio.lease }, interview: projectDesk.selected(r).interview, intent: 'ask' }
+            ? {
+                items: { studio: studio.lease },
+                interview: projectDesk.selected(r).interview,
+                intent: 'ask',
+              }
             : projectDesk.selected(r)),
         }),
       }),
@@ -2469,6 +2484,9 @@ $('#composer').onsubmit = async (e) => {
   } finally {
     preparing.delete(r);
     sendingRoots.delete(r);
+    window.dispatchEvent(
+      new CustomEvent('universe:chat-send', { detail: { root: r, pending: false } }),
+    );
     chatRender();
   }
 };

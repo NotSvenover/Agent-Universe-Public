@@ -178,7 +178,9 @@ function create({ studio, changed = () => {}, clock = Date.now }) {
         link.label +
         ' · ' +
         (name === 'build_parts'
-          ? args.parts.length + ' onderdelen geplaatst'
+          ? args.parts.length === 1
+            ? '1 onderdeel geplaatst'
+            : args.parts.length + ' onderdelen geplaatst'
           : name + ' uitgevoerd') +
         (result && !privateText(result) ? '\n\n' + result.slice(0, 3000) : '')
       );
