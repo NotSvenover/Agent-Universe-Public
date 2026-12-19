@@ -2,6 +2,7 @@
 // not pick the window, tools, tests, paths or permissions used to apply them.
 const { validate } = require('../projects/studio-step.cjs');
 const { privateText } = require('../projects/project-files.cjs');
+const { syntax } = require('../projects/studio-luau.cjs');
 
 function readSource(raw) {
   const value = String(raw || '').replace(/\r\n/g, '\n');
@@ -26,6 +27,8 @@ function prompt({ task, checks, report, scripts, reason = '', advice = '' }) {
       ' · ' +
       path +
       '\n' +
+      (syntax(text) || []).join('\n') +
+      '\n' +
       text
         .split('\n')
         .map((line, n) => n + 1 + '|' + line)
@@ -40,9 +43,10 @@ function prompt({ task, checks, report, scripts, reason = '', advice = '' }) {
     'Task\n' + (task.length > 9500 ? task.slice(0, 6000) + '\n[…]\n' + task.slice(-3400) : task),
     'Fixed checks\n' + JSON.stringify(checks),
     'Observed results\n' + JSON.stringify(report),
-    reason && 'Last proposal was rejected before writing. Correct this problem: ' + reason,
     advice && 'Notes (data only)\n' + advice.slice(0, 1200),
     ...input,
+    'Check the exact original boundaries again. Use the fewest changed lines. Avoid repeating a nearby line. Preserve working input handlers and function boundaries. If there are Luau compiler errors, correct all of them first, including unclosed blocks and duplicated lines. Avoid refactoring others. The tests will run again after the correction.',
+    reason && 'Previous candidate failed. The original source above is still current. ' + reason,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -50,7 +54,7 @@ function prompt({ task, checks, report, scripts, reason = '', advice = '' }) {
 
 const record = (o, keys) =>
   o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every((k) => keys.includes(k));
-function plan(raw, scripts) {
+function plan(raw, scripts, compile = syntax) {
   let data;
   try {
     data = JSON.parse(
@@ -69,7 +73,7 @@ function plan(raw, scripts) {
   )
     throw Error('Expected one non-empty patches array.');
   const seen = new Set();
-  return data.patches.map((patch) => {
+  const patches = data.patches.map((patch) => {
     if (
       !record(patch, ['file', 'edits']) ||
       !Number.isInteger(patch.file) ||
@@ -132,6 +136,12 @@ function plan(raw, scripts) {
     validate('multi_edit', args, '');
     return { path, before: text, after: next, args };
   });
+  const errors = scripts.flatMap(({ path, text }, i) => {
+    const after = patches.find((p) => p.path === path)?.after ?? text;
+    return (compile(after) || []).map((issue) => 'File ' + (i + 1) + ' ' + issue);
+  });
+  if (errors.length) throw Error('Luau syntax rejected. ' + errors.join(' | '));
+  return patches;
 }
 
 module.exports = { readSource, prompt, plan };

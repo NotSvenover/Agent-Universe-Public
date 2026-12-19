@@ -68,3 +68,14 @@ test('rejects no-ops, fake results, external actions, empty scripts and changes 
     assert.throws(() => plan(patch({ ...line, text }), scripts));
   assert.throws(() => plan(patch({ from: 1, to: 3, text: '' }), scripts));
 });
+
+test('a compiler error anywhere rejects the entire repair before a script is touched', () => {
+  const broken = { path: 'ServerScriptService.Demo', text: 'return (' };
+  const parser = (text) => (text.includes('(') ? ['line 1: expression expected'] : []);
+  assert.throws(() => plan(patch(line), [...scripts, broken], parser), /File 2 line 1/);
+  assert.throws(() => plan(patch({ ...line, text: 'return (' }), scripts, parser), /File 1 line 1/);
+  const messages = require('../src/projects/studio-luau.cjs').messages;
+  assert.deepEqual(messages('input.luau(6,1): SyntaxError: Expected end\nother text'), [
+    'line 6, column 1: Expected end',
+  ]);
+});
