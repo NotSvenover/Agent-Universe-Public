@@ -78,6 +78,9 @@ test('embedded labels remain data in a double-quoted JSON literal', () => {
 test('a remote state cannot make a rejected player move pass, even on a moving platform', () => {
   const plan = build(setup(event).checks, []);
   assert.match(plan.program, /anchor\.CFrame \* offset/);
+  assert.match(plan.program, /anchor\.Size\.Y\/2/);
+  assert.match(plan.program, /body\.AssemblyLinearVelocity = anchor\.AssemblyLinearVelocity/);
+  assert.equal(plan.program.match(/:PivotTo\(/g).length, 1);
   assert.ok(plan.program.indexOf('if offsets[i] > 40') < plan.program.indexOf('input:FireServer'));
   const at = (distances) =>
     plan.summarize({ output: 'UV_CHECKS=[true,true] UV_OFFSETS=' + distances, errors: [] })[1];
