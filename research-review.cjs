@@ -41,7 +41,7 @@ function create({fleet,meter,codexModel,checked,routing}){
   const q=meter.get(job),p=fleet.prefs.read()
   if(p.mode==='offline'||p.mode==='one'&&!codexModel(p.model||routing.mode)&&(p.model||routing.mode)!=='Codex')return {off:true}
   return {hold:q.hold,reason:q.reason,once:!!q.allowedOnce,day:q.dayOnly?q.daily?.day:null,
-   used:q.daily?.used,limit:q.daily?.limit,partial:q.daily?.partial}
+   used:q.daily?.used,spent:q.daily?.spent,carry:q.daily?.carry,left:q.daily?.left,limit:q.daily?.limit,partial:q.daily?.partial}
  }
  function allow(id,day){
   if(!day||day!==status().day)throw Error('Het dagbudget is veranderd. Controleer de meting opnieuw.')

@@ -401,7 +401,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const s=$('#amStatus')
   s.classList.toggle('offline',l.startsWith('Offline'));s.lastChild.textContent=l
   const label=$('#qbadge').textContent||'Verbruik'
-  $('#amMeterText').textContent=label;$('#amMeterText').parentElement.title=label
+  $('#amMeterText').textContent=label;$('#amMeterText').parentElement.title=$('#qbadge').title||label
  }
  new MutationObserver(updateDock).observe($('#panelSwitch'),{attributes:true,attributeFilter:['aria-expanded']})
  for(const node of [$('#live'),$('#qbadge')])new MutationObserver(status).observe(node,{childList:true,subtree:true,characterData:true})
@@ -788,7 +788,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const label=q.off?'Codex uit voor dit team':q.once?'Extra Codex toegestaan voor deze ronde':q.hold?'Codex gepauzeerd':'Codex binnen dagbudget'
   const amount=Number.isFinite(q.used)?' · '+q.used.toLocaleString('nl-NL')+' / '+q.limit+' procentpunt':''
   const detail=q.day?'De andere AI’s kunnen doorgaan. Geef alleen voor deze ronde extra ruimte als je meer wilt gebruiken. Je reserve blijft beschermd.':q.hold?q.reason:''
-  const content='<b>'+esc(label+amount)+'</b>'+(detail?'<p>'+esc(detail)+'</p>':'')+
+  const content='<b>'+esc(label+amount)+'</b>'+(Number.isFinite(q.used)?'<p>'+esc(dayBreakdown(q))+'</p>':'')+(detail?'<p>'+esc(detail)+'</p>':'')+
    (q.day?button('researchExtra',d.running?'Extra Codex voor deze ronde':'Start ronde met extra Codex'):'')
   if(node.dataset.message!==content){node.innerHTML=content;node.dataset.message=content}
   node.dataset.day=q.day||''

@@ -8,6 +8,65 @@ function temp(t){
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
  return dir
 }
+test('Gisteren 22 en vandaag 1 kost 9 van 14. Bewaren en herlezen boekt de 8 slechts eenmaal.',async t=>{
+ const dir=temp(t),first=day.bounds(at).reset
+ const yesterday=day.advance(null,w(22),first-4000)
+ const now=day.advance(yesterday,w(23),first+60000)
+ assert.equal(now.spent,1)
+ assert.equal(now.carry,8)
+ const q=day.describe(now)
+ assert.equal(q.used,9)
+ assert.equal(q.left,5)
+ assert.equal(q.hold,false)
+ const legacy={...now,v:1};delete legacy.carry
+ const file=path.join(dir,'codex-day.json')
+ fs.writeFileSync(file,JSON.stringify(legacy))
+ const restored=day.create(dir).read(w(23),first+61000)
+ assert.deepEqual(restored,q)
+ assert.equal(JSON.parse(fs.readFileSync(file)).v,2)
+ const near=day.create(dir).read(w(27),first+62000)
+ assert.equal(near.used,13)
+ assert.ok(near.hold&&!near.hard)
+ const block=day.create(dir).read(w(28),first+63000)
+ assert.equal(block.used,14)
+ assert.ok(block.hard)
+})
+test('Eerdere weekstand en een gedeeltelijke eerste dag worden niet als schuld geboekt',()=>{
+ const first=day.bounds(at).reset
+ for(const since of [first,first+1000]){
+  const old={v:1,since,day:day.bounds(first).day,weekEnd:first+hr,at:first+60000,spent:3,high:80}
+  assert.equal(day.describe(day.advance(old,w(80,first+hr),first+70000)).used,3)
+ }
+ const partial={v:1,since:first+1000,day:day.bounds(first).day,weekEnd:w(23).reset,at:first+60000,spent:1,high:23}
+ assert.equal(day.describe(day.advance(partial,w(23),first+70000)).used,1)
+})
+test('Een latere start met een historisch meetpunt bewaart de overdracht en verrekent extra verbruik',async t=>{
+ const dir=temp(t),first=day.bounds(at).reset
+ const prev=day.create(dir)
+ prev.read(w(22),at)
+ const current=await day.create(dir).readAccount(w(27),first+4*hr,async()=>({at:first+hr,used:22}))
+ assert.equal(current.carry,8)
+ assert.equal(current.used,13)
+ assert.equal(current.spent,5)
+ const end=day.bounds(first).reset
+ const late=day.create(dir).read(w(31),end-2000)
+ assert.equal(late.used,17)
+ const next=day.create(dir).read(w(31),end+3000)
+ assert.equal(next.carry,3)
+ assert.equal(next.left,11)
+ assert.equal(day.create(dir).read(w(31),day.bounds(end).reset+500).carry,0)
+})
+test('Geen opbouw van ongebruikt tegoed en geen dubbele aftrek bij klokverzet of overgeslagen dagen',()=>{
+ for(const stamp of [new Date(2026,2,29,22),new Date(2026,9,25,22),new Date(2026,11,18,22)]){
+  const next=day.bounds(+stamp).reset,reset=+stamp-2*hr+week
+  const over=day.advance(null,w(32,reset),+stamp)
+  const current=day.advance(over,w(32,reset),next)
+  assert.equal(current.carry,18)
+  assert.equal(day.describe(current).left,0)
+  assert.equal(day.advance(over,w(32,reset),day.bounds(next).reset).carry,4)
+  assert.equal(day.advance(day.advance(null,w(2,reset),+stamp),w(2,reset),next).carry,0)
+ }
+})
 test('Begin van de accountweek vandaag, afgeronde metingen, gedeeltelijke dag en marge',()=>{
  let s=day.advance(null,w(7),at)
  assert.equal(day.describe(s).used,7)
