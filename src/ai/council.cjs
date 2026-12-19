@@ -398,9 +398,13 @@ function create({
       const timeout = AbortSignal.timeout(limit),
         stop = new AbortController();
       if (codex(model)) {
-        if (blocked) throw Error('Codex-reserve');
+        if (blocked) throw Error(j.codexAssist ? 'Codex-quota' : 'Codex-reserve');
         const q = await meter.check(1500, j);
-        if (q.hold) throw Error('Stap nog niet gestart. ' + (q.reason || 'Codex-reserve'));
+        if (q.hold)
+          throw Error(
+            (j.codexAssist ? 'Codex-quota. ' : 'Stap nog niet gestart. ') +
+              (q.reason || 'Codex-reserve'),
+          );
         codexControllers.set(stop, j);
       }
       const signals = [ctrl.signal, timeout, stop.signal];
@@ -492,7 +496,9 @@ function create({
         const result = await require('./self-work.cjs').run({
           j,
           dir,
-          models: layout.leaders,
+          models: j.codexAssist
+            ? layout.leaders.filter((m) => !codex(m) || m === layout.leaders.find(codex))
+            : layout.leaders,
           signal: ctrl.signal,
           save,
           allowed: () =>
