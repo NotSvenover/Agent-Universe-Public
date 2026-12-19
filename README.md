@@ -176,13 +176,25 @@ Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vand
 2. Open een losse chat of een projectgesprek in Universe. Klik op **Studio → Verbinden**. Met één open wereld gaat dit automatisch. Bij meerdere vensters kies je de juiste wereld. Boven het tekstvak zie je waar je werkt.
 3. Typ je opdracht in hetzelfde tekstvak. Probeer eerst _Welke objecten staan in Workspace?_ en daarna in een testwereld _Bouw een blauw platform van 12 bij 1 bij 8 op positie 2, 6, 1._ Met **Ontkoppelen** maak je van dit gesprek weer een gewone chat.
 
-Universe gebruikt je normale teamkeuze en verbruikslimieten. Online AI’s kunnen bij een opdracht relevante namen, spelgegevens en scriptfragmenten ontvangen. Kies vooraf **Lokaal** als je de verwerking op je pc wilt houden. De verbinding geldt voor één gesprek en blijft bij F5 behouden. Verbind opnieuw na het herstarten van de server.
+Universe gebruikt je normale teamkeuze en verbruikslimieten. Online AI’s kunnen relevante namen, spelgegevens en de betrokken scripts ontvangen. Kies vooraf **Lokaal** als je de verwerking op je pc wilt houden. De verbinding geldt voor één gesprek en blijft bij F5 behouden. Verbind opnieuw na het herstarten van de server.
 
 **Direct uitvoeren** staat bij een nieuwe installatie uit. Open **Studio** om de stand voor deze pc te kiezen. Bij een gekoppeld gesprek vind je de instelling ook naast de naam van de wereld.
 
 - **Voorbeeld** toont code en scriptwijzigingen vóór uitvoering. Je hebt 90 seconden om de stap te accepteren of te weigeren. Bij een eenvoudig, expliciet bouwverzoek kan Universe zelf onderdelen plaatsen.
 - **Direct** laat Universe ook gamescripts aanpassen en door een model geschreven Luau uitvoeren in de gekoppelde wereld. Die code kan bestaande inhoud veranderen of verwijderen. Bewaar een kopie van belangrijk werk. Wil je één wijziging vooraf bekijken, schrijf dan bijvoorbeeld _Bouw de brug pas na mijn akkoord_.
-- Bij een gewone vraag blijft Studio ongewijzigd. Een bouwopdracht kan uit meerdere stappen bestaan. In de chat zie je per stap wat Studio teruggaf en welke controle volgde. Na een onderbreking kun je de wereld controleren. Universe probeert een onzekere schrijfactie niet vanzelf opnieuw. Het teruglezen van de wereld zegt nog niets over de speelbaarheid.
+- Bij een gewone vraag blijft Studio ongewijzigd. Een bouwopdracht kan uit meerdere stappen bestaan. In de chat zie je per stap wat Studio teruggaf en welke controle volgde. Na een onderbreking kun je de wereld controleren. Universe probeert een onzekere schrijfactie niet vanzelf opnieuw. Voor een speltest zie je per ronde een apart verslag.
+
+### Zelf testen en herstellen
+
+Schakel **Direct uitvoeren** in en laat **Testen en herstellen** aan. Bij scriptwijzigingen kan Universe nu een lokale Play-sessie starten, je speler en de uitvoer controleren en de betrokken scripts herstellen. Je kunt ook zelf een proef starten in de gekoppelde chat.
+
+- _Test de sprintknop in SprintClient en herstel wat niet werkt._ Universe kiest controles uit de opdracht en de scripts. Het kan bijvoorbeeld kijken of een knop verschijnt en bij geschikte spelbesturing de reactie van de server meten.
+- _Test de sprintknop in SprintClient._ Universe test zonder het script te wijzigen.
+- _Maak een springplatform zonder Play._ Universe slaat de automatische speeltest over.
+
+Open **Play** in de chat om te zien wat precies is getest. Een opstarttest zegt alleen dat de speler en het scherm laden en welke scriptfouten Studio rapporteert. Controleer aanraakbediening, meerdere spelers en andere niet geteste situaties apart. Een al gestarte Play-sessie blijft van jou.
+
+Na een mislukte controle kan Universe maximaal drie reparaties proberen met dezelfde tests. Het werkt met maximaal zes ondubbelzinnige scriptpaden per keer. Bij een onderbreking of tussentijdse wijziging stopt de reparatie. De oorspronkelijke scripts van de reparatieronde staan lokaal onder `%LOCALAPPDATA%\AgentUniverse\studio-backups`. Het verslag bewaart de uitslagen. Er wordt niets naar Roblox gepubliceerd.
 
 De adviseurs hebben bij een bewerkopdracht samen 12 seconden met een online uitvoerder of 24 seconden met een lokale uitvoerder. Uitvoeren en controleren kosten extra tijd. Per Studio-bericht zijn er maximaal 12 uitvoerstappen en 32 modelaanroepen voor de uitvoerder. Daarna blijven de stappen zichtbaar en kun je gericht verdergaan. De beschikbaarheid en limieten van de gekozen AI’s blijven gelden.
 

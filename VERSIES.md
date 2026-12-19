@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.47.0
+
+- **Testen en herstellen** laat Universe in de gekoppelde Studio-chat zelf een Play-test doen. Na een mislukte controle kan het de betrokken scripts herstellen, volledig teruglezen en opnieuw testen.
+- **Testverslag** toont per ronde welke controles slaagden en waar nog werk zit. Alleen de gemeten uitkomsten tellen mee.
+- **Herstelkopieën** blijven lokaal. Een bestaande Play-sessie of een script dat tussendoor is veranderd, wordt met rust gelaten.
+
 ## v0.46.0
 
 - **Direct uitvoeren** laat je Studio-opdrachten in de gekoppelde wereld uitvoeren en controleren. Je kiest op deze pc of scripts en Luau eerst een voorbeeld nodig hebben. In de chat staan de stappen en de uitgevoerde controles.
