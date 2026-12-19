@@ -2405,14 +2405,11 @@ $('#composer').onsubmit = async (e) => {
       (staged(focused).length
         ? 'Analyseer de bijlage en vat de belangrijkste informatie samen.'
         : ''),
-    editingUniverse =
+    editingUniverse = !!(
       !studio &&
       job()?.standalone &&
-      (/^\/universe\s+\S/i.test(task) ||
-        (!/\b(niet|nooit|geen|via universe|clipverse)\b/i.test(task) &&
-          /^(?:(?:(?:kan|kun|wil)\s+je|ik wil dat je)\s+)?(?:verbeter|verander|update|fix|optimaliseer|maak|pas|herstel|voeg)\b.{0,75}\b(?:jezelf|universe)\b/i.test(
-            task,
-          ))),
+      window.projectEdit.self(task, threadJobs(r))
+    ),
     build = !studio && wantsChanges(task);
   if (!task || !r || sendingRoots.has(r) || $('#sendChat').disabled) return;
   if (!studio && selfRequest(task)) {

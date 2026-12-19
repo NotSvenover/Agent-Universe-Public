@@ -32,10 +32,49 @@ test('De invoer in losse chat geeft dezelfde keuze als de server', () => {
     assert.equal(
       require('node:vm').runInNewContext(expr, {
         task,
+        r: 'chat',
+        threadJobs: () => [],
+        window: { projectEdit: require('../src/chat/project-edit.cjs') },
         job: () => ({ standalone: true }),
         studio: null,
       }),
       requested(task),
     );
   }
+});
+
+test('Vervolg grijpt terug op eigen verzoek in dezelfde chat en negeert verkeerd bestand', () => {
+  const { resolve } = require('../src/projects/self-edit.cjs');
+  const original = 'zorg dat ik hem dan kan updaten met de update knop';
+  const quote =
+    'Het direct toepassen van de update-knop in src/ai/studio-policy.cjs voor AnimatedValueXY is onmogelijk.';
+  const history = [
+    {
+      task: quote + ' in plaats van dit te vertellen moet je dit gewoon toepassen',
+      standalone: true,
+    },
+    { task: 'doe dat\nAanvulling van de gebruiker\n' + quote, standalone: true },
+    { task: original, standalone: true },
+  ];
+  assert.equal(resolve(quote + ' geef jezelf deze schrijftoegang', history), original);
+  assert.equal(resolve('doe dat', history.slice(2)), original);
+  assert.equal(resolve('doe dat', []), '');
+  assert.equal(
+    resolve('doe dat', [{ task: 'Hoe laat is het?', standalone: true }, ...history]),
+    '',
+  );
+  assert.equal(resolve('doe dat niet', history), '');
+  assert.equal(resolve('geef jezelf deze schrijftoegang', []), '');
+  assert.deepEqual(
+    snapshot(original).files.map((f) => f.name),
+    ['ui/updates/update.js', 'src/core/program-updates.cjs'],
+  );
+});
+
+test('Een vervolg mag een concrete zelfwijziging oppakken maar geen afgeronde actie herhalen', () => {
+  const previous = { standalone: true, task: 'verbeter de chat van Universe' };
+  assert.ok(requested('pas dit toe', [previous]));
+  assert.ok(!requested('pas dit toe', [{ ...previous, selfEdit: true, state: 'Klaar' }]));
+  assert.ok(!requested('doe dat', [{ ...previous, studio: {} }]));
+  assert.ok(!requested('kan je uitleggen hoe Universe werkt?'));
 });

@@ -49,6 +49,49 @@
       sentence,
     );
   }
+  projectEdit.self = function self(text, history = []) {
+    const t = text.trim();
+    if (/^\/universe\s+\S/i.test(t)) return t;
+    if (
+      /\b(?:niet (?:doen|aanpassen|uitvoeren|toepassen)|niets (?:wijzigen|aanpassen)|geen wijzigingen|alleen uitleg|via universe|clipverse)\b/i.test(
+        t,
+      )
+    )
+      return '';
+    const update = /\bupdate[- ]?knop\b/i;
+    const direct =
+      /^(?:(?:kan|kun|wil|zou) je |ik wil dat je )?(?:verbeter|verander|update|fix|optimaliseer|maak|pas|herstel|voeg|zorg|repareer|wijzig)\b/i;
+    if (
+      (direct.test(t) ||
+        (/^(?:(?:kan|kun|wil|zou) je |ik wil dat je )/i.test(t) && projectEdit(t))) &&
+      !/\b(?:niet|nooit|geen|advies|uitleg|prompt)\b/i.test(t) &&
+      (/\b(jezelf|universe)\b/i.test(t) || update.test(t))
+    )
+      return t;
+    if (
+      !/^(?:doe (?:dat|dit|het)(?: maar)?|pas (?:dat|dit|het) toe|voer (?:dat|dit|het) uit|fix (?:dat|dit|het)|geef jezelf (?:deze )?schrijftoegang)[.! ]*(?:\nAanvulling van de gebruiker\b|$)/i.test(
+        t,
+      ) &&
+      !/(?:\bin plaats van dit te vertellen moet je dit (?:gewoon )?toepassen|\bgeef jezelf (?:deze )?schrijftoegang)[.! ]*$/i.test(
+        t,
+      )
+    )
+      return '';
+    for (const prev of history.slice(0, 6)) {
+      if (prev.studio || prev.project || !prev.standalone) break;
+      const task = prev.task?.trim() || '';
+      if (!task || (prev.selfEdit && prev.state === 'Klaar')) break;
+      if (
+        (direct.test(task) || projectEdit(task)) &&
+        (update.test(task) || /\b(?:jezelf|universe)\b/i.test(task)) &&
+        !/\b(?:niet|geen|nooit|clipverse)\b/i.test(task)
+      )
+        return task;
+      if (prev.selfEdit && prev.state === 'Fout') return prev.selfTask || task;
+      if (!update.test(task) && !/^doe dat\b/i.test(task)) break;
+    }
+    return '';
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = projectEdit;
   else window.projectEdit = projectEdit;
 })();

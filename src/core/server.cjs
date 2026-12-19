@@ -1246,11 +1246,15 @@ const server = http
             throw Error('Ontkoppel Studio om een andere werkruimte te gebruiken.');
           studioChat.attach(next, items?.studio, items?.studioTest);
         }
-        if (
+        const selfTask =
           next.standalone &&
           !next.studio &&
-          require('../projects/self-edit.cjs').requested(task)
-        ) {
+          require('../projects/self-edit.cjs').resolve(
+            task,
+            allJobs().filter((j) => j.rootId === next.rootId),
+          );
+        if (selfTask) {
+          next.selfTask = selfTask;
           if (attachments?.length) throw Error('Stuur een Universe-wijziging zonder bijlagen.');
           next.selfEdit = next.edit = true;
           next.explicitAsk = false;
@@ -1277,7 +1281,32 @@ const server = http
             root.title = Array.from(caption).slice(0, 52).join('') || 'Losse chat';
           }
           jobs.unshift(next);
-          run(next);
+          if (
+            next.standalone &&
+            !next.studio &&
+            !next.selfEdit &&
+            /geef jezelf (?:deze )?schrijftoegang[.! ]*$/i.test(task)
+          ) {
+            const access = fleet.prefs.read(next.rootId).access;
+            next.team = [
+              {
+                name: 'Universe',
+                model: 'Lokaal',
+                stage: 0,
+                state: 'Klaar',
+                end: Date.now(),
+                result:
+                  (access === 'always'
+                    ? 'Schrijftoegang staat al aan.'
+                    : access === 'read'
+                      ? 'Alleen lezen staat aan in AI-netwerk.'
+                      : 'Wijzigingen vragen eerst jouw toestemming.') +
+                  ' Geef de concrete wijziging met /universe. Er is niets aangepast.',
+              },
+            ];
+            next.state = 'Klaar';
+            save();
+          } else run(next);
           return send(next.id);
         };
         if (selection?.length) {
