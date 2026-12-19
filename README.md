@@ -201,7 +201,7 @@ Het [openbare netwerk](https://github.com/NotSvenover/Agent-Universe-Public/netw
 
 ### Meedoen
 
-Lees de [bijdragegids](CONTRIBUTING.md) en de [gedragscode](CODE_OF_CONDUCT.md). Je kunt een [probleem melden of een functie voorstellen](https://github.com/NotSvenover/Agent-Universe-Public/issues/new/choose). Voor een kwetsbaarheid volg je de [veiligheidsprocedure](SECURITY.md). De [toegankelijkheidsverklaring](ACCESSIBILITY.md) beschrijft de bediening en bekende beperkingen.
+Lees de [bijdragegids](docs/CONTRIBUTING.md) en de [gedragscode](docs/CODE_OF_CONDUCT.md). Je kunt een [probleem melden of een functie voorstellen](https://github.com/NotSvenover/Agent-Universe-Public/issues/new/choose). Voor een kwetsbaarheid volg je de [veiligheidsprocedure](docs/SECURITY.md). De [toegankelijkheidsverklaring](docs/ACCESSIBILITY.md) beschrijft de bediening en bekende beperkingen.
 
 ### Clipverse ophalen vanuit Universe
 
