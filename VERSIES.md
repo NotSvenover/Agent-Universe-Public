@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.46.0
+
+- **Direct uitvoeren** laat je Studio-opdrachten in de gekoppelde wereld uitvoeren en controleren. Je kiest op deze pc of scripts en Luau eerst een voorbeeld nodig hebben. In de chat staan de stappen en de uitgevoerde controles.
+- **Doorwerken** geeft de adviseurs één gezamenlijke wachttijd. Komt er alleen een plan terug voor een bouwopdracht, dan vraagt Universe om een concrete actie en kan een ander beschikbaar model het overnemen. Een onzekere schrijfactie wordt niet herhaald.
+- **Projectchat** begrijpt meer bewerkverzoeken in spreektaal en controleert of er echt bestanden zijn veranderd. De bestaande mapkeuze en toegangsinstellingen blijven gelden.
+
 ## v0.45.0
 
 - **Roblox Studio in je chat** koppelt één wereld aan één gesprek. Stel vragen en geef bouwopdrachten met je gewone AI-team. Voor onder meer verwijderen, publiceren en vrije code geef je per handeling akkoord in de chat.
