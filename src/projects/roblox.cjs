@@ -164,6 +164,18 @@ function create({
       throw Error('Stop eerst de speelsessie. Bouwen kan alleen in Edit.');
     signal?.throwIfAborted();
     const result = await link.call(step.name, step.args);
+    const output = text(result).trim();
+    if (
+      step.name === 'execute_luau' &&
+      (result.isError ||
+        /^(?:(?:execution|runtime|syntax) error:|error(?: executing (?:lua|luau|script))?:|failed to execute\b|sabuiltin_Assistant\.rbxm\..+?CommandExecution:\d+:\s*AssistantCommand:)/i.test(
+          output,
+        ))
+    ) {
+      const problem = require('./studio-error.cjs').commandError(output, step.args.code);
+      if (problem) throw problem;
+      throw Error('Studio · ' + output.slice(0, 1000));
+    }
     if (
       result.isError ||
       /^(?:(?:execution|runtime|syntax) error:|error(?: executing (?:lua|luau|script))?:|failed to execute\b)/i.test(
