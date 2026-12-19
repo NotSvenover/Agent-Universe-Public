@@ -106,15 +106,19 @@ function describe({available,quota,gemini,copilot,offline,extras,catalog,googleU
 }
 function create({catalog,meter,key,dir,counters,router}){
  const prefs=createPreferences(dir)
- let pending,at=0
- function invalidate(){pending=null}
- async function status(fresh=false,offlineOnly=false,j){
+ const cache=new Map()
+ function invalidate(){cache.clear()}
+ async function status(fresh=false,offlineOnly=false,j,withoutCodex=false){
   if(offlineOnly)return {models:[...localModels(),...await ollama()],lanes:local.stats(),at:Date.now()}
-  if(!pending||Date.now()-at>(fresh?3000:180000)){
-   at=Date.now()
-   pending=Promise.all([listCodex(),google(key()),measure.copilot(fresh),ollama()]).then(([available,gemini,copilot,extras])=>({available,gemini,copilot,extras,at}))
+  let entry=cache.get(withoutCodex)
+  if(!entry||Date.now()-entry.at>(fresh?3000:180000)){
+   const at=Date.now()
+   const pending=Promise.all([withoutCodex?[]:listCodex(),google(key()),measure.copilot(fresh),ollama()]).then(([available,gemini,copilot,extras])=>({available,gemini,copilot,extras,at}))
+   entry={at,pending}
+   cache.set(withoutCodex,entry)
   }
-  const [values,quota,free]=await Promise.all([pending,meter.check(fresh?1500:15000,j),router?.status(fresh)])
+  const quotaRequest=withoutCodex?{windows:[],hold:true}:meter.check(fresh?1500:15000,j)
+  const [values,quota,free]=await Promise.all([entry.pending,quotaRequest,router?.status(fresh)])
   return {...describe({...values,quota,free,offline:localModels(),catalog,googleUsage:counters?.geminiUsage()}),at:values.at,lanes:local.stats()}
  }
  return {status,prefs,invalidate}

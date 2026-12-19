@@ -349,7 +349,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  let displayReady=false,arrivalTimer
  let data={rows:[],links:[],disabled:[]},version=0,universe=true,revision='',view='',param='',historyStack=[]
  let selected='',scope='',role='',rows=[],groups=[],keys=new Map(),mode='brain',growing=false,filter='',pageSize=40
- let learnTimer,learnSerial=0,researchRoles=[],researchInfo=''
+ let learnTimer,learnSerial=0,researchRoles=[],researchInfo='',lastResearch
  let temporaryPhoto='',flashTimer,liveNames=[],error='',query='',editing=false
  const settings={motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,links:true}
  try{Object.assign(settings,JSON.parse(localStorage.getItem(confKey)||'{}'))}catch{}
@@ -737,6 +737,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 
 
  function showResearch(d){
+  lastResearch=d
   const before=researchRoles.join('|'),was=!!researchInfo
   const names=d.active||[]
   researchRoles=d.running?[...new Set(names.map(s=>s.split(' · ')[0]))]:[]
@@ -744,7 +745,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const bar=Q('#amResearchLive')
   bar.hidden=!d.running||view==='learning'
   bar.title=researchInfo
-  bar.textContent=d.running?'● '+d.phase+' · '+d.checked+' bekeken · +'+d.added+' — '+(names[0]||d.current?.[0]||''):''
+  bar.textContent=d.running?'● '+(d.withoutCodex?'Zonder Codex · ':'')+d.phase+' · '+d.checked+' bekeken · +'+d.added+' — '+(names[0]||d.current?.[0]||''):''
   Q('#amLearn').style.color=d.running?'#79f8cc':''
   if(before!==researchRoles.join('|'))update()
   if(was&&!d.running)refresh(true)
@@ -766,11 +767,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
    '<div id="learnTags" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>'+
    '<label>Maximale duur in minuten<input id="learnMinutes" type="number" min="1" max="120" step="1" value="10"></label>'+
    '<label class="amCheck"><input id="learnDesign" type="checkbox" checked>Websiteontwerp en appcode eerst</label><p>Vergelijk desktop en mobiel in Edge zonder aanmelding. Voor zichtbare stijlen worden openbare pagina’s en bestanden geladen. De laatste zes voorbeelden blijven tijdelijk zichtbaar.</p>'+
+   '<label class="amCheck"><input id="learnWithoutCodex" type="checkbox" disabled>Deze ronde zonder Codex</label>'+
    '<label class="amCheck"><input id="learnImprove" type="checkbox" checked>Zoekcode verbeteren en testen</label>'+
    '<p>De zoekregels en lokale kennis worden bijgewerkt. Verbonden AI’s beoordelen openbare fragmenten binnen hun limieten. Modellen van dezelfde aanbieder wisselen elkaar af.</p></div>'+
    '<div id="learnBudget" class="amSub"></div>'+
    '<div id="learnLive" role="status">Status ophalen…</div><div class="amRow">'+button('researchStart','Start ronde','isLight','disabled')+button('researchStop','Stoppen','','hidden')+button('researchUndo','Vorige versie herstellen','','hidden')+'</div><div id="learnEvents"></div>'
   const topics=Q('#learnTopics'),design=Q('#learnDesign')
+  Q('#learnWithoutCodex').onchange=()=>{if(lastResearch)showReviewBudget(lastResearch)}
   topics.oninput=()=>{
    const focused=!!topics.value.trim()
    const parts=topics.value.split(/[,;]+/).map(x=>x.trim()).filter(Boolean)
@@ -785,6 +788,16 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
  function showReviewBudget(d){
   const node=Q('#learnBudget'),q=d.codex
   if(!node||!q)return
+  const exclude=Q('#learnWithoutCodex')
+  exclude.disabled=!d.canExcludeCodex||d.running
+  const without=d.running?d.withoutCodex:exclude.checked
+  if(without){
+   const content='<b>Zonder Codex</b><p>Alleen de andere beschikbare AI’s beoordelen bronnen. Dit geldt tot het einde van deze ronde, ook bij hervatten.</p>'
+   if(node.dataset.message!==content){node.innerHTML=content;node.dataset.message=content}
+   node.dataset.day='';node.dataset.round=''
+   Q('[data-am="researchStart"]').textContent='Start zonder Codex'
+   return
+  }
   const label=q.off?'Codex uit voor dit team':q.once?'Extra Codex toegestaan voor deze ronde':q.hold?'Codex gepauzeerd':'Codex binnen dagbudget'
   const amount=Number.isFinite(q.used)?' · '+q.used.toLocaleString('nl-NL')+' / '+q.limit+' procentpunt':''
   const detail=q.day?'De andere AI’s kunnen doorgaan. Geef alleen voor deze ronde extra ruimte als je meer wilt gebruiken. Je reserve blijft beschermd.':q.hold?q.reason:''
@@ -804,7 +817,7 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
   const buttons=Array.from(box.querySelectorAll('[data-am^=research]'))
   if(key!=='status')buttons.forEach(b=>b.disabled=true)
   try{
-   const res=await fetch(url+'/action',{method:'POST',keepalive:key!=='status',body:JSON.stringify({op:'learning',key,limit,auto,id,codexOnce,items:key==='start'?{design:Q('#learnDesign')?.checked,topics:Q('#learnTopics')?.value.trim()}:undefined})})
+   const res=await fetch(url+'/action',{method:'POST',keepalive:key!=='status',body:JSON.stringify({op:'learning',key,limit,auto,id,codexOnce,items:key==='start'?{withoutCodex:Q('#learnWithoutCodex')?.checked===true,design:Q('#learnDesign')?.checked,topics:Q('#learnTopics')?.value.trim()}:undefined})})
    const d=await res.json()
    if(serial!==learnSerial)return
    if(!res.ok||!d?.phase)throw Error(typeof d==='string'?d:'Nog geen verbinding met Verbeteren.')
@@ -830,6 +843,13 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
     d.events.map(x=>'<p>'+esc(x)+'</p>').join('')+
     '<p>De ronde stopt eerder als alle bronnen aan bod kwamen. Herstellen draait de kennis en zoekregels van de laatste ronde terug.</p>'
    if(d.running)target.insertAdjacentHTML('beforeend',button('followResearch','Volg in brein'))
+   const used=Object.entries(d.attempts||{}).filter(([,n])=>n>0)
+   if(used.length){
+    const labels={codex:'Codex',google:'Gemini',pilot:'Copilot',router:'OpenRouter',local:'Lokaal',ollama:'Ollama'}
+    const note=document.createElement('p')
+    note.textContent='Aanroepen deze ronde · '+used.map(([name,n])=>(labels[name]||name)+' '+n).join(' · ')
+    target.append(note)
+   }
    if(key==='undo')await refresh(true)
   }catch(e){
    if(serial!==learnSerial)return

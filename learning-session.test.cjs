@@ -86,6 +86,32 @@ test('A focused round keeps the selection and deadline on restart and discards t
  assert.equal(marker.reason,'stopped')
  assert.equal(marker.topics,undefined)
 })
+test('Een ronde zonder Codex bewaart de blokkade, tellers en eindtijd over serverherstart',async t=>{
+ const dir=folder(t),restored=folder(t),options={read,review:async(batch,signal,stats)=>{
+  stats.attempts.local=(stats.attempts.local||0)+1
+  return []
+ }}
+ const first=create(dir,options)
+ const start=first.action({key:'start',limit:60,withoutCodex:true})
+ try{
+  await tick()
+  assert.equal(first.state().withoutCodex,true)
+  fs.cpSync(dir,restored,{recursive:true})
+ }finally{first.action({key:'stop'});await tick()}
+ const next=create(restored,options)
+ next.resume()
+ try{
+  await tick()
+  const restoredState=next.state()
+  assert.equal(restoredState.end,start.end)
+  assert.equal(start.end-start.start,3600000)
+  assert.equal(restoredState.withoutCodex,true)
+  assert.deepEqual(restoredState.attempts,{local:2})
+ }finally{next.action({key:'stop'});await tick()}
+ assert.throws(()=>next.action({key:'start',limit:1,withoutCodex:'false'}))
+ assert.equal(next.action({key:'start',limit:1}).withoutCodex,false)
+ next.action({key:'stop'});await tick()
+})
 test('A source reached twice is counted as an update, never as an extra point',async t=>{
  const dir=folder(t)
  let time=Date.now(),changed=false

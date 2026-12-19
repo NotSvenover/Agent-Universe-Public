@@ -256,6 +256,7 @@ const instance=p.join(dir,'universe-instance.json')
 const researchers=require('./research-review.cjs').create({fleet,meter,codexModel,checked,routing})
 async function learningAction({key,limit,auto,items,codexOnce,id}){
  if(codexOnce||key==='allowCodex'){
+  if(items?.withoutCodex||key==='allowCodex'&&learning.state().withoutCodex)throw Error('Deze ronde blijft zonder Codex.')
   if(!['start','allowCodex'].includes(key))throw Error('Toestemming geldt alleen voor deze ronde.')
   await meter.check(1000)
   if(!codexOnce||codexOnce!==researchers.status().day)throw Error('Controleer eerst het huidige dagbudget.')
@@ -264,11 +265,11 @@ async function learningAction({key,limit,auto,items,codexOnce,id}){
   const state=learning.state()
   if(!state.running||!id||id!==state.id||state.end<=Date.now())throw Error('Deze ronde is afgelopen.')
   researchers.allow(id,codexOnce)
-  return {...state,codex:researchers.status()}
+  return {...state,canExcludeCodex:true,codex:researchers.status()}
  }
- const result=learning.action({key,limit,auto,design:items?.design,topics:items?.topics})
+ const result=learning.action({key,limit,auto,design:items?.design,topics:items?.topics,withoutCodex:items?.withoutCodex})
  if(key==='start'&&codexOnce)researchers.allow(result.id,codexOnce)
- return {...result,codex:researchers.status()}
+ return {...result,canExcludeCodex:true,codex:researchers.status()}
 }
 if(!process.env.UNIVERSE_DATA){
  try{

@@ -9,14 +9,16 @@ function create(dir,now){
   fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600})
   fs.renameSync(file+'.tmp',file)
  }
- function make(limit,auto,design){
+ function make(limit,auto,design,withoutCodex=false){
   const start=now()
-  return {id:randomUUID(),start,end:start+limit*MIN,auto:auto===true,design:design===true}
+  return {id:randomUUID(),start,end:start+limit*MIN,auto:auto===true,design:design===true,withoutCodex:withoutCodex===true}
  }
  function persist(round,status,reason='active'){
   const {id,start,end,auto,design}=round
   const {checked,added,updated=0,failed,reviews=0}=status
   const marker={id,start,end,auto,design,reason,checked,added,updated,failed,reviews}
+  marker.withoutCodex=round.withoutCodex===true
+  marker.attempts=status.attempts||{}
   if(reason==='active'&&round.topics?.length)marker.topics=round.topics
   write(marker)
  }
@@ -28,6 +30,9 @@ function create(dir,now){
      value.start>now()||typeof value.auto!=='boolean'||typeof value.design!=='boolean'||
      !['active','stopped','finished','error','timeout','undone'].includes(value.reason)||
      ![value.checked,value.added,value.updated,value.failed,value.reviews].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Ongeldige voortgang')
+  if(value.withoutCodex!==undefined&&typeof value.withoutCodex!=='boolean')throw Error('Ongeldige modelkeuze')
+  if(value.attempts!==undefined&&(!value.attempts||Array.isArray(value.attempts)||typeof value.attempts!=='object'||
+   Object.entries(value.attempts).some(([k,n])=>!['codex','pilot','google','router','local','ollama'].includes(k)||!Number.isSafeInteger(n)||n<0)))throw Error('Ongeldige tellers')
   if(value.topics!==undefined){
    if(!Array.isArray(value.topics))throw Error('Ongeldig onderwerp')
    value.topics=require('./learning-topics.cjs').parse(value.topics.join(','))
