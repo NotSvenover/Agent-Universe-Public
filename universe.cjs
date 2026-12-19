@@ -291,7 +291,8 @@ async function learningAction({key,limit,auto,items,codexOnce,id}){
   researchers.allow(id,codexOnce)
   return {...state,canExcludeCodex:true,codex:researchers.status()}
  }
- const result=learning.action({key,limit,auto,design:items?.design,topics:items?.topics,withoutCodex:items?.withoutCodex})
+ let result=learning.action({key,limit,auto,design:items?.design,topics:items?.topics,withoutCodex:items?.withoutCodex})
+ if(key==='status'&&result.external)result=await require('./open-learning.cjs').describe(dir,result)
  if(key==='start'&&codexOnce)researchers.allow(result.id,codexOnce)
  return {...result,canExcludeCodex:true,codex:researchers.status()}
 }

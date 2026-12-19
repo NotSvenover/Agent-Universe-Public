@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
-const {address}=require('./open-learning.cjs')
+const {address,describe}=require('./open-learning.cjs')
 test('Live launcher selects the owner and only reads the status of the expected local round',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'learning-link-'))
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
@@ -21,6 +21,15 @@ test('Live launcher selects the owner and only reads the status of the expected 
  session.persist(round,{checked:0,added:0,failed:0})
  save(child,'universe-instance.json',{pid:process.pid,url})
  assert.equal(await address(dir,request),url+'#live-verbeteren')
+ const state={...round,external:true,running:true,phase:'Live',added:9}
+ const report=async()=>({ok:true,json:async()=>({...state,active:['Tester · Lokaal'],phase:'Bronnen lezen en beoordelen',added:10,url,codexOnce:true})})
+ const detail=await describe(dir,state,report)
+ assert.deepEqual(detail.active,['Tester · Lokaal'])
+ assert.equal(detail.phase,'Bronnen lezen en beoordelen')
+ assert.equal(detail.added,9)
+ assert.equal(detail.url,undefined)
+ assert.equal(detail.codexOnce,undefined)
+ assert.equal(await describe(dir,{...state,id:'invalid'},report).then(x=>x.phase),'Live')
  save(child,'universe-instance.json',{pid:process.pid,url:'https://example.com'})
  await assert.rejects(address(dir,request))
 })
