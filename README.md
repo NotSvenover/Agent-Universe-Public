@@ -104,10 +104,12 @@ De metingen gaan over de zichtbare pagina met scripts uit. Externe lettertypen e
 
 1. Ga naar **Brein → Verbeteren**. Laat **Onderwerpen** leeg voor een brede ronde, of vul maximaal zes onderwerpen in, gescheiden door komma’s. Bijvoorbeeld `Roblox pathfinding, CSS Grid, React Native knoppen`.
 2. Gebruik alleen openbare trefwoorden. Universe vergelijkt ze met documentatie en openbare indexen van Roblox, MDN en React Native. Voor een algemeen onderwerp zonder passende documentatie kan de zoekterm naar Wikipedia gaan. Laat privégegevens en sleutels weg.
-3. Kies 1 tot 120 minuten. Klik op **Start ronde** en daarna op **Volg in brein**. Bekijk de gecontroleerde, nieuwe en bijgewerkte bronnen. Een wijziging aan een bestaande bron telt niet als extra punt.
+3. Kies 1 tot 120 minuten. Wil je het Codex-tegoed sparen? Vink **Deze ronde zonder Codex** aan. Klik op de startknop en daarna op **Volg in brein**. Bekijk de gecontroleerde, nieuwe en bijgewerkte bronnen. Een wijziging aan een bestaande bron telt niet als extra punt.
 4. Met F5 open je dezelfde ronde opnieuw. Na volledig afsluiten hervat Universe bij de volgende start tot de oorspronkelijke eindtijd. Tijd dat de pc uitstaat telt mee. Met **Stoppen** beëindig je de ronde definitief. De ronde kan eerder klaar zijn als er geen nieuwe passende bronnen meer zijn.
 
-De beschikbare AI’s beoordelen openbare fragmenten binnen hun limieten. Modellen van dezelfde aanbieder wisselen per groep af. In **Lokaal** gebeurt de beoordeling op de pc. De documentatie wordt online opgehaald. Zonder geldige beoordeling werkt de lokale tekstfilter. Controleer belangrijke feiten via de bronlink.
+Zonder opgegeven onderwerp kan de ronde na de vaste bronnen verder met nieuwe pagina’s uit de documentatie van Roblox, MDN en React Native. De beschikbare AI’s beoordelen openbare fragmenten binnen hun limieten. Modellen van dezelfde aanbieder wisselen per groep af. In **Lokaal** gebeurt de beoordeling op de pc. De documentatie wordt online opgehaald. Zonder geldige beoordeling werkt de lokale tekstfilter. Controleer belangrijke feiten via de bronlink.
+
+**Deze ronde zonder Codex** sluit alle Codex-modellen voor de volledige ronde uit, ook bij hervatten. Het wijzigen van de teamkeuze of een nieuwe dag heft die uitsluiting niet op. Bij de lopende ronde zie je de aanroepen per aanbieder. De instelling verandert je gewone gesprekken niet.
 
 Het [dagbudget van Codex](#dagbudget-voor-codex) geldt ook hier. Met **Start zonder Codex** kunnen andere modellen doorgaan. **Start ronde met extra Codex** of **Extra Codex voor deze ronde** geeft eenmalig ruimte boven het dagbudget. De keuze blijft bij F5 behouden en vervalt bij het einde van de ronde, een volledige herstart of de dagwisseling. De accountreserve en de limieten van aanbieders blijven gelden.
 
@@ -135,11 +137,15 @@ Klik op Gesprek om ook tijdens een lopende missie lokaal advies te krijgen. Dit 
 
 ### Dagbudget voor Codex
 
-Universe telt de stijging van de accountbrede weekmeter op deze pc, ook wanneer een andere Codex-sessie de stijging veroorzaakte. Het dagbudget is 14 procentpunt. Bij 13 punten vraagt Universe uit voorzorg al om een keuze voor de volgende opdracht. Bij 14 punten stopt Universe de eigen Codex-stappen waarvoor je geen extra toestemming hebt gegeven. Andere beschikbare modellen kunnen doorgaan voor zover de opdracht en de teamkeuze dit toelaten. Controleer bij onderbroken bewerkingen eerst de bestanden.
+Universe telt de stijging van de accountbrede weekmeter op deze pc, ook wanneer een andere Codex-sessie de stijging veroorzaakte. Het dagbudget is 14 procentpunt. Verbruik boven dat budget gaat om lokale middernacht van het volgende dagbudget af. Ongebruikt dagtegoed spaar je niet op. De meter toont het verbruik van vandaag, de aftrek van de vorige dag en het resterende dagbudget.
+
+Bijvoorbeeld, als je op een dag 18 punten hebt gebruikt, begin je de volgende dag met 4 van de 14 punten verrekend. Verbruik je vervolgens 2 punten, dan staat de meter op 6 van 14 en heb je 8 over.
+
+Bij 13 punten vraagt Universe uit voorzorg al om een keuze voor de volgende opdracht. Bij 14 punten stopt Universe de eigen Codex-stappen waarvoor je geen extra toestemming hebt gegeven. Andere beschikbare modellen kunnen doorgaan voor zover de opdracht en de teamkeuze dit toelaten. Controleer bij onderbroken bewerkingen eerst de bestanden.
 
 Kies **Alleen deze keer met Codex** om voor één opdracht extra verbruik toe te staan. Die keuze vervalt na de opdracht, bij een herstart of om lokale middernacht. De gewone tegoedreserve blijft gelden. Bij een reserve van 5% starten er bij 10% resterend geen nieuwe Codex-stappen en worden lopende stappen bij 5% gestopt. Een ontbrekende actuele weekmeting blokkeert Codex uit voorzorg.
 
-Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vandaag in lokale Codex-sessies. De dagteller bewaart alleen de meetgegevens in `%LOCALAPPDATA%\AgentUniverse\codex-day.json`. Ontbreekt het begin van de dag, dan vermeldt het overzicht het tijdstip van de eerste bruikbare meting. De teller begint om lokale middernacht opnieuw. Een weekreset midden op de dag wist het gemeten dagverbruik niet. Afronding, vertraagde metingen en gebruik van Codex buiten Universe kunnen de grens laten overschrijden.
+Bij een late start zoekt Universe naar een eerdere, passende weekmeting van vandaag in lokale Codex-sessies. De dagteller bewaart alleen de meetgegevens in `%LOCALAPPDATA%\AgentUniverse\codex-day.json`. Ontbreekt het begin van de dag, dan vermeldt het overzicht het tijdstip van de eerste bruikbare meting. De dagteller begint om lokale middernacht met de eventuele aftrek. Bij de eerste update kan een oude meting de aftrek alleen reconstrueren als de week gisteren begon en de meting de daggrens dekt. Een weekreset midden op de dag wist het gemeten dagverbruik niet. Afronding, vertraagde metingen en gebruik van Codex buiten Universe kunnen de grens laten overschrijden.
 
 ### Modellen koppelen
 
