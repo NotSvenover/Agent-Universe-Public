@@ -1,0 +1,144 @@
+// Candidate code lives outside the installation until the checks pass.
+const fs = require('node:fs'),
+  path = require('node:path'),
+  os = require('node:os');
+const { execFile } = require('node:child_process');
+const source = require('./project-files.cjs');
+const root = require('../core/root.cjs');
+function stage(dir, id) {
+  if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('Ongeldige opdracht.');
+  const dest = path.join(dir, 'self-work', id);
+  fs.mkdirSync(dest, { recursive: true });
+  if (fs.lstatSync(dest).isSymbolicLink() || fs.lstatSync(path.dirname(dest)).isSymbolicLink())
+    throw Error('Ongeldige testmap.');
+  for (const item of [
+    'src',
+    'ui',
+    'tests',
+    'providers',
+    'universe.cjs',
+    'VERSIES.md',
+    'Bijwerken.cmd',
+    'package.json',
+    'README.md',
+    'Start Universe.cmd',
+  ]) {
+    const from = path.join(root, item);
+    if (fs.existsSync(from))
+      fs.cpSync(from, path.join(dest, item), {
+        recursive: true,
+        filter: (f) => {
+          const name = path.basename(f);
+          return (
+            !fs.lstatSync(f).isSymbolicLink() &&
+            !/^(?:node_modules|\.git|data|\.env.*|test-output)$/i.test(name) &&
+            (fs.statSync(f).isDirectory() || /\.(?:m?js|cjs|b64|html|css|cmd|md|json)$/.test(name))
+          );
+        },
+      });
+  }
+  return dest;
+}
+function patch(files, edits, shown) {
+  if (!Array.isArray(edits) || edits.length > 16) throw Error('Invalid edits array');
+  const groups = new Map();
+  for (const e of edits) {
+    const name = e.path;
+    if (
+      !files.has(name) ||
+      !shown.has(name) ||
+      typeof e.code !== 'string' ||
+      !Number.isInteger(e.start) ||
+      !Number.isInteger(e.end) ||
+      e.end < e.start
+    )
+      throw Error('Use shown file paths and numeric 1-based inclusive ranges.');
+    const lines = shown.get(name);
+    for (let i = e.start; i <= e.end; i++)
+      if (!lines.has(i)) throw Error('Read the requested lines before replacing.');
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(e);
+  }
+  return [...groups].map(([name, group]) => {
+    const old = files.get(name),
+      sep = old.text.includes('\r\n') ? '\r\n' : '\n',
+      lines = old.text.split(/\r?\n/);
+    let end = lines.length + 1;
+    for (const e of group.sort((a, b) => b.start - a.start)) {
+      if (e.end >= end || e.start < 1) throw Error('Overlapping line ranges');
+      end = e.start;
+      lines.splice(e.start - 1, e.end - e.start + 1, ...(e.code ? e.code.split(/\r?\n/) : []));
+    }
+    const text = lines.join(sep);
+    if (text === old.text || !text.trim()) throw Error('No functional change supplied');
+    source.check(name, text);
+    return { ...old, text };
+  });
+}
+async function runTests(cwd, signal, probe) {
+  signal.throwIfAborted();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'universe-check-'));
+  const env = {
+    TEMP: tmp,
+    TMP: tmp,
+    USERPROFILE: tmp,
+    HOME: tmp,
+    LOCALAPPDATA: tmp,
+    APPDATA: tmp,
+    NODE_DISABLE_COLORS: '1',
+  };
+  for (const k of ['SystemRoot', 'PATH', 'ComSpec', 'WINDIR', 'PATHEXT'])
+    if (process.env[k]) env[k] = process.env[k];
+  try {
+    const args = ['--test', '--test-reporter=spec'];
+    if (probe) {
+      if (
+        !/\b(?:assert\.|assert\()/.test(probe) ||
+        !/\brequire\(['"]\.\.\/(?:src|ui)\//.test(probe) ||
+        /child_process|\bfetch\s*\(|node:(?:net|http|tls|dns|dgram)|\.skip\(|\.todo\(|process\.exit/.test(
+          probe,
+        )
+      )
+        throw Error(
+          'Supply a real node:test assertion importing a source module. No shell, external services or skip.',
+        );
+      const file = 'tests/standalone-check.cjs';
+      fs.writeFileSync(path.join(cwd, file), probe);
+      args.unshift(
+        '--permission',
+        '--allow-fs-read=' + cwd,
+        '--allow-fs-read=' + tmp,
+        '--allow-fs-write=' + tmp,
+        '--test-isolation=none',
+      );
+      args.push(file);
+    } else args.push('tests/*.test.cjs');
+    const out = await new Promise((resolve, reject) =>
+      execFile(
+        process.execPath,
+        args,
+        { cwd, signal, env, windowsHide: true, timeout: 120000, maxBuffer: 3000000 },
+        (err, stdout, stderr) => {
+          if (err)
+            return reject(
+              Error(
+                (
+                  stdout.split('failing tests:').at(-1).slice(-2000) +
+                  ' ' +
+                  stderr.slice(0, 600)
+                ).trim() || 'Test run failed.',
+              ),
+            );
+          resolve(stdout);
+        },
+      ),
+    );
+    const n = Number(out.match(/(?:^|\s)pass (\d+)/m)?.[1]);
+    if (!n || !/\bfail 0\b/.test(out) || !/\bcancelled 0\b/.test(out))
+      throw Error('No passing tests confirmed.');
+    return n;
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+module.exports = { stage, patch, runTests };
