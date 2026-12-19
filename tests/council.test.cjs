@@ -85,6 +85,7 @@ test('Eén schrijver ontvangt de projectmap, adviseurs uitsluitend tekst', async
         assert.equal(dir, project);
         assert.equal(ro, false);
         assert.equal(a.stage, 2);
+        fs.writeFileSync(path.join(dir, 'resultaat.txt'), 'nieuwe versie');
       } else assert.ok(ro);
       return 'Klaar';
     },
@@ -270,4 +271,56 @@ test('Slim vraagt twee snelle adviezen voor Bahrein en behoudt het hele team voo
     council.configure(job, { mode: 'auto' });
     assert.equal(job.council.mode, 'all');
   }
+});
+
+test('Een schrijver die alleen zegt dat hij het heeft gedaan levert geen afgeronde opdracht op', async (t) => {
+  const { j, c } = make(t, async () => 'Alle bestanden zijn veranderd. Wil je dat ik begin?', {
+    edit: true,
+    task: 'Maak de startpagina blauw.',
+  });
+  await c.run(j);
+  assert.equal(j.state, 'Fout');
+  assert.match(j.team.at(-1).error, /Geen wijziging/);
+  assert.equal(j.council.changed, undefined);
+});
+test('Een project met alleen lezen blokkeert ook een expliciete schrijfopdracht', async (t) => {
+  let writes = 0;
+  const { j, c, prefs } = make(
+    t,
+    async () => {
+      writes++;
+      return 'antwoord';
+    },
+    { edit: true, task: 'Maak een startpagina.' },
+  );
+  prefs.set(j.rootId, { access: 'read' });
+  await c.run(j);
+  assert.equal(j.state, 'Fout');
+  assert.equal(writes, 0);
+});
+test('Spreektaal en randvoorwaarden houden de bewerkopdracht intact', () => {
+  const edit = require('../src/chat/project-edit.cjs');
+  for (const s of [
+    'Kan je de bug in menu.js aanpassen zodat hij niet meer hapert?',
+    'Maak een game die niet vastloopt',
+    'Ik wil dat je de knop iets groter maakt',
+    'Bouw een nieuwe layout en raak de kop niet aan.',
+    'Zorg ervoor dat de kleuren kloppen.',
+    'Zou je de navigatie meteen willen verbeteren?',
+    'Fix de fout in app.js',
+    'Pas mijn script aan.',
+  ])
+    assert.equal(edit(s), true, s);
+  for (const s of [
+    'Waarom moet ik dit aanpassen?',
+    'Ik wil dat je me vertelt hoe dit werkt.',
+    'Leg uit hoe ik dat kan maken.',
+    'Maak alleen een plan',
+    'Verander niets, alleen advies.',
+    'Kan je mij uitleggen hoe ik dat moet aanpassen?',
+    'Schrijf een prompt voor de ontwerper.',
+    'Maak geen wijzigingen in de code.',
+    'Geef de code in deze chat.',
+  ])
+    assert.equal(edit(s), false, s);
 });

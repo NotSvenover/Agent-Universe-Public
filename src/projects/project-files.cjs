@@ -192,6 +192,8 @@ function apply({ root, dir, id, files }) {
         }
       } else fs.writeFileSync(f.file, f.text, { flag: 'wx' });
       done.push(f);
+      if (read(root, f.name)?.hash !== hash(Buffer.from(f.text)))
+        throw Error('Opgeslagen inhoud wijkt af.');
     }
   } catch (e) {
     for (const f of done.reverse())
@@ -207,6 +209,22 @@ function apply({ root, dir, id, files }) {
     backup: done.some((f) => f.before),
     files: done.map((f) => ({ name: f.name, hash: hash(Buffer.from(f.text)) })),
   };
+}
+// Keep only file identities while the external writer owns the project. This
+// check never sends additional files or their contents to a provider.
+function revision(root) {
+  const versions = new Map();
+  for (const { name } of list(root)) {
+    const file = locate(root, name);
+    const st = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+    if (st) versions.set(name, [st.ino, st.size, st.mtimeNs, st.ctimeNs].join('/'));
+  }
+  return versions;
+}
+function differences(before, after) {
+  return [...new Set([...before.keys(), ...after.keys()])].filter(
+    (name) => before.get(name) !== after.get(name),
+  );
 }
 function select(root, task, picks = [], includeRelated = false) {
   if (!root) return { files: [], context: '' };
@@ -353,6 +371,8 @@ function create({ base, dir, allJobs, chat, running, prefs }) {
 }
 module.exports = {
   create,
+  revision,
+  differences,
   read,
   list,
   apply,
