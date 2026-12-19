@@ -29,30 +29,57 @@ const model = await llama.loadModel({
 const context = await model.createContext({ contextSize: 8192, threads: cpu ? 3 : 5 });
 const seq = context.getSequence();
 const session = new LlamaChatSession({ contextSequence: seq });
-const patch = plan === 'patch',
+const repair = plan === 'studio-repair',
+  patch = plan === 'patch',
   brief = plan === 'brief',
   write = plan === 'write',
   interview = plan === 'interview';
-const structured = write || interview;
-const schema = write
+const structured = write || interview || repair;
+const schema = repair
   ? {
       type: 'object',
       properties: {
-        files: {
+        patches: {
           type: 'array',
           items: {
             type: 'object',
             properties: {
-              path: { type: 'string' },
-              find: { type: 'string' },
-              replace: { type: 'string' },
+              file: { type: 'integer' },
+              edits: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    from: { type: 'integer' },
+                    to: { type: 'integer' },
+                    text: { type: 'string' },
+                  },
+                },
+              },
             },
           },
         },
-        summary: { type: 'string' },
       },
     }
-  : { type: 'object', properties: { questions: { type: 'array', items: { type: 'string' } } } };
+  : write
+    ? {
+        type: 'object',
+        properties: {
+          files: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                path: { type: 'string' },
+                find: { type: 'string' },
+                replace: { type: 'string' },
+              },
+            },
+          },
+          summary: { type: 'string' },
+        },
+      }
+    : { type: 'object', properties: { questions: { type: 'array', items: { type: 'string' } } } };
 const grammar = structured
   ? await llama.createGrammarForJsonSchema(schema)
   : brief
@@ -86,19 +113,21 @@ const hint =
 const result = await session.prompt(request + hint + (key === 'qwen' ? ' /no_think' : ''), {
   grammar,
   budgets: brief ? { thoughtTokens: 40 } : undefined,
-  maxTokens: write
-    ? 2900
-    : brief
-      ? key === 'deepseek'
-        ? 230
-        : 150
-      : patch
-        ? 1800
-        : plan
-          ? 220
-          : key === 'deepseek'
-            ? 1800
-            : 900,
+  maxTokens: repair
+    ? 1100
+    : write
+      ? 2900
+      : brief
+        ? key === 'deepseek'
+          ? 230
+          : 150
+        : patch
+          ? 1800
+          : plan
+            ? 220
+            : key === 'deepseek'
+              ? 1800
+              : 900,
   temperature: 0.1,
 });
 console.log(

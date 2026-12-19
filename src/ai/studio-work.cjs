@@ -76,7 +76,8 @@ async function work({
         attempts++;
         let raw;
         try {
-          raw = await opt.ask(input(opt, reason));
+          // Optional scenario selection and mandatory script repairs have different schemas.
+          raw = await opt.ask(input(opt, reason), optional ? false : 'studio-repair');
         } catch (e) {
           signal.throwIfAborted();
           failed(model, e);
