@@ -369,7 +369,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   const p=snapshot.copilot,q=latestQuota(),g=totals?.geminiUsage||[]
   if(!f.enabled&&!(f.id==='codex'&&q.windows?.length)&&!(f.id==='pilot'&&p))return [f.status,f.id==='local'?'Lokale installatie controleren':f.detail]
   switch(f.id){
-   case 'codex':return [q.daily?fmt(q.daily.used)+' / 14% vandaag':fmt(q.remaining)+'% over',q.dayOnly?'Dagbudget beschermd · per opdracht beslissen':q.hold?'Reserve actief · andere diensten kunnen verder':q.windows.map(w=>(w.minutes===10080?'Week':w.minutes===300?'5 uur':w.minutes+' min')+' '+fmt(w.left)+'%').join('  ·  ')+'  ·  Reserve '+q.reserve+'%',q.daily?Math.min(100,q.daily.used/q.daily.limit*100):q.remaining]
+   case 'codex':return [q.daily?fmt(q.daily.used)+' / '+q.daily.limit+'% dagbudget':fmt(q.remaining)+'% over',q.dayOnly?'Dagbudget beschermd · per opdracht beslissen':q.hold?'Reserve actief · andere diensten kunnen verder':q.windows.map(w=>(w.minutes===10080?'Week':w.minutes===300?'5 uur':w.minutes+' min')+' '+fmt(w.left)+'%').join('  ·  ')+'  ·  Reserve '+q.reserve+'%',q.daily?Math.min(100,q.daily.used/q.daily.limit*100):q.remaining]
    case 'pilot':return p?.unlimited?['Onbeperkt','Chat is beschikbaar']:[Number.isFinite(p?.left)?fmt(p.left)+'% over':'Gekoppeld',Number.isFinite(p?.max)?fmt(p.used)+' van '+fmt(p.max)+' chatverzoeken gebruikt':'Geen limiet ontvangen',p?.left]
    case 'router':return [f.models.length+' gratis',fmt(snapshot.free?.usage?.day)+' / 50 aanvragen in 24 uur']
    case 'gemini':return [f.models.length-(f.paused?.length||0)+' beschikbaar',g.length?fmt(g.reduce((t,x)=>t+x.rpd,0))+' aanvragen vandaag · limieten per model':'Daglimiet per model']
@@ -388,7 +388,7 @@ html body #dash{--np:#111317;--nb:#292d34;--nline:#23272e;--nm:#a3a9b5;--nt:#f3f
   let body=''
   if(f.id==='codex'){
    const b=q.daily
-   if(b)body+='<div>'+metric('Vandaag van weektegoed',fmt(b.used)+' / '+b.limit+'%')+gauge(Math.min(100,b.used/b.limit*100),f.id)+'</div><small>Accountbreed'+(b.partial?' sinds '+html(date(b.since)):'')+' · elke dag om 00.00 uur opnieuw. Bij 13% vraagt Universe per opdracht toestemming. Bij 14% stopt lopend Codex-werk zonder toestemming. De accountmeter kan achterlopen.</small>'
+   if(b)body+='<div>'+metric('Dagbudget',fmt(b.used)+' / '+b.limit+'%')+gauge(Math.min(100,b.used/b.limit*100),f.id)+'</div><small>'+html(dayBreakdown(b))+'</small><small>Accountbreed'+(b.partial?' sinds '+html(date(b.since)):'')+' · om middernacht gaat het overschot van je nieuwe budget af. Vanaf 13 punten vraagt Universe per opdracht toestemming. Bij 14 punten stopt lopend Codex-werk zonder toestemming. De accountmeter kan achterlopen.</small>'
    for(const w of q.windows||[]){
     const title=w.minutes===300?'5 uur':w.minutes===10080?'Week':w.minutes+' min'
     body+='<div>'+metric(title+' · '+fmt(w.left)+'% over','Reset '+date(w.reset))+gauge(w.left,f.id)+'</div>'
