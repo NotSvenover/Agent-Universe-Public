@@ -92,3 +92,25 @@ test('a repeated error during the new Play run must not become a pass', () => {
   assert.deepEqual(newErrors(line, line + '\n' + line), [line]);
   assert.deepEqual(newErrors('12:00:00.000 ' + line, '12:00:01.000 ' + line), [line]);
 });
+
+test('replaced identical logs keep the Luau error and locate a client stack without player names', () => {
+  const script = 'ServerScriptService.Demo:23: Expected end';
+  const error =
+    'BadSignal is not a valid member of TextButton "Players.SomePlayer.PlayerGui.Panel"';
+  const log = [
+    script,
+    error,
+    'Stack Begin',
+    "Script 'Players.SomePlayer.PlayerScripts.Menu', Line 18",
+    'Stack End',
+  ].join('\n');
+  const issues = newErrors(log, log, [
+    'ServerScriptService.Demo',
+    'StarterPlayer.StarterPlayerScripts.Menu',
+  ]);
+  assert.equal(issues.length, 2);
+  assert.equal(issues[0], script);
+  assert.match(issues[1], /BadSignal.*Menu.*Line 18/);
+  assert.doesNotMatch(issues[1], /SomePlayer/);
+  assert.deepEqual(newErrors('', log, ['ServerScriptService.Other']), []);
+});
