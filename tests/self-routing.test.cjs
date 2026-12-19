@@ -18,3 +18,21 @@ test('Ook derde en vierde model kunnen helpen en een andere AI controleert indie
   }
   assert.equal(chooseModel(['A'], 2, 'A'), 'A');
 });
+
+test('Ver uit elkaar liggende regels in één bestand krijgen elk context binnen het bestaande budget', () => {
+  const { context } = require('../src/ai/self-work.cjs');
+  const name = 'src/test.cjs';
+  const files = new Map([
+    [
+      name,
+      {
+        text: Array.from({ length: 4000 }, (_, i) => 'const example' + i + ' = "data";').join('\n'),
+      },
+    ],
+  ]);
+  const requested = [50, 1500, 3000, 4000].map((line) => ({ path: name, line }));
+  const c = context(files, [name], { title: 'test', goal: 'example' }, requested, true);
+  for (const { line } of requested) assert.ok(c.shown.get(name).has(line));
+  assert.ok(c.body.length < 3400);
+  assert.ok(!c.shown.get(name).has(1000));
+});
