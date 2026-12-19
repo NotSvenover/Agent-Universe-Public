@@ -192,6 +192,8 @@ Schakel **Direct uitvoeren** in en laat **Testen en herstellen** aan. Bij script
 - _Test de sprintknop in SprintClient._ Universe test zonder het script te wijzigen.
 - _Maak een springplatform zonder Play._ Universe slaat de automatische speeltest over.
 
+Als een opdracht vastloopt op een ontbrekend object (`attempt to index nil`), leest Universe bij **Direct uitvoeren** en **Testen en herstellen** de spelmappen opnieuw. Het geeft het model het regelnummer, een kort codefragment en de nieuwe paden. Het mag binnen de bestaande staplimiet hoogstens twee gerichte aanvullingen proberen en controleert de nieuwe paden. Een opdracht voor één wijziging of handmatige goedkeuring houdt die beperking. Bij een onvolledig overzicht, wisseling van wereld of verbindingsfout stopt het herstel. Eerdere wijzigingen kunnen dan al in Studio staan.
+
 Open **Play** in de chat om te zien wat precies is getest. Een opstarttest zegt alleen dat de speler en het scherm laden en welke scriptfouten Studio rapporteert. Controleer aanraakbediening, meerdere spelers en andere niet geteste situaties apart. Een al gestarte Play-sessie blijft van jou.
 
 Na een mislukte controle kan Universe maximaal drie reparaties proberen met dezelfde tests. Het werkt met maximaal zes ondubbelzinnige scriptpaden per keer. Bij een onderbreking of tussentijdse wijziging stopt de reparatie. Leidt een voltooide reparatie tot meer fouten of nieuwe scriptfouten, dan kan Universe de vorige, beter geteste stand binnen dezelfde opdracht terugzetten en opnieuw testen. De oorspronkelijke scripts van de reparatieronde staan lokaal onder `%LOCALAPPDATA%\AgentUniverse\studio-backups`. Het verslag bewaart de uitslagen. Er wordt niets naar Roblox gepubliceerd.
