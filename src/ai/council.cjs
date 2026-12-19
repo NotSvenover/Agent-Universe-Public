@@ -136,6 +136,18 @@ function organize(j, inventory, prefs, vision = false) {
     if (target && leaders.includes(target))
       leaders.unshift(leaders.splice(leaders.indexOf(target), 1)[0]);
   }
+  if (j.studio && prefs.mode !== 'one') {
+    const ranked = require('./studio-policy.cjs').rank(
+      leaders.slice(),
+      complex || /game|spel|tycoon|wereld|map|bouw|build|systeem/i.test(j.task),
+    );
+    if (
+      ranked.length === leaders.length &&
+      new Set(ranked).size === leaders.length &&
+      ranked.every((m) => leaders.includes(m))
+    )
+      leaders.splice(0, leaders.length, ...ranked);
+  }
   const leader = leaders[0];
   let others = options.filter((m) => m !== leader);
   if (prefs.mode === 'one') others = [];
@@ -360,7 +372,7 @@ function create({
       dirPath,
       ask,
       blocked = false;
-    async function invoke(a, input, plan = false, write = false) {
+    async function invoke(a, input, plan = false, write = false, frames) {
       const model = a.model,
         external = /^(Gemini|Gemma .* · Google|OpenRouter · )/.test(model);
       const limit = write
@@ -399,6 +411,7 @@ function create({
           !write,
           plan,
           a,
+          frames,
         );
         signal.throwIfAborted();
         return validate(result);
@@ -599,6 +612,11 @@ function create({
           policy: studioPolicy,
           signal: ctrl.signal,
           models: choices,
+          judge: (model, input, frames) => {
+            if (frames.length && !cloudGem(model) && !codex(model))
+              throw Error('Geen beeldondersteuning');
+            return invoke({ ...leader, name: 'Reviewer', model }, input, false, false, frames);
+          },
           eligible,
           phase(value) {
             c.phase = value;

@@ -455,12 +455,21 @@ function create({
       changed();
     }
     return {
-      tools: link.tools.filter(
-        (t) =>
-          t.read ||
-          (step.allowed(t.name) &&
-            !(qa && t.name === 'start_stop_play' && !/^(?:start|stop)\b/i.test(j.task.trim()))),
-      ),
+      async capture() {
+        guard();
+        if (!canTest() || !available('screen_capture')?.read) return;
+        const out = await call('screen_capture', { capture_id: 'ScreenCapture_1' }, 'read');
+        guard();
+        return out.image;
+      },
+      tools: link.tools
+        .filter((t) => t.name !== 'screen_capture')
+        .filter(
+          (t) =>
+            t.read ||
+            (step.allowed(t.name) &&
+              !(qa && t.name === 'start_stop_play' && !/^(?:start|stop)\b/i.test(j.task.trim()))),
+        ),
       context,
       qa,
       read,

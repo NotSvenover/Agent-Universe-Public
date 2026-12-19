@@ -38,6 +38,7 @@ async function work({
   policy,
   signal,
   models,
+  judge,
   eligible,
   options,
   failed,
@@ -104,6 +105,22 @@ async function work({
   }
 
   async function finish(step) {
+    const audit = (report, played = false) =>
+      judge && policy.work && !session.qa?.requested
+        ? require('./studio-evidence.cjs').assess({
+            task,
+            actions,
+            step,
+            session,
+            signal,
+            models,
+            eligible,
+            judge,
+            phase,
+            played,
+            report,
+          })
+        : report;
     if (session.qa?.needed()) {
       const report = await require('./studio-verify.cjs').verify({
         task,
@@ -115,9 +132,12 @@ async function work({
         limit: limit - interruptions,
       });
       const open = safeOutput(step?.open, 600);
-      return open ? report + '\n\nNog open · ' + open : report;
+      return audit(
+        open ? report + '\n\nNog open · ' + open : report,
+        report.includes('Gecontroleerd · '),
+      );
     }
-    return receipt(actions, step);
+    return audit(receipt(actions, step));
   }
   async function next() {
     const evidence = new Map();
