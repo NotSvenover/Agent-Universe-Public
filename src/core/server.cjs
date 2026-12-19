@@ -1291,6 +1291,11 @@ const server = http
             root.title = Array.from(caption).slice(0, 52).join('') || 'Losse chat';
           }
           jobs.unshift(next);
+          if (next.toolAnswer) {
+            delete next.toolAnswer;
+            save();
+            return send(next.id);
+          }
           if (
             next.standalone &&
             !next.studio &&
@@ -1348,6 +1353,35 @@ const server = http
           if (!next.edit) next.team[0].model = 'gpt-6.1-terra';
         }
         if (running.has(id)) throw Error('De vorige stap wordt nog afgesloten.');
+        const localTool = next.task.match(
+          /^\/(tools|skills|context7|design|markdown|stickman)(?:\s+([\s\S]*))?$/i,
+        );
+        if (localTool && !next.studio && !next.selfEdit) {
+          const name = localTool[1].toLowerCase();
+          if (next.media?.length && !['design', 'markdown'].includes(name))
+            throw Error('Gebruik dit commando zonder bijlagen.');
+          const result = await require('../chat/toolkit.cjs').answer(
+            name,
+            localTool[2] || '',
+            next.media,
+          );
+          if (allJobs().find((x) => chat.rootId(x) === next.rootId)?.id !== id)
+            throw Error('Er staat al een nieuw bericht in deze chat.');
+          next.toolAnswer = true;
+          next.edit = false;
+          next.state = 'Klaar';
+          next.team = [
+            {
+              name: 'Universe',
+              model: name === 'context7' ? 'Context7' : 'Lokaal',
+              stage: 0,
+              state: 'Klaar',
+              end: Date.now(),
+              result,
+            },
+          ];
+          return acceptMessage();
+        }
         if (prepareTeam(next)) return acceptMessage();
         const alternatives =
           next.edit || next.canva
