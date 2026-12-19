@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.8
+
+- Bij een nieuw Codex-weekvenster begint ook het dagbudget opnieuw, inclusief herstel van een onjuiste oude meting.
+- Een gepauzeerde zelfupdate kan op verzoek Codex inschakelen binnen het normale budget.
+
 ## v0.50.7
 
 - Kies na een slashcommando een bewerkbaar voorbeeld of typ zelf verder.
