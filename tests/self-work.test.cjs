@@ -84,3 +84,55 @@ test('Een positieve review zonder afzonderlijk bewijs sluit geen hele sectie', (
   assert.equal(outstanding(groups, evidenceFor(groups, partial, proof, b, 'second')).length, 0);
   assert.deepEqual(evidenceFor(groups, {}, { ...proof, safe: false }, a, 'no'), {});
 });
+
+test('Hervatten haalt nieuw geheugen op voor iedere poging en beoordeling zonder Codex', async (t) => {
+  const fs = require('node:fs'),
+    path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'step-recall-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const j = {
+    id: require('node:crypto').randomUUID(),
+    task: '1. MEMORY SEARCH\nImprove memory\n2. UI DESIGN\nCheck layout',
+    council: {
+      steps: [
+        { title: 'MEMORY SEARCH', state: 'Open', attempts: 0 },
+        { title: 'UI DESIGN', state: 'Bezig', attempts: 3 },
+      ],
+    },
+    team: [{}],
+    withoutCodex: true,
+  };
+  t.mock.method(check, 'runTests', async () => 1);
+  let n = 0;
+  const inputs = [],
+    queries = [];
+  await assert.rejects(
+    require('../src/ai/self-work.cjs').run({
+      j,
+      dir,
+      models: ['Gemini', 'gpt-6.1-sol'],
+      signal: new AbortController().signal,
+      allowed: () => true,
+      save() {},
+      recall: (q) => {
+        queries.push(q);
+        return 'learned-' + ++n;
+      },
+      ask: async (m, s) => {
+        inputs.push([m, s]);
+        return s.startsWith('Independent')
+          ? '{"verified":false,"safe":false,"missing":"missing behavior"}'
+          : '{"edits":[],"remaining":"","test":"probe"}';
+      },
+    }),
+    /0\/2/,
+  );
+  assert.match(queries[0], /^UI DESIGN/);
+  assert.match(queries[1], /^UI DESIGN/);
+  assert.match(queries[2], /^MEMORY SEARCH/);
+  assert.ok(inputs.length >= 4);
+  for (const [i, [model, prompt]] of inputs.entries()) {
+    assert.equal(model, 'Gemini');
+    assert.ok(prompt.includes('learned-' + (i + 1) + '\n'));
+  }
+});
