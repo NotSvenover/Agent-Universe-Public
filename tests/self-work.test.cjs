@@ -63,3 +63,24 @@ test('Een groen testresultaat zonder bewijs voor alle doelen blijft open', async
   assert.equal(j.council.steps.length, 2);
   assert.ok(j.council.steps.every((s) => s.state === 'Open'));
 });
+
+test('Een positieve review zonder afzonderlijk bewijs sluit geen hele sectie', () => {
+  const { requirements, evidenceFor, outstanding } = require('../src/ai/self-work.cjs');
+  const groups = requirements('- storage\n- update\n- reuse\n- read\n- export');
+  assert.equal(groups.length, 2);
+  const a = 'assert.equal(result.saved, 4)',
+    b = 'assert.equal(result.exported, 4)';
+  const proof = {
+    safe: true,
+    verified: true,
+    evidence: [
+      { group: 0, assertion: a },
+      { group: 1, assertion: a },
+      { group: 1, assertion: b },
+    ],
+  };
+  const partial = evidenceFor(groups, {}, proof, a, 'first');
+  assert.equal(outstanding(groups, partial).length, 1);
+  assert.equal(outstanding(groups, evidenceFor(groups, partial, proof, b, 'second')).length, 0);
+  assert.deepEqual(evidenceFor(groups, {}, { ...proof, safe: false }, a, 'no'), {});
+});
