@@ -19,9 +19,11 @@ const roles = [
 ];
 function create({ fleet, meter, codexModel, checked, routing }) {
   let job,
-    control,
+    tail = Promise.resolve(),
     offset = 0;
-  const rotation = new Map();
+  const rotation = new Map(),
+    jobs = new Map(),
+    controls = new Map();
   function family(m) {
     if (codexModel(m)) return 'codex';
     if (pilot.idFor(m)) return 'pilot';
@@ -40,27 +42,31 @@ function create({ fleet, meter, codexModel, checked, routing }) {
     return m === chosen || (chosen === 'Codex' && pool === 'codex');
   }
   function finish(id) {
-    if (!job || id !== job.id) return;
-    control?.abort();
-    meter.release(job);
-    control = job = null;
+    const target = jobs.get(id);
+    if (!target) return;
+    controls.get(id)?.abort();
+    controls.delete(id);
+    meter.release(target);
+    jobs.delete(id);
+    if (target === job) job = null;
   }
   function current(id) {
     if (!id) throw Error('Geen actieve ronde.');
-    if (job && id !== job.id) finish(job.id);
-    return (job ??= {
-      id,
-      state: 'Bezig',
-      council: {},
-      team: [],
-      task: 'Openbare documentatie beoordelen',
-    });
+    if (!jobs.has(id))
+      jobs.set(id, {
+        id,
+        state: 'Bezig',
+        council: {},
+        team: [],
+        task: 'Openbare documentatie beoordelen',
+      });
+    return (job = jobs.get(id));
   }
   function protect(q) {
-    if (job && meter.view(q, job).hard) control?.abort();
+    for (const [id, target] of jobs) if (meter.view(q, target).hard) controls.get(id)?.abort();
   }
-  function status() {
-    const q = meter.get(job),
+  function status(id) {
+    const q = meter.get(id ? jobs.get(id) : job),
       p = fleet.prefs.read();
     if (
       p.mode === 'offline' ||
@@ -83,7 +89,7 @@ function create({ fleet, meter, codexModel, checked, routing }) {
     };
   }
   function allow(id, day) {
-    if (!day || day !== status().day)
+    if (!day || day !== status(id).day)
       throw Error('Het dagbudget is veranderd. Controleer de meting opnieuw.');
     meter.permit(current(id), day);
   }
@@ -112,11 +118,19 @@ function create({ fleet, meter, codexModel, checked, routing }) {
     offset += reviewers.length;
     const results = await Promise.all(
       reviewers.map(async (model, i) => {
-        const role = roles[(start + i) % roles.length],
+        const topic = stats.topics?.join(' ') || '';
+        const lead = /design|mesh|asset|modelle|styling/i.test(topic)
+          ? 'Designer'
+          : /gameplay|fysica|physics|testen/i.test(topic)
+            ? 'Tester'
+            : /code|script|luau|programmer/i.test(topic)
+              ? 'Developer'
+              : null;
+        const role = (!i && lead) || roles[(start + i) % roles.length],
           label = role + ' · ' + model;
         const cx = codexModel(model),
           stop = new AbortController();
-        if (cx) control = stop;
+        if (cx) controls.set(j.id, stop);
         const gate = AbortSignal.any([
           signal,
           stop.signal,
@@ -155,13 +169,23 @@ function create({ fleet, meter, codexModel, checked, routing }) {
           if (!signal.aborted) stats.skipped = (stats.skipped || 0) + 1;
           return [];
         } finally {
-          if (stop === control) control = null;
+          if (controls.get(j.id) === stop) controls.delete(j.id);
           stats.active = stats.active.filter((x) => x !== label);
         }
       }),
     );
     return results.flat();
   }
-  return { review, finish, protect, status, allow };
+  return {
+    review(batch, signal, stats) {
+      const work = tail.then(() => review(batch, signal, stats));
+      tail = work.catch(() => {});
+      return work;
+    },
+    finish,
+    protect,
+    status,
+    allow,
+  };
 }
 module.exports = { create };

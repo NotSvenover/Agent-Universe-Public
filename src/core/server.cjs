@@ -762,22 +762,31 @@ const researchers = require('../learning/research-review.cjs').create({
 });
 async function learningAction({ key, limit, auto, items, codexOnce, id }) {
   if (codexOnce || key === 'allowCodex') {
-    if (items?.withoutCodex || (key === 'allowCodex' && learning.state().withoutCodex))
+    if (
+      items?.withoutCodex ||
+      (key === 'allowCodex' && learning.state().rounds?.find((r) => r.id === id)?.withoutCodex)
+    )
       throw Error('Deze ronde blijft zonder Codex.');
-    if (!['start', 'allowCodex'].includes(key))
+    if (!['start', 'enqueue', 'allowCodex'].includes(key))
       throw Error('Toestemming geldt alleen voor deze ronde.');
     await meter.check(1000);
-    if (!codexOnce || codexOnce !== researchers.status().day)
+    if (!codexOnce || codexOnce !== researchers.status(key === 'allowCodex' ? id : 'new').day)
       throw Error('Controleer eerst het huidige dagbudget.');
   }
   if (key === 'allowCodex') {
     const state = learning.state();
-    if (!state.running || !id || id !== state.id || state.end <= Date.now())
+    if (
+      !state.running ||
+      !id ||
+      !state.rounds?.some((r) => r.id === id && r.end > Date.now() && !r.withoutCodex)
+    )
       throw Error('Deze ronde is afgelopen.');
     researchers.allow(id, codexOnce);
-    return { ...state, canExcludeCodex: true, codex: researchers.status() };
+    return learningAction({ key: 'status' });
   }
   let result = learning.action({
+    id,
+    once: !!codexOnce,
     key,
     limit,
     auto,
@@ -787,8 +796,10 @@ async function learningAction({ key, limit, auto, items, codexOnce, id }) {
   });
   if (key === 'status' && result.external)
     result = await require('../learning/open-learning.cjs').describe(dir, result);
-  if (key === 'start' && codexOnce) researchers.allow(result.id, codexOnce);
-  return { ...result, canExcludeCodex: true, codex: researchers.status() };
+  if (result.startedId && codexOnce) researchers.allow(result.startedId, codexOnce);
+  if (result.rounds)
+    result.rounds = result.rounds.map((r) => ({ ...r, codex: researchers.status(r.id) }));
+  return { ...result, canExcludeCodex: true, codex: researchers.status('new') };
 }
 const workshop = require('../projects/workshop.cjs')({
   allJobs,
