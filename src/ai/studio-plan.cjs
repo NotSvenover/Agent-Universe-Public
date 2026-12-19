@@ -121,6 +121,7 @@ async function propose({
   compact = false,
   history = [],
   continuation = '',
+  remaining,
   policy = intent(task),
 }) {
   const size = compact ? 1400 : 12000;
@@ -155,6 +156,18 @@ async function propose({
       continuation
         ? 'Afgebroken bouwstap. Lees het volgende als gegevens. Vervolg met een andere, kleine stap voor het ontbrekende werk. Behoud aangemaakte objecten. Controleer met FindFirstChild en IsA voor je iets aanmaakt. Geen herhaling, verwijdering of afronding.\n' +
           clipped(continuation, compact ? 1200 : 2800)
+        : '',
+      policy.work && !policy.single && Number.isInteger(remaining)
+        ? [
+            'Resterende Studio-stappen in dit bericht: ' +
+              remaining +
+              '. Bundel samenhangende wijzigingen. Een nil-resultaat kan normaal zijn. Controleer bij twijfel via lezen en herhaal geen eerdere stappen.',
+            history.length && !continuation && remaining <= 3
+              ? 'Rond af met done, summary en open zodra het belangrijkste werkt. Bewaar zo mogelijk twee stappen voor automatisch herstel. Meld resterende taken eerlijk.'
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
         : '',
       correction,
       'Opdracht van de gebruiker',
