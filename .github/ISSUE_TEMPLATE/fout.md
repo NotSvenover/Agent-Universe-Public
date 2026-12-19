@@ -1,7 +1,7 @@
 ---
 name: Fout melden
 about: Meld iets dat in Universe niet werkt zoals verwacht.
-title: "[Fout] "
+title: '[Fout] '
 ---
 
 ## Wat lukt niet?

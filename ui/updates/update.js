@@ -1,0 +1,177 @@
+(() => {
+  const rail = document.querySelector('#atlasRail');
+  if (!rail || document.body.classList.contains('roundViewer')) return;
+  const button = document.createElement('button');
+  button.id = 'programButton';
+  button.type = 'button';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.title = 'Programma-updates';
+  button.setAttribute('aria-label', button.title);
+  button.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 13.5-4L20 9M20 3v6h-6M20 14a8 8 0 0 1-13.5 4L4 15M4 21v-6h6"/></svg><span>Updates</span>';
+  rail.insertBefore(button, rail.querySelector('.amMeter'));
+  const q = (id) => document.getElementById('program' + id);
+  const dialog = q('Dialog'),
+    apply = q('Apply'),
+    check = q('Check'),
+    close = q('Close');
+  let state = {},
+    serial = 0,
+    applying = false,
+    timer,
+    checking = false;
+  function clientBlock() {
+    if (sending || sendingRoots.size || preparing.size) return 'Wacht tot je bericht is verstuurd.';
+    if ([...pendingMedia.values()].some((list) => list.length))
+      return 'Verstuur of verwijder eerst de bijlage in je chat.';
+    if (document.querySelector('#message')?.value.trim())
+      return 'Verstuur of bewaar eerst het bericht dat je aan het typen bent.';
+    if (
+      document.querySelector('#amContent textarea')?.value.trim() ||
+      document.querySelector('#learnTopics')?.value.trim()
+    )
+      return 'Rond eerst de invoer in je open paneel af.';
+    if (document.querySelector('dialog[open]:not(#programDialog)'))
+      return 'Rond eerst het andere venster af.';
+    return '';
+  }
+  function render() {
+    const reason = state.blocked || clientBlock();
+    const local = state.target?.startsWith('local-');
+    const restart = state.pending && local;
+    button.dataset.pending = String(!!state.pending);
+    button.querySelector('span').textContent = state.pending
+      ? reason
+        ? 'Update wacht'
+        : 'Bijwerken'
+      : 'Updates';
+    button.title = state.pending ? reason || 'Er staat een update klaar' : 'Programma-updates';
+    q('Version').textContent = state.appVersion ? 'Geïnstalleerd · ' + state.appVersion : '';
+    q('Status').textContent =
+      state.message ||
+      (checking
+        ? 'Controleren op updates…'
+        : state.pending
+          ? state.version + (local ? ' staat klaar op je pc.' : ' staat klaar op GitHub.')
+          : state.at
+            ? 'Je hebt de nieuwste versie.'
+            : 'Klik op Controleren om de nieuwste versie op te halen.');
+    q('Reason').textContent = reason;
+    q('Help').textContent =
+      state.zip && state.pending
+        ? 'Universe maakt een reservekopie van de gewijzigde programmabestanden. Je gesprekken en kennis blijven bewaard.'
+        : 'Je gesprekken en kennis blijven bewaard. Na je klik laadt dit tabblad de nieuwe versie.';
+    apply.textContent = restart ? 'Nieuwe versie laden' : 'Bijwerken en herstarten';
+    apply.hidden = !state.pending;
+    apply.disabled = !!reason || checking;
+    check.disabled = checking;
+  }
+  async function request(key, id) {
+    const res = await fetch(url + '/action', {
+      method: 'POST',
+      body: JSON.stringify({ op: 'programUpdate', key, id }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw Error(typeof data === 'string' ? data : 'Universe is nog bezig.');
+    return data;
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => {
+        if (document.hidden) schedule();
+        else probe(dialog.open || state.pending ? 'status' : 'auto');
+      },
+      dialog.open ? 3000 : state.pending ? 10000 : 60000,
+    );
+  }
+  async function probe(key) {
+    if (applying || checking) return;
+    if (!routeSettings?.appVersion) {
+      if (dialog.open) {
+        state = {
+          message:
+            'Start Universe één keer opnieuw via Start Universe.cmd om deze knop te activeren.',
+        };
+        render();
+      }
+      schedule();
+      return;
+    }
+    const seq = ++serial;
+    checking = key === 'check';
+    if (checking) render();
+    try {
+      const next = await request(key);
+      if (seq === serial) state = next;
+    } catch (e) {
+      if (seq === serial) state = { message: e.message };
+    } finally {
+      if (seq === serial) {
+        checking = false;
+        render();
+        schedule();
+      }
+    }
+  }
+  async function reconnect(old) {
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      try {
+        const r = await fetch(url + '/state', {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(1800),
+        });
+        if (!r.ok) continue;
+        const data = await r.json();
+        if (data.generation && data.generation !== old) {
+          location.reload();
+          return;
+        }
+      } catch {}
+    }
+    throw Error('De nieuwe versie reageert nog niet. Controleer of Universe nog draait.');
+  }
+  apply.onclick = async () => {
+    if (!state.pending || applying || checking || clientBlock() || state.blocked) {
+      render();
+      return;
+    }
+    ++serial;
+    clearTimeout(timer);
+    applying = true;
+    close.disabled = check.disabled = apply.disabled = true;
+    q('Status').textContent = 'Bestanden controleren en Universe bijwerken…';
+    try {
+      const result = await request('apply', state.target);
+      if (!result.restarting) throw Error('De update kon niet starten.');
+      q('Status').textContent = 'Universe wordt opnieuw geopend…';
+      await reconnect(result.generation);
+    } catch (e) {
+      applying = false;
+      close.disabled = false;
+      state = { message: e.message };
+      render();
+      schedule();
+    }
+  };
+  button.onclick = () => {
+    dialog.showModal();
+    render();
+    probe('auto');
+  };
+  check.onclick = () => probe('check');
+  close.onclick = () => dialog.close();
+  dialog.oncancel = (e) => {
+    if (applying) e.preventDefault();
+  };
+  dialog.onclose = schedule;
+  window.addEventListener(
+    'universe:state',
+    () => {
+      if (!timer && !applying) probe('auto');
+    },
+    { once: true },
+  );
+  if (routeSettings?.appVersion) probe('auto');
+})();

@@ -1,0 +1,119 @@
+#atlasRail #programButton {
+  position: relative;
+  font-size: 12px;
+  min-height: 36px;
+  color: #b8c2c8;
+  padding: 8px;
+  justify-content: flex-start;
+}
+#atlasRail #programButton[data-pending='true'] {
+  color: #a7fce0;
+  background: #0e201c;
+  border-radius: 7px;
+}
+#atlasRail #programButton[data-pending='true']::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #79edc6;
+}
+#programDialog {
+  width: min(410px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 24px;
+  color: #edf4f1;
+  background: #0a0e10;
+  border: 1px solid #35433e;
+  border-radius: 16px;
+  box-shadow: 0 20px 70px #000b;
+  font:
+    14px/1.5 'Segoe UI',
+    sans-serif;
+}
+#programDialog::backdrop {
+  background: #010405bb;
+}
+#programDialog[open] {
+  display: block;
+}
+#programDialog h2 {
+  color: #f4f8f6;
+  margin: 0;
+  font:
+    600 19px/1.3 'Segoe UI',
+    sans-serif;
+}
+#programDialog p {
+  color: #aebbb7;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 9px 0;
+}
+#programDialog .programHead,
+#programDialog .programFooter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#programDialog .programFooter {
+  margin-top: 22px;
+}
+#programDialog button {
+  font:
+    600 13px 'Segoe UI',
+    sans-serif;
+  border: 1px solid #3c4744;
+  border-radius: 7px;
+  background: #131a1c;
+  color: #e8f4f1;
+  padding: 10px 13px;
+  cursor: pointer;
+}
+#programDialog button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+#programDialog [hidden] {
+  display: none;
+}
+#programDialog #programClose {
+  font-size: 21px;
+  padding: 1px 9px;
+  border-color: transparent;
+  background: none;
+}
+#programDialog #programApply {
+  background: #9df2d4;
+  color: #071812;
+  border-color: transparent;
+}
+#programDialog #programStatus {
+  margin-top: 20px;
+  padding: 14px;
+  background: #111b19;
+  border: 1px solid #28483d;
+  border-radius: 9px;
+  color: #bafee7;
+  overflow-wrap: anywhere;
+}
+#programDialog #programReason {
+  color: #f2ce90;
+}
+#programDialog button:focus-visible {
+  outline: 2px solid #edfffa;
+  outline-offset: 3px;
+}
+@media (max-width: 1260px) {
+  #atlasRail #programButton {
+    justify-content: center;
+  }
+  #atlasRail #programButton span {
+    display: none;
+  }
+}

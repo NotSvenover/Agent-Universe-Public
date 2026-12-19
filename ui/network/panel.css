@@ -1,0 +1,337 @@
+#skyNodes {
+  position: absolute;
+  inset: 98px 0 84px;
+  pointer-events: none;
+  z-index: 3;
+}
+#skyNodes button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  background: none;
+  width: 24px;
+  height: 24px;
+  pointer-events: auto;
+  padding: 0;
+}
+#skyNodes button:before {
+  content: '';
+  display: block;
+  margin: auto;
+  border-radius: 100%;
+  width: 4px;
+  height: 4px;
+  background: white;
+  box-shadow:
+    0 0 6px 2px var(--t),
+    0 0 18px var(--t);
+}
+#skyNodes .lit:before,
+#skyNodes button:hover:before {
+  width: 7px;
+  height: 7px;
+  box-shadow:
+    0 0 10px 4px var(--t),
+    0 0 38px 12px var(--t);
+}
+#skyNodes svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#skyNodes button:hover:after,
+#skyNodes button:focus-visible:after {
+  content: attr(aria-label);
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #071225ee;
+  padding: 6px;
+  border-radius: 7px;
+  font-size: 11px;
+  width: max-content;
+  max-width: 145px;
+}
+#dash,
+#work {
+  width: min(780px, 95vw);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid #65b4eb42;
+  background: #081020;
+  color: #dfeeff;
+  border-radius: 20px;
+  box-shadow: 0 18px 100px #000b;
+}
+#dash::backdrop,
+#work::backdrop {
+  background: #010613ad;
+  backdrop-filter: blur(7px);
+}
+#dash h2,
+#work h2 {
+  margin: 0 0 18px;
+  font-size: 20px;
+}
+#dash h3,
+#work h3 {
+  margin: 18px 0 9px;
+  color: #99cfeb;
+  letter-spacing: 1px;
+}
+.exitNet {
+  float: right;
+}
+#mixMonth {
+  display: flex;
+  border-radius: 10px;
+  height: 18px;
+  overflow: hidden;
+  background: #16253c;
+  margin: 12px 0;
+}
+#rowsNet > div {
+  display: grid;
+  grid-template-columns: 1.35fr 0.8fr 0.9fr 1.4fr;
+  align-items: center;
+  font-size: 12px;
+  padding: 8px 0;
+  gap: 6px;
+  border-bottom: 1px solid #dff3ff12;
+  overflow-wrap: anywhere;
+}
+#streamNet {
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  max-height: 165px;
+  overflow: auto;
+}
+#work :is(input, textarea, select) {
+  width: 100%;
+  margin: 5px 0 10px;
+}
+#work textarea {
+  min-height: 80px;
+}
+#work pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #040914;
+  padding: 12px;
+  font-size: 13px;
+}
+#work button {
+  margin: 4px;
+}
+#patchStatus {
+  color: #86e1fa;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  body header button {
+    padding: 5px !important;
+    font-size: 10px !important;
+  }
+  #dash,
+  #work {
+    padding: 12px;
+  }
+  #rowsNet > div {
+    font-size: 10px;
+  }
+  #skyNodes {
+    inset: 105px 20px 86px;
+  }
+}
+
+body.telemetry header {
+  background: #030912;
+  border: 0;
+  padding: 0 2vw;
+}
+body.telemetry header strong {
+  font: 600 13px 'Segoe UI';
+  letter-spacing: 5px;
+}
+body.telemetry header button,
+body.telemetry nav button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #aec4d6;
+}
+body.telemetry header button:hover,
+body.telemetry nav button:hover {
+  background: #12304a;
+  color: white;
+}
+body.telemetry #panelSwitch {
+  background: #103144;
+  border-color: #235269;
+  color: #bcecff;
+}
+body.telemetry section:has(#map) {
+  background: radial-gradient(ellipse at 50% 48%, #0a2641, #040e1c 49%, #030912 78%);
+}
+body.telemetry #map.hud:before,
+body.telemetry #map.hud:after {
+  display: none;
+}
+body.telemetry #map.brain {
+  background: none;
+}
+#halo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+body.telemetry section:has(.brain) #halo {
+  display: block;
+}
+#halo svg {
+  position: absolute;
+  left: 50%;
+  top: 48.6%;
+  transform: translate(-50%, -50%);
+  width: min(86vw, 78dvh);
+  height: auto;
+  overflow: visible;
+}
+#halo .dial {
+  transform-origin: 200px 200px;
+  animation: dialMove 130s linear infinite;
+}
+@keyframes dialMove {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #halo .dial {
+    animation: none;
+  }
+}
+#nowTask {
+  position: absolute;
+  bottom: 79px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: 76vw;
+  text-align: center;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #d0f4ff;
+  font: 500 13px 'Segoe UI';
+  text-shadow: 0 1px 5px #000;
+}
+#nowTask:empty {
+  display: none;
+}
+body.telemetry main section footer {
+  bottom: 14px;
+  left: 50%;
+  right: auto;
+  width: max-content;
+  max-width: 98%;
+  transform: translateX(-50%);
+  height: 44px;
+  background: #081827db;
+  border: 1px solid #73d5ff22;
+  border-radius: 22px;
+  padding: 4px 14px;
+  backdrop-filter: blur(16px);
+}
+body.telemetry footer button {
+  border: none;
+  background: none;
+  color: #bce4fa;
+}
+body.telemetry #stage {
+  font: 10px Consolas;
+  letter-spacing: 1px;
+  color: #90b3c9;
+}
+body.telemetry #skyNodes button:not(.lit):not(:hover) {
+  opacity: 0.63;
+}
+@media (max-width: 700px) {
+  body.telemetry main section footer {
+    padding: 3px 6px;
+  }
+  body.telemetry #stage {
+    max-width: 31vw;
+    white-space: normal;
+    letter-spacing: 0;
+    font-size: 9px;
+  }
+  #nowTask {
+    font-size: 11px;
+  }
+}
+
+#skyNodes button:before {
+  width: 5px;
+  height: 5px;
+}
+#skyNodes button.linked {
+  opacity: 1 !important;
+  z-index: 2;
+}
+#skyNodes .linked:before {
+  box-shadow:
+    0 0 0 5px #92deff22,
+    0 0 12px 4px var(--t),
+    0 0 30px var(--t);
+}
+#skyNodes .linked:after {
+  content: attr(data-model);
+  position: absolute;
+  top: 27px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #e3f7ff;
+  background: #061126dc;
+  padding: 4px 7px;
+  border-radius: 6px;
+  font: 11px system-ui;
+}
+#skyNodes button[data-edge='l']:after {
+  transform: translateX(-20%);
+}
+#skyNodes button[data-edge='r']:after {
+  transform: translateX(-80%);
+}
+#skyNodes output {
+  position: absolute;
+  bottom: 0;
+  left: 4%;
+  font: 12px/1.7 system-ui;
+  background: #050d1ce6;
+  padding: 7px 12px;
+  border-left: 2px solid #78eaff;
+  border-radius: 4px;
+  max-width: 85%;
+}
+#skyNodes output:empty {
+  display: none;
+}
+@media (max-width: 650px) {
+  #skyNodes output {
+    font-size: 10px;
+    bottom: -12px;
+  }
+  #skyNodes output div + div {
+    display: none;
+  }
+  #skyNodes .linked:after {
+    font-size: 9px;
+  }
+}

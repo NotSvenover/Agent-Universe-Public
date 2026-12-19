@@ -1,6 +1,6 @@
 # Agent Universe
 
-[Versiegeschiedenis en eerdere downloads](VERSIES.md)
+[Versiegeschiedenis en eerdere downloads](VERSIES.md) · [Welk bestand moet ik aanpassen?](docs/WEGWIJZER.md)
 
 Agent Universe is een Windows-app waarin je losse gesprekken of projectchats voert, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. Je start de app op je eigen pc en bedient hem in je browser.
 
@@ -26,13 +26,13 @@ Dubbelklik op **Start Universe.cmd**. Laat het geminimaliseerde venster open. De
 
 Klik in het welkomstscherm op **AI koppelen**, of ga naar **AI-netwerk → Koppelingen**. Eén werkend model volstaat. Kies een van deze routes.
 
-| Dienst | Wat je in Universe doet |
-| --- | --- |
-| Codex | Klik zo nodig op **Installeren**, daarna op **Aanmelden**. Rond de [ChatGPT-aanmelding](https://learn.chatgpt.com/docs/cli/reference) af in je browser. Je hebt een account met toegang tot Codex nodig. |
-| Google Gemini | Klik op **Sleutel invoeren** en open [Google AI Studio](https://aistudio.google.com/apikey). Gebruik een eigen project met gratis toegang zonder betaalde facturering. Plak de sleutel in het beveiligde veld en klik op **Koppelen**. |
-| GitHub Copilot | Klik zo nodig op **Installeren**. Wacht tot de knop **Aanmelden** verschijnt en volg de [GitHub-aanmelding](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) in de browser. |
-| OpenRouter | Klik op **Sleutel invoeren**. Lees welke gegevens worden gedeeld en koppel je eigen sleutel voor de gratis modellen. |
-| Op deze pc | Klik op **Modellen instellen**. Kies een model in Ollama, laat het programma open en klik op **Modellen zoeken**. |
+| Dienst         | Wat je in Universe doet                                                                                                                                                                                                                |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex          | Klik zo nodig op **Installeren**, daarna op **Aanmelden**. Rond de [ChatGPT-aanmelding](https://learn.chatgpt.com/docs/cli/reference) af in je browser. Je hebt een account met toegang tot Codex nodig.                               |
+| Google Gemini  | Klik op **Sleutel invoeren** en open [Google AI Studio](https://aistudio.google.com/apikey). Gebruik een eigen project met gratis toegang zonder betaalde facturering. Plak de sleutel in het beveiligde veld en klik op **Koppelen**. |
+| GitHub Copilot | Klik zo nodig op **Installeren**. Wacht tot de knop **Aanmelden** verschijnt en volg de [GitHub-aanmelding](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) in de browser.         |
+| OpenRouter     | Klik op **Sleutel invoeren**. Lees welke gegevens worden gedeeld en koppel je eigen sleutel voor de gratis modellen.                                                                                                                   |
+| Op deze pc     | Klik op **Modellen instellen**. Kies een model in Ollama, laat het programma open en klik op **Modellen zoeken**.                                                                                                                      |
 
 Controleer bij **Overzicht** of je model beschikbaar is. Bij online modellen kunnen je vraag, relevante herinneringen, projectcontext en geselecteerde bestanden naar de gekozen dienst gaan. Houd je sleutels privé. De download bevat geen persoonlijke accounts of modellen.
 
@@ -50,7 +50,15 @@ Ga naar **AI-netwerk → Koppelingen** en klik bij **GitHub Copilot** op **Insta
 
 ## Bijwerken op Windows
 
-**Eenmalig voor oudere ZIP-installaties** — Krijg je ‘Onverwacht bestand’ bij `.github` of `providers/codex`? Vervang alleen [Bijwerken.cmd](https://raw.githubusercontent.com/NotSvenover/Agent-Universe-Public/main/Bijwerken.cmd) in de programmamap door de nieuwste versie en probeer het opnieuw.
+### Vanuit de app
+
+1. Klik links op **Updates** en kies **Controleren**. Universe controleert ook af en toe op de achtergrond of er een nieuwe versie is.
+2. Bij **Update wacht** kun je zien welk werk nog loopt. Laat de leerronde, opdrachten en synchronisatie afronden. Bewaar je conceptbericht of verstuur het eerst.
+3. Kies **Bijwerken en herstarten** om de aangeboden versie op te halen. Staat de versie al op je pc, kies dan **Nieuwe versie laden**. Hetzelfde tabblad opent de nieuwe versie. Universe installeert een update alleen na je klik.
+
+### Met Bijwerken.cmd
+
+Gebruik dit als de knop nog ontbreekt of de app meldt dat er nieuwe afhankelijkheden zijn. Gebruik je een ZIP van vóór v0.43.0? Vervang eerst [Bijwerken.cmd](https://raw.githubusercontent.com/NotSvenover/Agent-Universe-Public/main/Bijwerken.cmd) in de programmamap. De oude updater kent de nieuwe mappen nog niet.
 
 1. Laat taken afronden en sluit de toepassing, inclusief het bijbehorende servervenster.
 2. Dubbelklik op **Bijwerken.cmd** in de programmamap. Ontbreekt het bestand bij een oude installatie? [Sla Bijwerken.cmd op](https://raw.githubusercontent.com/NotSvenover/Agent-Universe-Public/main/Bijwerken.cmd) naast `Start Universe.cmd` via **Link opslaan als**. Controleer dat de naam niet eindigt op .txt.
@@ -62,14 +70,14 @@ De updater vereist Node.js 24+ en internet. Hij gebruikt de openbare main-versie
 
 ## Hulp bij problemen
 
-| Wat zie je? | Wat kun je doen? |
-| --- | --- |
-| Het zwarte venster verdwijnt meteen | Open de uitgepakte map, typ `cmd` in de adresbalk en druk op Enter. Voer `node -v` uit. Installeer bij een ontbrekende of te oude versie Node.js 24 of hoger. Open daarna een nieuw venster. |
-| De browser opent niet | Voer vanuit de programmamap `node universe.cjs` uit in een opdrachtprompt. Als een lokaal adres verschijnt, open dat op dezelfde pc. Laat dit venster open. |
-| Universe opent, maar geeft geen antwoord | Open **AI-netwerk → Overzicht**. Controleer of een dienst beschikbaar is en of je onder **Team** een passend model hebt geselecteerd. In **Lokaal** moet een model op de pc staan. |
-| Copilot kan het opgegeven pad niet vinden | Controleer of de uitgepakte map **providers** naast het startbestand staat. Kies onder **Koppelingen** bij GitHub Copilot eerst **Installeren** en daarna **Aanmelden**. |
-| De updater stopt bij eigen wijzigingen | Bewaar je wijzigingen en maak eerst een kopie. Bij een Git-installatie werkt de updater alleen op de hoofdbranch `main` wanneer deze zonder conflicten kan worden bijgewerkt. |
-| Op een tweede pc ontbreken mijn projecten | Meld de gewenste diensten daar apart aan. Lees [Werken op twee apparaten](#werken-op-twee-apparaten) voor de beschikbare synchronisatie. |
+| Wat zie je?                               | Wat kun je doen?                                                                                                                                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Het zwarte venster verdwijnt meteen       | Open de uitgepakte map, typ `cmd` in de adresbalk en druk op Enter. Voer `node -v` uit. Installeer bij een ontbrekende of te oude versie Node.js 24 of hoger. Open daarna een nieuw venster. |
+| De browser opent niet                     | Voer vanuit de programmamap `node universe.cjs` uit in een opdrachtprompt. Als een lokaal adres verschijnt, open dat op dezelfde pc. Laat dit venster open.                                  |
+| Universe opent, maar geeft geen antwoord  | Open **AI-netwerk → Overzicht**. Controleer of een dienst beschikbaar is en of je onder **Team** een passend model hebt geselecteerd. In **Lokaal** moet een model op de pc staan.           |
+| Copilot kan het opgegeven pad niet vinden | Controleer of de uitgepakte map **providers** naast het startbestand staat. Kies onder **Koppelingen** bij GitHub Copilot eerst **Installeren** en daarna **Aanmelden**.                     |
+| De updater stopt bij eigen wijzigingen    | Bewaar je wijzigingen en maak eerst een kopie. Bij een Git-installatie werkt de updater alleen op de hoofdbranch `main` wanneer deze zonder conflicten kan worden bijgewerkt.                |
+| Op een tweede pc ontbreken mijn projecten | Meld de gewenste diensten daar apart aan. Lees [Werken op twee apparaten](#werken-op-twee-apparaten) voor de beschikbare synchronisatie.                                                     |
 
 ### Wat blijft op de pc?
 
@@ -111,7 +119,9 @@ Zonder opgegeven onderwerp kan de ronde na de vaste bronnen verder met nieuwe pa
 
 **Deze ronde zonder Codex** sluit alle Codex-modellen voor de volledige ronde uit, ook bij hervatten. Het wijzigen van de teamkeuze of een nieuwe dag heft die uitsluiting niet op. Bij de lopende ronde zie je de aanroepen per aanbieder. De instelling verandert je gewone gesprekken niet.
 
-Loopt een ronde in een apart lokaal profiel met een voorbereide overdracht? Sluit na de eindtijd het servervenster van Agent Universe en open **Start Universe.cmd** opnieuw. Universe leest de afgeronde ronde dan één keer in. Je kunt de ronde daarna terugdraaien. Als je in beide profielen de kennisbank hebt gewijzigd, blijven de twee bestanden apart bewaard. Een gewone ronde in je eigen profiel verschijnt direct in het brein.
+**Volg in brein** laat alle gesprekken, geïmporteerde kennis en geleerde bronnen samen zien. De teller **in je brein** telt alle zichtbare kernpunten. **Deze ronde** laat zien hoeveel nieuwe punten de ronde heeft toegevoegd. Dit aantal is al in het totaal verwerkt zodra de punten verschijnen. Je kunt tijdens het leren op de nieuwe informatie zoeken en die in je chat gebruiken.
+
+Bij een voorbereide overdracht van een aparte leerronde zonder Codex toont het gewone venster de voortgang ook live. Universe neemt de afgeronde ronde één keer over en bewaart een herstelpunt. Je kunt de ronde daarna terugdraaien. Bij tegenstrijdige lokale wijzigingen blijven de bestanden apart bewaard.
 
 Het [dagbudget van Codex](#dagbudget-voor-codex) geldt ook hier. Met **Start zonder Codex** kunnen andere modellen doorgaan. **Start ronde met extra Codex** of **Extra Codex voor deze ronde** geeft eenmalig ruimte boven het dagbudget. De keuze blijft bij F5 behouden en vervalt bij het einde van de ronde, een volledige herstart of de dagwisseling. De accountreserve en de limieten van aanbieders blijven gelden.
 
@@ -128,6 +138,7 @@ Gebruik + of sleep tekst, broncode, PDF, DOCX, XLSX of PPTX in de chat. Installe
 Interactieve CLI-sessies gebruiken workspace-write en never voor goedkeuringsvragen binnen die omgeving. Als een actie buiten de beschikbare rechten valt kan die mislukken. Windows en externe diensten bepalen hun eigen machtigingen.
 
 ## Lokaal gesprek
+
 Klik op Gesprek om ook tijdens een lopende missie lokaal advies te krijgen. Dit losse gesprek kan geen bestanden wijzigen. Bij sluiten verdwijnt de gesprekstekst. Met Praat wordt één vraag opgenomen en beantwoord. Spraakherkenning kan via de browserdienst lopen. De optionele beltoon signaleert fouten of pauzes in een open venster en belt geen telefoonnummer.
 
 ## AI-netwerk
@@ -201,7 +212,7 @@ Het [openbare netwerk](https://github.com/NotSvenover/Agent-Universe-Public/netw
 
 ### Meedoen
 
-Lees de [bijdragegids](CONTRIBUTING.md) en de [gedragscode](CODE_OF_CONDUCT.md). Je kunt een [probleem melden of een functie voorstellen](https://github.com/NotSvenover/Agent-Universe-Public/issues/new/choose). Voor een kwetsbaarheid volg je de [veiligheidsprocedure](SECURITY.md). De [toegankelijkheidsverklaring](ACCESSIBILITY.md) beschrijft de bediening en bekende beperkingen.
+Lees de [bijdragegids](docs/CONTRIBUTING.md) en de [gedragscode](docs/CODE_OF_CONDUCT.md). Je kunt een [probleem melden of een functie voorstellen](https://github.com/NotSvenover/Agent-Universe-Public/issues/new/choose). Voor een kwetsbaarheid volg je de [veiligheidsprocedure](docs/SECURITY.md). De [toegankelijkheidsverklaring](docs/ACCESSIBILITY.md) beschrijft de bediening en bekende beperkingen.
 
 ### Clipverse ophalen vanuit Universe
 

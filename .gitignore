@@ -1,7 +1,6 @@
 *
 !/.gitignore
-!/*.cjs
-!/*.html
+!/universe.cjs
 !/*.cmd
 !/README.md
 !/providers/
@@ -11,11 +10,29 @@
 !/providers/codex/package*.json
 
 !VERSIES.md
-!/CODE_OF_CONDUCT.md
-!/CONTRIBUTING.md
-!/SECURITY.md
-!/ACCESSIBILITY.md
 !/.github/
 !/.github/ISSUE_TEMPLATE/
 !/.github/ISSUE_TEMPLATE/*.md
 !/.github/PULL_REQUEST_TEMPLATE.md
+
+# Only source files belong in Git. Models and project data stay local.
+!/.editorconfig
+!/.prettierrc.json
+!/.prettierignore
+!/package.json
+!/package-lock.json
+!/src/
+!/src/*/
+!/src/*/*.cjs
+!/ui/
+!/ui/*/
+!/ui/*/*.js
+!/ui/*/*.css
+!/ui/*/*.html
+!/ui/brain/cortex.b64
+!/tests/
+!/tests/*.test.cjs
+!/scripts/
+!/scripts/*.cmd
+!/docs/
+!/docs/*.md
