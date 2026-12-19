@@ -1,9 +1,54 @@
 <dialog id="sourceDesk" aria-labelledby="sdTitle">
- <div class="sdTop"><span><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v11z M3 11h18"/></svg><h2 id="sdTitle">Bestanden</h2></span><button id="sdLink" type="button">Mappen beheren</button><button id="sdExit" aria-label="Bestanden sluiten">✕</button></div>
- <div id="sdLinkBox" hidden><p>Koppel een lokale werkmap aan dit project. De keuze blijft op deze pc bewaard. Selecteer de map om daar te werken.</p><div id="sdGrants"></div><input id="sdPath" aria-label="Volledig pad naar een werkmap" placeholder="C:\Projecten\MijnGame"><button id="sdAdd">Map koppelen</button></div>
- <div class="sdBody">
-  <div class="sdSide"><select id="sdFolder" aria-label="Werkmap"></select><input id="sdFilter" type="search" aria-label="Bestanden zoeken" placeholder="Zoek een bestand…"><div id="sdPick"></div><button id="sdNew">＋ Nieuw bestand</button></div>
-  <div class="sdMain"><div class="sdSub"><input id="sdName" aria-label="Relatief bestandspad" placeholder="bijv. src/speler.gd" autocomplete="off"><span id="sdAccess"></span></div><textarea spellcheck="false" id="sdText" aria-label="Bestandsinhoud" placeholder="Kies links een bestand om het te bekijken of maak een nieuw bestand."></textarea></div>
- </div>
- <div class="sdFoot"><output id="sdStatus" role="status"></output><button id="sdInclude">Bij gesprek voegen</button><button id="sdSave" class="sdPositive">Opslaan</button></div>
+  <div class="sdTop">
+    <span
+      ><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v11z M3 11h18" /></svg>
+      <h2 id="sdTitle">Bestanden</h2></span
+    ><button id="sdLink" type="button">Mappen beheren</button
+    ><button id="sdExit" aria-label="Bestanden sluiten">✕</button>
+  </div>
+  <div id="sdLinkBox" hidden>
+    <p>
+      Koppel een lokale werkmap aan dit project. De keuze blijft op deze pc bewaard. Selecteer de
+      map om daar te werken.
+    </p>
+    <div id="sdGrants"></div>
+    <input
+      id="sdPath"
+      aria-label="Volledig pad naar een werkmap"
+      placeholder="C:\Projecten\MijnGame"
+    /><button id="sdAdd">Map koppelen</button>
+  </div>
+  <div class="sdBody">
+    <div class="sdSide">
+      <select id="sdFolder" aria-label="Werkmap"></select
+      ><input
+        id="sdFilter"
+        type="search"
+        aria-label="Bestanden zoeken"
+        placeholder="Zoek een bestand…"
+      />
+      <div id="sdPick"></div>
+      <button id="sdNew">＋ Nieuw bestand</button>
+    </div>
+    <div class="sdMain">
+      <div class="sdSub">
+        <input
+          id="sdName"
+          aria-label="Relatief bestandspad"
+          placeholder="bijv. src/speler.gd"
+          autocomplete="off"
+        /><span id="sdAccess"></span>
+      </div>
+      <textarea
+        spellcheck="false"
+        id="sdText"
+        aria-label="Bestandsinhoud"
+        placeholder="Kies links een bestand om het te bekijken of maak een nieuw bestand."
+      ></textarea>
+    </div>
+  </div>
+  <div class="sdFoot">
+    <output id="sdStatus" role="status"></output><button id="sdInclude">Bij gesprek voegen</button
+    ><button id="sdSave" class="sdPositive">Opslaan</button>
+  </div>
 </dialog>

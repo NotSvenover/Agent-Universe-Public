@@ -1,32 +1,41 @@
-const test=require('node:test')
-const assert=require('node:assert/strict')
-const vm=require('node:vm')
-const fs=require('node:fs')
-const path=require('node:path')
-const root=require('../src/core/root.cjs')
-const page=require('../src/core/page.cjs')
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = require('../src/core/root.cjs');
+const page = require('../src/core/page.cjs');
 
-test('The local page assembles all UI modules in dependency order',()=>{
- const html=page.render()
- const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
- assert.equal(scripts.length,8)
- for(const [,body] of scripts)new vm.Script(body)
- assert.equal((html.match(/<style>/g)||[]).length,6)
- assert.equal((html.match(/id="programDialog"/g)||[]).length,1)
- const geometry=html.match(/id="cortex">([^<]+)<\/script>/)[1]
- assert.ok(atob(geometry).length>60000)
- assert.ok(html.includes('id="amBrainTotal"'))
- assert.ok(!html.includes("nav('missions'")&&!html.includes('amReturn'))
- assert.ok(!html.match(/<!-- (scripts|panels|styles) -->/))
-})
-test('The editor discovers current project files from the app root, excluding private data',async()=>{
- const workshop=require('../src/projects/workshop.cjs')({allJobs:()=>[],localAI:{ready:()=>false}})
- const {names}=await workshop({id:'@universe',op:'sources'})
- for(const key of ['ui/brain/scene.js','ui/app/app.css','ui/app/index.html','src/core/server.cjs','src/ai/routing.cjs']){
-  assert.ok(names.includes(key),key)
- }
- for(const name of names){
-  assert.match(name,/^(ui|src)\/[a-z]+\/[a-z-]+\.(js|css|html|cjs)$/)
-  assert.ok(fs.statSync(path.join(root,name)).isFile())
- }
-})
+test('The local page assembles all UI modules in dependency order', () => {
+  const html = page.render();
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 8);
+  for (const [, body] of scripts) new vm.Script(body);
+  assert.equal((html.match(/<style>/g) || []).length, 6);
+  assert.equal((html.match(/id="programDialog"/g) || []).length, 1);
+  const geometry = html.match(/id="cortex">([^<]+)<\/script>/)[1];
+  assert.ok(atob(geometry).length > 60000);
+  assert.ok(html.includes('id="amBrainTotal"'));
+  assert.ok(!html.includes("nav('missions'") && !html.includes('amReturn'));
+  assert.ok(!html.match(/<!-- (scripts|panels|styles) -->/));
+});
+test('The editor discovers current project files from the app root, excluding private data', async () => {
+  const workshop = require('../src/projects/workshop.cjs')({
+    allJobs: () => [],
+    localAI: { ready: () => false },
+  });
+  const { names } = await workshop({ id: '@universe', op: 'sources' });
+  for (const key of [
+    'ui/brain/scene.js',
+    'ui/app/app.css',
+    'ui/app/index.html',
+    'src/core/server.cjs',
+    'src/ai/routing.cjs',
+  ]) {
+    assert.ok(names.includes(key), key);
+  }
+  for (const name of names) {
+    assert.match(name, /^(ui|src)\/[a-z]+\/[a-z-]+\.(js|css|html|cjs)$/);
+    assert.ok(fs.statSync(path.join(root, name)).isFile());
+  }
+});
