@@ -4,7 +4,10 @@ const keyFor=s=>crypto.createHash('sha256').update('design:'+s).digest('hex')
 const repoOK=/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/
 async function get(url,signal,max=2200000){
  const r=await fetch(url,{headers:{'User-Agent':'UniverseDesign/1.0'},signal:AbortSignal.any([signal,AbortSignal.timeout(8000)]),redirect:'error'})
- if(!r.ok)throw Error('Documentatie niet beschikbaar')
+ if(!r.ok){
+  if(new URL(url).hostname==='api.github.com'&&(r.status===429||r.status===403&&r.headers.get('x-ratelimit-remaining')==='0'))throw Object.assign(Error('GitHub API-limiet bereikt'),{code:'GITHUB_LIMIT'})
+  throw Error('Documentatie niet beschikbaar')
+ }
  let size=0;const buffers=[]
  for await(const b of r.body){size+=b.length;if(size>max)throw Error('Te groot');buffers.push(b)}
  return Buffer.concat(buffers).toString('utf8')

@@ -27,6 +27,33 @@ test('Each matching subject gets a first turn. Unsupported requests never trigge
  const empty=await focus.plan(['Roblox blabladienst'],catalog,signal,fake)
  assert.equal(empty.queue.length,0)
 })
+test('General continuation alternates trusted sources, skips seen URLs and stays local during focused rounds',async()=>{
+ const found=await focus.expand(catalog,[],signal,fake)
+ assert.deepEqual(found.failed,[])
+ assert.deepEqual(found.queue.map(s=>s.area),['Roblox','Websites'])
+ const next=await focus.expand(catalog,[found.queue[0].key],signal,fake)
+ assert.equal(next.queue.length,1)
+ assert.equal(next.queue[0].area,'Websites')
+ assert.ok(next.queue.every(s=>focus.valid(s,s.key)))
+})
+test('General research continues with a new reference after exhausting the static list',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'extended-round-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const seen=Object.fromEntries(catalog.map(s=>[s.key,Date.now()]))
+ fs.writeFileSync(path.join(dir,'learning.json'),JSON.stringify({turn:0,facts:[],rules:[],seen}))
+ const engine=create(dir,{
+  expand:(docs,blocked,abort)=>focus.expand(docs,blocked,abort,fake),
+  read:async src=>'This practical '+src.title+' guide describes a responsive site layout in detail.'
+ })
+ engine.action({key:'start',limit:60,auto:true})
+ try{
+  await tick()
+  assert.equal(engine.state().added,2)
+  assert.equal(engine.state().checked,2)
+  assert.equal(engine.state().running,true)
+  assert.equal(create(dir).rows().length,2)
+ }finally{engine.action({key:'stop'});await tick()}
+})
 test('Dynamic source notes survive reload, do not become executable code and can be undone',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'topic-round-'))
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
