@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.48.1
+
+- **Eerste script in een lege wereld** herkent de tekstmelding van Studio wanneer er nog geen scripts bestaan. Universe kan meteen beginnen en daarna de nieuw geplaatste scripts testen. Een mislukte of onvolledige zoekopdracht blijft het bouwen onderbreken.
+
 ## v0.48.0
 
 - **Bouwen in Studio** geeft de agents eerst de relevante spelmappen en scripts uit de gekoppelde wereld. Bij een deels uitgevoerde opdracht zien ze welke objecten er al bij zijn gekomen.
