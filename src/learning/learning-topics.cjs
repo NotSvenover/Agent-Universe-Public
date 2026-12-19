@@ -382,6 +382,41 @@ async function expand(catalog, seen, signal, get = request) {
   }
   return { queue, failed };
 }
+// Do not treat a synonym such as "runner" as a standalone user request.
+function softwareTopic(term) {
+  return (
+    !!group(term) ||
+    tokens(term).includes('coding') ||
+    /\b(?:code|software|programming|developer|debugging|testing|ai|llm|automation|architecture|multi.agent|token optimization|context management|model routing|parallel task|regression prevention|root cause analysis)\b/i.test(
+      term,
+    )
+  );
+}
+function suitable(term, doc) {
+  const title = normalize(doc.title);
+  const exact = normalize(term);
+  if (title === exact) return true;
+  const words = tokens(term);
+  const hits = new Set(tokens(doc.title + ' ' + doc.term));
+  if (doc.area === 'Wikipedia') {
+    if (!softwareTopic(term)) return (' ' + title + ' ').includes(' ' + exact + ' ');
+    return (
+      words.length > 1 &&
+      words.every((w) => hits.has(w)) &&
+      /\b(software|computing|debugging|programming|intelligence|testing|algorithm|programmeer|agent|agents|automation)\b/.test(
+        title,
+      )
+    );
+  }
+  if (
+    group(term) ||
+    !softwareTopic(term) ||
+    words.length <= 1 ||
+    (words.includes('coding') && codingScore(doc, '') > 0)
+  )
+    return true;
+  return words.filter((w) => hits.has(w)).length >= 2;
+}
 async function plan(terms, catalog, signal, get = request, recent = new Set()) {
   terms = [...new Set(terms.flatMap(subjects))];
   const areas = new Set();
@@ -414,9 +449,9 @@ async function plan(terms, catalog, signal, get = request, recent = new Set()) {
     picks = [],
     missing = [];
   for (const term of terms) {
-    let items = rank(term, docs);
+    let items = rank(term, docs).filter((d) => suitable(term, d));
     if (!items.length && !group(term) && !tokens(term).includes('coding'))
-      items = await wiki(term, signal, get);
+      items = (await wiki(term, signal, get)).filter((d) => suitable(term, d));
     if (!items.length) missing.push(term);
     // Alternate new sources even when one topic has many more recent hits.
     picks.push(items.filter((doc) => !recent.has(doc.key)));
@@ -568,7 +603,7 @@ async function follow(terms, catalog, signal, recent, turn, get = request) {
       for (const d of rank(query, docs)) {
         const name = normalize(d.title);
         if (
-          !name.includes(normalize(query)) &&
+          !(' ' + name + ' ').includes(' ' + normalize(query) + ' ') &&
           !tokens(query).every((t) => tokens(name).includes(t))
         )
           continue;
@@ -589,11 +624,12 @@ async function follow(terms, catalog, signal, recent, turn, get = request) {
       term + ' methods',
     ];
     const query = queries[Math.floor(idx / words.length) % queries.length];
-    if (!group(term)) {
+    const original = words[0];
+    if (!group(original) && term === original && !softwareTopic(original)) {
       const found = await wiki(query, signal, get, true);
-      for (const page of rank(term, found)) add(page);
+      for (const page of rank(original, found)) if (suitable(original, page)) add(page);
     }
-    if (!pool.size && (turn % 10 === 0 || group(term))) {
+    if (!pool.size && term === original && (turn % 10 === 0 || group(term))) {
       const related = await plan([term], catalog, signal, get, recent);
       for (const d of related.queue)
         if (
@@ -606,4 +642,4 @@ async function follow(terms, catalog, signal, recent, turn, get = request) {
   return [...pool.values()];
 }
 
-module.exports = { follow, parse, plan, article, rank, source, valid, expand };
+module.exports = { suitable, follow, parse, plan, article, rank, source, valid, expand };
