@@ -36,11 +36,31 @@ async function download(root, sha) {
     throw Error('Controleer de versie opnieuw.');
   return result;
 }
+function signature(root) {
+  const digest = require('node:crypto').createHash('sha256');
+  function walk(dir) {
+    const folder = path.join(root, dir);
+    if (!fs.existsSync(folder) || fs.lstatSync(folder).isSymbolicLink()) return;
+    for (const item of fs
+      .readdirSync(folder, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name))) {
+      const name = dir + '/' + item.name;
+      if (item.isDirectory() && item.name !== 'node_modules') walk(name);
+      else if (item.isFile() && /\.(?:cjs|js|mjs|html|css)$/.test(item.name)) {
+        const data = fs.readFileSync(path.join(root, name));
+        digest.update(name + '\0' + data.length + '\0').update(data);
+      }
+    }
+  }
+  walk('src');
+  walk('ui');
+  return digest.digest('hex');
+}
 function onDisk(root) {
   return fs.readFileSync(path.join(root, 'VERSIES.md'), 'utf8').match(/^## (v[\d.]+)/m)?.[1] || '';
 }
 async function check(
-  { root, appVersion, generation, blocked, fetchUpdate = download },
+  { root, appVersion, generation, blocked, loaded, fetchUpdate = download },
   key = 'status',
 ) {
   if (!['check', 'status', 'auto'].includes(key)) throw Error('Onbekende updateactie.');
@@ -55,6 +75,19 @@ async function check(
       target: 'local-' + installed,
       blocked: blocked(),
     };
+  }
+  if (loaded) {
+    const current = signature(root);
+    if (current !== loaded)
+      return {
+        ...base,
+        kind: 'local',
+        pending: true,
+        version: installed,
+        target: 'local-code-' + current,
+        blocked: blocked(),
+        message: 'Lokale wijzigingen staan klaar. Laad ze om de nieuwe code te gebruiken.',
+      };
   }
   let entry = cache.get(root);
   const age = Date.now() - (entry?.at || 0);
@@ -110,7 +143,11 @@ async function install(context, id) {
 // If the replacement fails to boot, the same server resumes listening on the same origin.
 function handover(server, url, restore) {
   const port = Number(url.port);
+  // A polling tab can keep using an existing socket during the handover.
+  const drain = setTimeout(() => server.closeAllConnections?.(), 2000);
+  drain.unref();
   server.close(() => {
+    clearTimeout(drain);
     let child,
       done = false;
     const recover = () => {
@@ -140,4 +177,4 @@ function handover(server, url, restore) {
   });
   server.closeIdleConnections();
 }
-module.exports = { check, install, handover };
+module.exports = { check, install, handover, signature };

@@ -108,4 +108,13 @@ test('Busy, failed and successful updates preserve the original browser session'
   assert.equal(read().url, url);
   assert.notEqual(read().pid, pid);
   assert.equal((await (await action('status')).json()).pending, false);
+  write('src/changed.cjs', 'module.exports=true;');
+  const local = await (await action('status')).json();
+  assert.match(local.target, /^local-code-/);
+  assert.equal((await (await action('apply', local.target)).json()).restarting, true);
+  await until(async () => {
+    const s = await state();
+    return s.generation !== after.generation && s.appVersion === after.appVersion;
+  });
+  assert.equal((await (await action('status')).json()).pending, false);
 });

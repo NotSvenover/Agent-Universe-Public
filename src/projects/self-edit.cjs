@@ -1,16 +1,13 @@
 const source = require('./project-files.cjs');
 const root = require('../core/root.cjs');
-function requested(text) {
-  text = text.trim();
-  return (
-    /^\/universe\s+\S/i.test(text) ||
-    (!/\b(niet|nooit|geen|via universe|clipverse)\b/i.test(text) &&
-      /^(?:(?:(?:kan|kun|wil)\s+je|ik wil dat je)\s+)?(?:verbeter|verander|update|fix|optimaliseer|maak|pas|herstel|voeg)\b.{0,75}\b(?:jezelf|universe)\b/i.test(
-        text,
-      ))
-  );
-}
+const resolve = require('../chat/project-edit.cjs').self;
+const requested = (text, history) => !!resolve(text, history);
 const targets = [
+  [
+    /\bupdate[- ]?knop\b|programma[- ]?updates?/i,
+    'ui/updates/update.js',
+    'src/core/program-updates.cjs',
+  ],
   [
     /studio|roblox/i,
     'src/ai/studio-policy.cjs',
@@ -28,7 +25,11 @@ const targets = [
 ];
 function snapshot(task) {
   const explicit = targets.flatMap(([, ...paths]) => paths).filter((n) => task.includes(n));
-  const names = explicit.length ? explicit : targets.find(([re]) => re.test(task)).slice(1);
+  const names = targets[0][0].test(task)
+    ? targets[0].slice(1)
+    : explicit.length
+      ? explicit
+      : targets.find(([re]) => re.test(task)).slice(1);
   const files = names.map((n) => source.read(root, n)).filter(Boolean);
   if (!files.length) throw Error('Geen geschikte Universe-bron gevonden.');
   const context =
@@ -47,4 +48,4 @@ function validate(changes, snapshot) {
   )
     throw Error('Alleen geselecteerde Universe-bronnen kunnen worden aangepast.');
 }
-module.exports = { root, requested, snapshot, validate };
+module.exports = { root, resolve, requested, snapshot, validate };

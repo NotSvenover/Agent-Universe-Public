@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.49.2
+
+- **Losse chats** herkennen opdrachten voor de updateknop en korte vervolgopdrachten zoals ‘pas dit toe’ bij een recente, nog openstaande aanpassing aan Universe. De ingestelde bestandstoegang blijft gelden.
+- **Updates** herkent gewijzigde lokale bronbestanden ook bij hetzelfde versienummer. Kies **Lokale wijzigingen laden** zodra lopende taken klaar zijn en Studio is ontkoppeld. De herstart sluit achtergebleven browserverbindingen af.
+- Een vraag om schrijftoegang zonder concrete taak toont de werkelijke toegangsinstelling.
+
 ## v0.49.1
 
 - Bij complexe Roblox-opdrachten krijgen sterkere beschikbare modellen voorrang. De keuze voor één model en de verbruikslimieten blijven gelden.
