@@ -19,7 +19,26 @@ function readSource(raw) {
     })
     .join('\n');
 }
-function prompt({ task, checks, report, scripts, reason = '', advice = '' }) {
+function prompt({
+  task,
+  checks,
+  report,
+  scripts,
+  reason = '',
+  advice = '',
+  compact = false,
+  visible,
+}) {
+  if (compact)
+    return require('./studio-context.cjs').focus(
+      scripts,
+      task,
+      report,
+      checks,
+      reason,
+      syntax,
+      visible,
+    );
   const input = scripts.map(
     ({ path, text }, i) =>
       'File ' +
@@ -54,7 +73,7 @@ function prompt({ task, checks, report, scripts, reason = '', advice = '' }) {
 
 const record = (o, keys) =>
   o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every((k) => keys.includes(k));
-function plan(raw, scripts, compile = syntax) {
+function plan(raw, scripts, compile = syntax, visible) {
   let data;
   try {
     data = JSON.parse(
@@ -112,6 +131,15 @@ function plan(raw, scripts, compile = syntax) {
             edit.to +
             '.',
         );
+      if (visible) {
+        const shown = visible.get(patch.file);
+        for (let n = edit.from; n <= edit.to; n++) {
+          if (!shown?.has(n))
+            throw Error(
+              'Use only lines shown together. Missing line ' + n + ' in file ' + patch.file + '.',
+            );
+        }
+      }
       edge = edit.from;
       const chunk = edit.text.replace(/\r\n/g, '\n');
       if (
