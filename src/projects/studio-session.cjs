@@ -166,7 +166,7 @@ function create({ studio, changed = () => {}, clock = Date.now, automatic = () =
       if (!policy.work) throw Error('Deze vraag vraagt niet om een Studio-wijziging.');
       if (!available(name === 'build_parts' ? 'execute_luau' : name) || available(name)?.read)
         throw Error('Deze actie is niet beschikbaar.');
-      step.validate(name, args, j.task);
+      step.validate(name, args, j.task, policy);
       if (used.has(step.identity(name, args)))
         throw Error(
           'Deze wijziging is al uitgevoerd. Controleer het resultaat en ga door met een andere stap of rond af.',

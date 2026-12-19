@@ -177,12 +177,13 @@ function organize(j, inventory, prefs, vision = false) {
     j.edit
       ? 'Verwerk de adviezen, pas bestanden aan en controleer het resultaat.'
       : j.studio
-        ? 'Combineer de adviezen tot een antwoord of één gecontroleerde Studio-actie.'
+        ? 'Voer de opdracht in Studio uit en controleer elke stap. Beantwoord gewone vragen rechtstreeks.'
         : 'Weeg alle bijdragen en maak één onderbouwd antwoord.',
     leader,
     2,
   );
-  writer.readOnly = !j.edit;
+  writer.readOnly =
+    !j.edit && !(j.studio && require('../projects/studio-intent.cjs').intent(j.task).work);
   return { team: [...readers, writer], leaders };
 }
 function wantsTeam(j) {
@@ -354,6 +355,7 @@ function create({
     const live = () => j.state === 'Bezig' && !ctrl.signal.aborted;
     let snapshot,
       studio,
+      studioPolicy,
       adviceWindow,
       dirPath,
       ask,
@@ -372,7 +374,9 @@ function create({
                 ? 32000
                 : 108000
             : external
-              ? 75000
+              ? studioPolicy?.work && j.task.length > 8000
+                ? 150000
+                : 75000
               : 210000;
       const timeout = AbortSignal.timeout(limit),
         stop = new AbortController();
@@ -417,7 +421,8 @@ function create({
         throw Error('Geef eerst toestemming voor het aanpassen van bestanden.');
       if (j.studio) {
         if (j.edit || !studioChat) throw Error('Controleer de Studio-koppeling.');
-        studio = studioChat.begin(j, ctrl.signal);
+        studioPolicy = require('../projects/studio-intent.cjs').intent(j.task);
+        studio = studioChat.begin(j, ctrl.signal, studioPolicy);
         c.phase = 'Studio-wereld lezen';
         save();
         const info = await studio.context();
@@ -535,7 +540,7 @@ function create({
             task,
           ),
         ]);
-      if (!studio || !readers.length) await collection();
+      if ((!studio && !j.edit) || !readers.length) await collection();
       else {
         // A single deadline covers the entire group, including readers still
         // queued behind local CPU/GPU slots. The writer has a separate signal.
@@ -567,7 +572,7 @@ function create({
       const leader = j.team.at(-1),
         complete = j.team.filter((a) => a.stage === 1 && a.result);
       leader.sources = [...new Set(complete.map((a) => a.model))];
-      c.phase = j.edit ? 'Samenvoegen en uitvoeren' : 'Eindantwoord maken';
+      c.phase = j.edit || studioPolicy?.work ? 'Samenvoegen en uitvoeren' : 'Eindantwoord maken';
       leader.state = 'Bezig';
       leader.start = Date.now();
       leader.attempts = [];
@@ -579,28 +584,41 @@ function create({
       );
       let answer,
         applying = false;
-      for (const m of choices) {
-        if (ctrl.signal.aborted) return;
+      const eligible = (m) => {
         if (codex(m) && (blocked || meter.get(j).hold)) {
           if (meter.get(j).dayOnly) c.daySkipped = true;
-          continue;
+          return false;
         }
-        leader.model = m;
-        leader.attemptStart = Date.now();
-        save();
-        const write = j.edit && codex(m),
-          patch = j.edit && !write;
-        try {
-          if (studio) {
-            const phase = (value) => {
-              c.phase = value;
-              save();
-            };
-            const compact = isLocal(m);
-            const plan = await require('./studio-plan.cjs').propose({
-              task: j.task,
+        return true;
+      };
+      if (studio) {
+        answer = await require('./studio-work.cjs').work({
+          task: j.task,
+          session: studio,
+          policy: studioPolicy,
+          signal: ctrl.signal,
+          models: choices,
+          eligible,
+          phase(value) {
+            c.phase = value;
+            save();
+          },
+          failed(model, e) {
+            leader.attempts.push({
+              model,
+              reason: failure(e),
+              ms: Date.now() - leader.attemptStart,
+            });
+            save();
+          },
+          options(model, current) {
+            leader.model = model;
+            leader.attemptStart = Date.now();
+            const compact = isLocal(model);
+            return {
+              compact,
               context: [
-                excerpt(snapshot.context, compact ? 1300 : 6000),
+                excerpt(current || snapshot.context, compact ? 1300 : 6000),
                 excerpt(common, compact ? 600 : 2100),
                 excerpt(memory, compact ? 400 : 1600),
                 excerpt(media, compact ? 500 : 2100),
@@ -608,22 +626,21 @@ function create({
                 .filter(Boolean)
                 .join('\n'),
               advice: contributions(j.team, compact ? 950 : 4000),
-              session: studio,
-              phase,
-              compact,
-              signal: ctrl.signal,
               ask: (input) => invoke(leader, input),
-            });
-            if (!live()) return;
-            if (plan.answer) answer = plan.answer + '\n\nStudio · Alleen gelezen.';
-            else {
-              applying = true;
-              phase('Studio-actie · ' + plan.tool);
-              answer = await studio.execute(plan.tool, plan.args);
-              if (!live()) return;
-            }
-            break;
-          }
+            };
+          },
+        });
+        if (!live()) return;
+      }
+      for (const m of studio ? [] : choices) {
+        if (ctrl.signal.aborted) return;
+        if (!eligible(m)) continue;
+        leader.model = m;
+        leader.attemptStart = Date.now();
+        save();
+        const write = j.edit && codex(m),
+          patch = j.edit && !write;
+        try {
           const target = patch && isLocal(m) && oneFile(j, snapshot);
           const raw = await invoke(
             leader,
@@ -702,11 +719,16 @@ function create({
     } catch (e) {
       if (!ctrl.signal.aborted && j.state !== 'Gepauzeerd') {
         const a = j.team.at(-1);
-        a.state = 'Fout';
-        a.error = e.message.slice(0, 320);
         a.end = Date.now();
-        c.phase = 'Aandacht nodig';
-        j.state = 'Fout';
+        if (studio && e.declined) {
+          a.result = e.message;
+          a.state = j.state = 'Gestopt';
+          c.phase = 'Stap geweigerd of verlopen';
+        } else {
+          a.state = j.state = 'Fout';
+          a.error = e.message.slice(0, 320);
+          c.phase = 'Aandacht nodig';
+        }
       }
     } finally {
       studio?.close();
