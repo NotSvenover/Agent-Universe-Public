@@ -35,7 +35,13 @@ function safe(f){
  const parts=f.split('/');
  const providerLock=un&&/^providers\/codex\/package(?:-lock)?\.json$/.test(f);
  const community=un&&/^\.github\/(?:PULL_REQUEST_TEMPLATE|ISSUE_TEMPLATE\/[a-zA-Z0-9_-]+)\.md$/.test(f);
- if(!providerLock&&!community){
+ const source=un&&/^src\/(core|ai|chat|learning|memory|projects|usage)\/[a-z0-9-]+\.cjs$/.test(f);
+ const view=un&&/^ui\/(app|brain|network|updates|workspace)\/[a-z0-9-]+\.(js|css|html)$/.test(f);
+ const test=un&&/^tests\/[a-z0-9-]+\.test\.cjs$/.test(f);
+ const guide=un&&/^docs\/[a-zA-Z0-9_-]+\.md$/.test(f);
+ const extra=un&&['.editorconfig','.prettierignore','.prettierrc.json','ui/brain/cortex.b64',
+  'scripts/Aanmelden Claude.cmd','scripts/Aanmelden Copilot.cmd'].includes(f);
+ if(!providerLock&&!community&&!source&&!view&&!test&&!guide&&!extra){
   if(!/^[a-zA-Z0-9._ -]+(\/[a-zA-Z0-9._ -]+)?$/.test(f)||parts.some(x=>x.startsWith('.')&&x!=='.gitignore'||/[. ]$/.test(x)))return false;
   if(f.includes('/')&&!(cv?/^(scripts|lib|test|public)\//:/^providers\//).test(f))return false;
   if(f!=='public/viral-snapshot.json'&&!/(\.gitignore|\.(js|cjs|mjs|cmd|ps1|py|html|css|md)|(^|\/)package(-lock)?\.json)$/.test(f))return false;
@@ -101,17 +107,26 @@ async function update(){
    if(!before||hash(before)!==entry.sha)changes.push({f,before,entry});
   }
   if(!changes.length){result(false,0);return console.log('Je hebt de nieuwste versie.')}
-  if(app){
-   if(changes.some(c=>/^providers\/(codex\/)?package-lock\.json$/.test(c.f)))throw Error('Nieuwe afhankelijkheden. Sluit Universe en gebruik Bijwerken.cmd.');
+  const retired=[];
+  if(app||un&&tree.some(item=>item.path==='src/core/server.cjs')&&!exists('src/core/server.cjs')){
+   if(app&&changes.some(c=>/^providers\/(codex\/)?package-lock\.json$/.test(c.f)))throw Error('Nieuwe afhankelijkheden. Sluit Universe en gebruik Bijwerken.cmd.');
    // A ZIP has no local Git index. Never replace an unrecognized edit on one click.
    const tag=read('VERSIES.md')?.toString('utf8').match(/^## (v\d+\.\d+\.\d+)/m)?.[1];
-   if(!tag)throw Error('Lokale versie onbekend. Gebruik Bijwerken.cmd.');
-   const oldTree=JSON.parse(await download(api+'/git/trees/'+tag+'?recursive=1'));
-   if(oldTree.truncated||!oldTree.tree?.length)throw Error('Lokale versie kon niet worden gecontroleerd.');
+   if(app&&!tag)throw Error('Lokale versie onbekend. Gebruik Bijwerken.cmd.');
+   const oldTree=tag?JSON.parse(await download(api+'/git/trees/'+tag+'?recursive=1')):{tree:[]};
+   if(oldTree.truncated||!oldTree.tree||app&&!oldTree.tree.length)throw Error('Lokale versie kon niet worden gecontroleerd.');
    const known=new Map(oldTree.tree.map(item=>[item.path,item.sha]));
-   if(changes.some(c=>c.before&&known.get(c.f)!==hash(c.before)))throw Error('Eigen wijzigingen gevonden. Bewaar die eerst of gebruik Bijwerken.cmd.');
-   result(true,changes.length);
+   if(app&&changes.some(c=>c.before&&known.get(c.f)!==hash(c.before)))throw Error('Eigen wijzigingen gevonden. Bewaar die eerst of gebruik Bijwerken.cmd.');
+   // Only archive unmodified files from the exact earlier release. Never scan local projects.
+   const current=new Set(tree.map(item=>item.path));
+   for(const [f,digest] of known){
+    if(current.has(f)||f.includes('/')||!safe(f)||!(/\.(cjs|html|md|cmd)$/i.test(f)))continue;
+    const before=read(f);
+    if(before&&hash(before)===digest)retired.push({f,before});
+   }
+   result(true,changes.length+retired.length);
   }
+  if(retired.length)console.log('Naar de reservekopie ('+retired.length+'): '+retired.map(c=>c.f).join(', '));
   console.log('Gewijzigde of ontbrekende bestanden ('+changes.length+')',changes.map(c=>c.f).join(', '));
   console.log('Ook eigen wijzigingen hierin worden vervangen. De oude bestanden krijgen een reservekopie.');
   if(check||!await ask())return;
@@ -125,7 +140,7 @@ async function update(){
   }));
   const backup=path.join(process.env.LOCALAPPDATA,'ClipverseUpdates',repo+'-'+Date.now());
   console.log('Reservekopie: '+backup);
-  for(const c of changes)if(c.before){
+  for(const c of [...changes,...retired])if(c.before){
    const dest=path.join(backup,c.f);
    fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,c.before,{flag:'wx'});
   }
@@ -137,6 +152,10 @@ async function update(){
     const tmp=c.f+'.'+crypto.randomUUID();
     fs.writeFileSync(tmp,c.next,{flag:'wx'});
     fs.renameSync(tmp,c.f);done.push(c);
+   }
+   for(const c of retired){
+    if(!safe(c.f)||!same(read(c.f),c.before))throw Error('Bestand gewijzigd tijdens update: '+c.f);
+    fs.unlinkSync(c.f);done.push(c);
    }
   }catch(e){
    for(const c of done.reverse())if(c.before)fs.writeFileSync(c.f,c.before);else fs.unlinkSync(c.f);
