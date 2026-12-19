@@ -315,11 +315,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   for (const s of steps)
     if (s.attempts >= 4 && s.requests?.length && s.requestAt == null) s.requests = [];
   const down = new Map();
-  const invoke = async (input, index, query, step, avoid, background) => {
+  const invoke = async (input, index, query, step, avoid, background, tried = new Set()) => {
+    const originalInput = input;
     guard();
     for (const [model, until] of down) if (Date.now() >= until) down.delete(model);
-    const available = candidates.filter((m) => !down.has(m));
+    const available = candidates.filter((m) => !down.has(m) && !tried.has(m));
     if (!available.length) {
+      if (background || tried.size) throw Error('Geen ander beschikbaar model.');
       const wait = Math.min(...down.values()) - Date.now();
       if (!Number.isFinite(wait)) throw Error('Geen model meer beschikbaar.');
       update('Tijdelijke modelgrens · automatisch verder binnen 65 seconden');
@@ -328,11 +330,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     }
     const online = available.filter((m) => !localModel(m));
     const choices = online.length ? online : available;
-    const m = background || chooseModel(choices, index, avoid);
+    const last = [...tried].at(-1);
+    const alternate =
+      /^Gemini/.test(last) && choices.find((name) => /^Gemini/.test(name) && name !== avoid);
+    const m = background || alternate || chooseModel(choices, index, avoid);
     if (!background && queued?.model === m) {
       await queued.result;
       guard();
-      if (down.has(m)) return invoke(input, index, query, step, avoid);
+      if (down.has(m)) return invoke(input, index, query, step, avoid, undefined, tried);
     }
     if (background && !choices.includes(background)) throw Error('Model niet beschikbaar');
     if (typeof input === 'function') input = input(m);
@@ -362,15 +367,27 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
         step.lastDurationMs = Date.now() - started;
       }
     } catch (err) {
-      if (/timeout|timed out|operation was aborted/i.test(err.message) && !signal.aborted)
-        down.set(m, Date.now() + 60000);
-      else if (/429|quota|limit|overload|503|unavailable|geen chattegoed/i.test(err.message))
-        down.set(
-          m,
-          /minuutlimiet|HTTP 429|503|overload|per minute/i.test(err.message)
-            ? Date.now() + 65000
-            : Infinity,
-        );
+      guard();
+      const reason = String(err.message);
+      const timeout = /timeout|timed out|operation was aborted/i.test(reason);
+      if (
+        !timeout &&
+        !/429|quota|limit|limiet|overload|503|unavailable|geen chattegoed|dagbudget|codex-reserve/i.test(
+          reason,
+        )
+      )
+        throw err;
+      const permanent = /daglimiet|daily|per day|dagbudget|codex-reserve|geen chattegoed/i.test(
+        reason,
+      );
+      down.set(m, permanent ? Infinity : Date.now() + (timeout ? 60000 : 65000));
+      tried.add(m);
+      // A transport failure isn't a rejected proposal. Rebuild the prompt for
+      // the replacement (including compact local context) without stacking memory.
+      if (!background && candidates.some((name) => !down.has(name) && !tried.has(name))) {
+        update('Modelwissel na ' + (timeout ? 'time-out' : 'limiet') + ' · ' + m);
+        return invoke(originalInput, 0, query, step, avoid, undefined, tried);
+      }
       throw err;
     }
   };
@@ -453,6 +470,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   }
   leader.state = 'Bezig';
   leader.start = Date.now();
+  // A gain elsewhere must never refill a stalled step's retry allowance.
+  // Legacy attempts do not distinguish successful reviews from rejections.
+  const exhausted = (s) => (s.unproductive || 0) >= 4;
+  const eligible = (s) => s.state !== 'Getest' && !exhausted(s);
   let improved = false;
   for (;;) {
     improved = false;
@@ -467,7 +488,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     for (const i of order) {
       const part = parts[i],
         step = steps[i];
-      if (step.state === 'Getest') continue;
+      if (!eligible(step)) continue;
       if (step.requests?.length && step.attempts - step.requestAt >= 2) step.requests = [];
       let feedback = step.reason || '',
         requests = step.requests || [],
@@ -477,9 +498,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
         prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
       for (let attempt = i === first ? step.attempts % 4 : 0; attempt < 4; attempt++) {
         guard();
+        if (exhausted(step)) break;
         step.state = 'Bezig';
         persist();
         step.attempts++;
+        step.unproductive = (step.unproductive || 0) + 1;
         update(prefix + ' · Uitwerken ' + (attempt + 1));
         const selected = [
           ...new Set([...requests.map((r) => r.path).filter((n) => files.has(n)), ...ranked]),
@@ -526,7 +549,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
             const job = draft(part, pendingGroups, selected, requests, feedback, previousProposal);
             if (attempt % candidates.length === 0)
               prepare(
-                order.slice(order.indexOf(i) + 1).find((n) => steps[n].state !== 'Getest'),
+                order.slice(order.indexOf(i) + 1).find((n) => eligible(steps[n])),
                 candidates[0],
               );
             reply = await invoke(job.build, attempt, query, step);
@@ -640,7 +663,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           const gained = Object.keys(evidence).length > Object.keys(step.evidence || {}).length;
           if (reason && !edits.length && !gained) throw Error(reason);
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
-          if (gained) improved = true;
+          if (gained) {
+            improved = true;
+            step.unproductive = 0;
+          }
           step.evidence = evidence;
           for (const f of edits) files.set(f.name, f);
           rollback.length = 0;
@@ -675,7 +701,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
         persist();
       }
     }
-    if (steps.every((s) => s.state === 'Getest')) break;
+    if (!steps.some(eligible)) break;
     const done = steps.filter((s) => s.state === 'Getest').length;
     c.stalled = done > beforeCount || improved ? 0 : (c.stalled || 0) + 1;
     if (c.stalled >= 2) break;
@@ -697,6 +723,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           .map((s) => s.title)
           .join(', ')
           .slice(0, 210) +
+        (pending.some(exhausted) ? '. Na vier pogingen zonder nieuw bewijs overgeslagen' : '') +
         '. Testkopie bewaard.',
     );
   if (!changes.length) throw Error('Geen nieuwe bronwijzigingen aangetoond.');
