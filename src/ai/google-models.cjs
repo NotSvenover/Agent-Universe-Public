@@ -40,7 +40,9 @@ async function generate({ model, input, images, key, counters, signal, request =
       },
     })),
   ];
-  const record = counters.beginGemini(model);
+  // Approximate text and image costs locally until Google reports promptTokenCount.
+  const estimatedInput = 8 + Math.ceil(Buffer.byteLength(input, 'utf8') / 3) + images.length * 4096;
+  const record = counters.beginGemini(model, estimatedInput);
   const res = await request(
     'https://generativelanguage.googleapis.com/v1beta/models/' + variant + ':generateContent',
     {
