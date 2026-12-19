@@ -1,9 +1,9 @@
 // User-initiated entry point for a round that may still belong to an older window.
 const fs=require('node:fs'),path=require('node:path')
 const read=(dir,file)=>JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'))
-async function owner(dir,request=fetch,expected){
+async function owner(dir,request=fetch,expected,primary=false){
  let profile=dir,id
- if(fs.existsSync(path.join(dir,'learning-transfer.json'))){
+ if(!primary&&fs.existsSync(path.join(dir,'learning-transfer.json'))){
   const marker=read(dir,'learning-transfer.json')
   if(typeof marker.name!=='string'||!/^learning-[a-z0-9-]{1,70}$/.test(marker.name))throw Error()
   const other=path.join(dir,marker.name)
@@ -24,6 +24,14 @@ async function owner(dir,request=fetch,expected){
  return {address:url+(id?'#live-verbeteren':'#verbeteren'),info}
 }
 async function address(dir,request){
+ // Only fall back to the separate window if the main app cannot yet see this round.
+ if(fs.existsSync(path.join(dir,'learning-transfer.json'))){
+  try{
+   const initial=read(dir,'learning-transfer.json')
+   const main=await owner(dir,request,undefined,true)
+   if(main.info.id===initial.id&&(main.info.external||!main.info.running))return main.address
+  }catch{}
+ }
  return (await owner(dir,request)).address
 }
 async function describe(dir,state,request){
