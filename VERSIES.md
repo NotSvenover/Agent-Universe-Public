@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.47.2
+
+- **Lokale reparaties in Studio** geven een lokaal model de regels rond een fout in een lang script. Het model krijgt de oorspronkelijke regelnummers en mag alleen aaneengesloten regels aanpassen die het heeft gezien.
+- **Voorstellen controleren** laat lokale modellen hun wijzigingen per bestand en regel aanleveren. Universe toetst het voorstel aan het hele script en start daarna opnieuw Play om de werking te controleren.
+- **Positie van de testspeler** controleert bij een verplaatsing of de speler op de juiste plek is aangekomen. Springt de speler terug, dan krijgt Universe de gemeten afwijking en telt die test als mislukt.
+
 ## v0.47.1
 
 - **Reparaties controleren** gebruikt een lokaal aanwezige, gecontroleerde Luau-compiler om ongeldige reparaties vóór uitvoering af te wijzen. Er is meer tijd voor langere scripts.
