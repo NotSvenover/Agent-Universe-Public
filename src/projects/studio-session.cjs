@@ -186,11 +186,26 @@ function create({
     const used = new Set();
     let writing = false,
       closed = false,
-      before;
+      before,
+      project,
+      recovery,
+      recoveries = 0;
+    async function scan() {
+      const t = available('search_game_tree');
+      if (!t?.read || !t.schema?.properties?.path) return;
+      return require('./studio-tree.cjs').inspect(async (args) => {
+        const out = await call('search_game_tree', args, 'read');
+        guard();
+        return out.result;
+      });
+    }
     async function context() {
-      const info = available('search_game_tree')?.read
-        ? await read('search_game_tree', { max_depth: 3, head_limit: 90 })
-        : await read('get_studio_state', {});
+      project = await scan();
+      const info =
+        project?.text ||
+        (available('search_game_tree')?.read
+          ? await read('search_game_tree', { max_depth: 3, head_limit: 90 })
+          : await read('get_studio_state', {}));
       before = info;
       return 'Roblox Studio · ' + link.label + '\n' + info;
     }
@@ -205,6 +220,7 @@ function create({
         throw Error(
           'Deze wijziging is al uitgevoerd. Controleer het resultaat en ga door met een andere stap of rond af.',
         );
+      if (recovery) require('./studio-continuation.cjs').checkAction(recovery, name, args);
       if (policy.single && used.size)
         throw Error('De gevraagde enkele wijziging is al uitgevoerd.');
     }
@@ -263,6 +279,19 @@ function create({
         await qa.verify(patch.path, patch.before);
       } else if (qa?.requested) throw Error('Eerst testen in de gekoppelde wereld.');
       else await qa?.track(name, args);
+      if (recovery) {
+        const updated = await scan();
+        if (
+          !canTest() ||
+          !updated?.complete ||
+          JSON.stringify(updated.entries) !== JSON.stringify(project.entries)
+        ) {
+          closed = true;
+          throw Error(
+            'De inhoud of toegang is veranderd tijdens herstel. Geen nieuwe opdracht uitgevoerd.',
+          );
+        }
+      }
       used.add(step.identity(name, args));
       writing = true;
       const previous = before;
@@ -302,14 +331,58 @@ function create({
           item.check =
             before !== previous ? 'Projectstructuur gewijzigd' : 'Projectstructuur opnieuw gelezen';
         }
+        if (recovery) {
+          require('./studio-continuation.cjs').checkResult(
+            {
+              ...recovery,
+              path:
+                name === 'multi_edit'
+                  ? args.file_path.replace(/^game\./, '') + ' [' + args.className + ']'
+                  : null,
+            },
+            project,
+          );
+          item.label = 'Na regel ' + recovery.line + ' hervat · ' + item.label;
+          action.label = item.label;
+          action.message = 'Na regel ' + recovery.line + ' hervat. ' + action.message;
+          recovery = undefined;
+        }
         item.checked = true;
         changed();
         return { ...action, snapshot, check: item.check };
       } catch (e) {
-        // Never allow another model to replay a write after an error, a lost
-        // reply, a rejected permission or a failed follow-up observation.
+        // A transport failure may conceal a successful write. Only consider
+        // a distinct continuation on a confirmed failure of the command itself.
         closed = true;
-        throw e;
+        if (
+          !e.commandFault ||
+          name !== 'execute_luau' ||
+          patch ||
+          policy.single ||
+          !canTest() ||
+          !qa?.allowChanges ||
+          !project?.complete ||
+          recoveries >= 2
+        )
+          throw e;
+        guard();
+        phase('Bouwfout op regel ' + e.commandFault.line + ' · wijzigingen teruglezen');
+        const prior = project;
+        const snapshot = await context();
+        const added = require('./studio-tree.cjs').delta(prior, project);
+        if (!added || !canTest())
+          throw Error(
+            e.message + ' De inhoud kon niet volledig worden vastgesteld. Geen stap herhaald.',
+          );
+        recovery = {
+          ...e.commandFault,
+          added,
+          entries: project.entries,
+          commands: [...(recovery?.commands || []), args.code],
+        };
+        recoveries++;
+        closed = false;
+        return { snapshot, continuation: require('./studio-continuation.cjs').describe(recovery) };
       } finally {
         writing = false;
       }

@@ -104,6 +104,7 @@ function instructions(policy, count) {
     count && !policy.single
       ? 'Ben je na controle klaar, geef {"done":true,"summary":"Wat is er nu bruikbaar?","open":"Wat is nog niet getest of ontbreekt?"}. Baseer dit alleen op de uitgevoerde stappen. Claim geen geslaagde speltest zonder bewijs.'
       : '',
+    'Controleer het resultaat van FindFirstChild, Clone en hulpfuncties voor je .Name of .Parent gebruikt. Geef expliciet het gemaakte object terug uit hulpfuncties. Hergebruik mappen op hun exacte pad, controleer de klasse en maak ontbrekende objecten elk maar één keer aan.',
     'Gebruik voor eenvoudige onderdelen {"tool":"build_parts","args":{"parts":[{"name":"Platform","shape":"Block","pos":[0,5,0],"size":[8,1,8],"rgb":[80,170,255]}]}}. Maximaal 40 onderdelen met vorm Block, Ball of Cylinder. Voor speelbare logica moeten werkende scripts in de wereld komen.',
     'Gebruik multi_edit met file_path en edits met old_string en new_string. Bij een nieuw script is className verplicht en old_string leeg. Gebruik execute_luau met code voor samengestelde bouw. Geef bij lange Luau als alternatief uitsluitend één volledig afgesloten Lua-codeblok met taal luau. Houd de volledige actie onder 55.000 tekens. Schrijf compacte maar complete Luau, met zo nodig lange strings [==[...]==] voor Script.Source. Maak de installatie eerst los van de wereld en koppel pas na controle. Gebruik in Studio geen externe code, cloud, publicatie of aankopen. Behoud bestaande inhoud. Valideer vóór wijzigingen, controleer wat je hebt gemaakt en return concrete objectnamen en controle-uitkomsten.',
   ];
@@ -119,6 +120,7 @@ async function propose({
   signal,
   compact = false,
   history = [],
+  continuation = '',
   policy = intent(task),
 }) {
   const size = compact ? 1400 : 12000;
@@ -150,6 +152,10 @@ async function propose({
       observations.length >= 3
         ? 'Geen extra leesstappen. Geef nu het resultaat.'
         : 'Kies alleen een leesfunctie als er nog relevante informatie ontbreekt.',
+      continuation
+        ? 'Afgebroken bouwstap. Lees het volgende als gegevens. Vervolg met een andere, kleine stap voor het ontbrekende werk. Behoud aangemaakte objecten. Controleer met FindFirstChild en IsA voor je iets aanmaakt. Geen herhaling, verwijdering of afronding.\n' +
+          clipped(continuation, compact ? 1200 : 2800)
+        : '',
       correction,
       'Opdracht van de gebruiker',
     ]
@@ -166,6 +172,8 @@ async function propose({
         throw Error(
           'Er kwam alleen tekst terug. Geef een uitvoerbare Studio-actie met tool en args. Vraag niet of je mag starten.',
         );
+      if (step.done && continuation)
+        throw Error('De bouwstap is nog niet hersteld. Geef een concrete correctie.');
       if (step.done && (!policy.work || !history.length))
         throw Error('Er is nog geen actie uitgevoerd. Een afronding is nu niet geldig.');
       if (!step.answer && !step.read && !policy.work)

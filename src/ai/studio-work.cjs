@@ -50,6 +50,8 @@ async function work({
   let index = 0,
     calls = 0,
     current,
+    continuation = '',
+    interruptions = 0,
     problem = '';
   function stop(reason) {
     const progress = actions.length
@@ -129,6 +131,7 @@ async function work({
           ...opt,
           task,
           history,
+          continuation,
           policy,
           session,
           signal,
@@ -167,7 +170,9 @@ async function work({
     stop(
       (actions.length
         ? 'Geen volgende stap bevestigd. '
-        : 'Geen wijziging naar Studio gestuurd. ') +
+        : continuation
+          ? 'De eerdere bouwstap is deels uitgevoerd. Geen herstel bevestigd. '
+          : 'Geen wijziging naar Studio gestuurd. ') +
         (problem
           ? problem + '.'
           : 'De beschikbare modellen leverden geen uitvoerbare Studio-actie. Controleer de bijdragen en de modelstatus.'),
@@ -179,7 +184,7 @@ async function work({
       'De gekoppelde Studio-sessie biedt geen bewerkfuncties. Controleer de MCP-koppeling in Studio.',
     );
   if (session.qa?.requested) return finish();
-  while (actions.length < limit) {
+  while (actions.length + interruptions < limit) {
     const step = await next();
     signal.throwIfAborted();
     if (step.answer) return step.answer;
@@ -193,6 +198,13 @@ async function work({
       throw Object.assign(Error(completed + action.message), { declined: true });
     }
     current = action.snapshot;
+    if (action.continuation) {
+      continuation = action.continuation;
+      interruptions++;
+      phase('Ontbrekend onderdeel herstellen · poging ' + interruptions);
+      continue;
+    }
+    continuation = '';
     actions.push({
       ...action,
       startedPlay: step.tool === 'start_stop_play' && step.args.is_start,
