@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.14
+
+- Een vastgelopen onderdeel krijgt maximaal vier pogingen zonder nieuw testbewijs. Bij een modelgrens kan een ander beschikbaar model de lopende poging overnemen.
+
 ## v0.50.13
 
 - Elke vorm heeft een eigen 3D-beweging en staat midden in de vrije ruimte. Bij wisselen loopt de beweging vloeiend door. Extra rollen verschijnen op basis van ruimte en recente activiteit.
