@@ -2975,7 +2975,7 @@ function slashSuggestions(field, commands) {
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
   function refresh() {
-    const match = field.value.match(/^\s*\/([a-z]*)( +)?$/i);
+    const match = field.value.match(/^\s*\/([a-z0-9]*)( +)?$/i);
     if (!match || document.activeElement !== field) return close();
     const query = match[1].toLowerCase();
     items = match[2]
@@ -3034,12 +3034,24 @@ function slashSuggestions(field, commands) {
   document.addEventListener('scroll', place, true);
 }
 const commandExamples = {
+  tools: [''],
+  skills: ['debugging', 'game design'],
+  context7: ['/react/react useEffect cleanup', 'react useEffect'],
+  design: [''],
+  markdown: [''],
+  stickman: ['B3 9:16', 'B1 16:9'],
   interview: ['Help me een Roblox-game te ontwerpen.', 'Stel vragen over mijn nieuwe website.'],
   onthoud: ['Ik wil uitleg in het Nederlands.', 'Mijn project gebruikt Luau.'],
   universe: ['Verbeter de zoekfunctie van het geheugen.', 'Maak de chat beter leesbaar op mobiel.'],
   canva: ['Maak een YouTube-thumbnail voor mijn game.', 'Ontwerp een verticale TikTok-cover.'],
 };
 const chatCommands = [
+  ['tools', 'Controleer de lokale hulpmiddelen.', '⚙'],
+  ['skills', 'Doorzoek de lokale skillcatalogus.', '⌕'],
+  ['context7', 'Stuur een documentatievraag naar Context7.', '↗'],
+  ['design', 'Meet kleuren in een screenshot met Design DNA.', '◈'],
+  ['markdown', 'Lees de tekst van een bijgevoegd document.', '¶'],
+  ['stickman', 'Bekijk het productieplan voor een videostijl en beeldverhouding.', '▷'],
   ['interview', 'Laat Universe eerst verduidelijkende vragen stellen.', '?'],
   ['onthoud', 'Bewaar een feit lokaal in het geheugen.', '◇'],
   ['universe', 'Geef een wijziging aan Universe zelf door.', '✧'],

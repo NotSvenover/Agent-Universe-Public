@@ -88,21 +88,26 @@ module.exports = async (input, name) => {
     throw Error('Kies een tekst-, code-, Office-, PDF- of mediabestand zonder geheimen.');
   if (fs.statSync(input).size > 16 * 1024 * 1024)
     throw Error('Documenten mogen maximaal 16 MB zijn.');
-  const raw = await new Promise((ok, no) =>
-    require('child_process').execFile(
-      process.execPath,
-      ['--max-old-space-size=320', __filename, input, ext],
-      { windowsHide: true, timeout: 25000, maxBuffer: 1200000 },
-      (e, out) =>
-        e
-          ? no(
-              Error(
-                'Document onleesbaar of beveiligd. Controleer het formaat en de installatie in providers.',
-              ),
-            )
-          : ok(out),
-    ),
-  );
+  const markdown = await require('./toolkit.cjs')
+    .convert(input, ext)
+    .catch(() => '');
+  const raw = markdown
+    ? JSON.stringify(markdown)
+    : await new Promise((ok, no) =>
+        require('child_process').execFile(
+          process.execPath,
+          ['--max-old-space-size=320', __filename, input, ext],
+          { windowsHide: true, timeout: 25000, maxBuffer: 1200000 },
+          (e, out) =>
+            e
+              ? no(
+                  Error(
+                    'Document onleesbaar of beveiligd. Controleer het formaat en de installatie in providers.',
+                  ),
+                )
+              : ok(out),
+        ),
+      );
   const text = JSON.parse(raw);
   if (!text.trim()) throw Error('Geen leesbare tekst gevonden. Stuur bij scans een afbeelding.');
   if (require('../core/vault.cjs').scrub(text) !== text)
