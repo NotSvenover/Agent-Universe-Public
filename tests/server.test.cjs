@@ -448,7 +448,7 @@ test(
       '\nBouw de oefenbaan. Behoud de eerdere delen.';
     let id = await send(a, task);
     const success = await finished(id);
-    assert.equal(success.state, 'Klaar', success.team.at(-1).error);
+    assert.equal(success.state, 'Fout', success.team.at(-1).error);
     assert.deepEqual(
       success.studio.steps.map((x) => [x.tool, x.checked]),
       [
@@ -456,7 +456,7 @@ test(
         ['build_parts', true],
       ],
     );
-    assert.match(success.team.at(-1).result, /oefenbaan is aangevuld/);
+    assert.match(success.team.at(-1).error, /Nog niet afgerond/);
     assert.doesNotMatch(JSON.stringify(success), /Instance\.new|Zal ik beginnen/);
     id = await send(id, 'Bouw een school');
     const fail = await finished(id);

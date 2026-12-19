@@ -363,7 +363,7 @@ function checked(j) {
     };
     return codexModel(model) ? meter.run(j, execute) : execute();
   }
-  return async (model, input, signal, project, review, plan = false, actor) => {
+  return async (model, input, signal, project, review, plan = false, actor, frames) => {
     if (!j.council && !j.canva && j.rootId && !j.edit && !j.coordinated && j.team.length === 1) {
       const images = (j.media || []).flatMap(media.frames);
       const models = answers.options(
@@ -406,7 +406,7 @@ function checked(j) {
                 signal,
                 project,
                 review,
-                (j.media || []).flatMap(media.frames),
+                frames ?? (j.media || []).flatMap(media.frames),
               ),
         {
           role:
