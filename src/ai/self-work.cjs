@@ -91,11 +91,23 @@ function compactPrompt(part, body, names, feedback) {
   ].join('\n');
 }
 function parse(raw) {
-  const s = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/```$/, '');
-  return JSON.parse(s);
+  // A provider can prepend progress notes to the one final JSON object.
+  const text = raw.trim();
+  try {
+    const result = JSON.parse(text);
+    if (!result || typeof result !== 'object' || Array.isArray(result))
+      throw Error('Expected a single JSON object');
+    return result;
+  } catch (error) {
+    const first = text.indexOf('{'),
+      last = text.lastIndexOf('}');
+    if (first < 0 || last <= first || /[}\[\]]/.test(text.slice(0, first) + text.slice(last + 1)))
+      throw error;
+    const value = JSON.parse(text.slice(first, last + 1));
+    if (!['edits', 'read', 'safe', 'verified', 'test'].some((key) => Object.hasOwn(value, key)))
+      throw error;
+    return value;
+  }
 }
 function example(names) {
   for (const name of names.slice(0, 3)) {
