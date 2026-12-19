@@ -111,6 +111,8 @@ Zonder opgegeven onderwerp kan de ronde na de vaste bronnen verder met nieuwe pa
 
 **Deze ronde zonder Codex** sluit alle Codex-modellen voor de volledige ronde uit, ook bij hervatten. Het wijzigen van de teamkeuze of een nieuwe dag heft die uitsluiting niet op. Bij de lopende ronde zie je de aanroepen per aanbieder. De instelling verandert je gewone gesprekken niet.
 
+Loopt een ronde in een apart lokaal profiel met een voorbereide overdracht? Sluit na de eindtijd het servervenster van Agent Universe en open **Start Universe.cmd** opnieuw. Universe leest de afgeronde ronde dan één keer in. Je kunt de ronde daarna terugdraaien. Als je in beide profielen de kennisbank hebt gewijzigd, blijven de twee bestanden apart bewaard. Een gewone ronde in je eigen profiel verschijnt direct in het brein.
+
 Het [dagbudget van Codex](#dagbudget-voor-codex) geldt ook hier. Met **Start zonder Codex** kunnen andere modellen doorgaan. **Start ronde met extra Codex** of **Extra Codex voor deze ronde** geeft eenmalig ruimte boven het dagbudget. De keuze blijft bij F5 behouden en vervalt bij het einde van de ronde, een volledige herstart of de dagwisseling. De accountreserve en de limieten van aanbieders blijven gelden.
 
 Met **Zoekcode verbeteren en testen** maakt Universe lokaal specifieke zoekregels voor herkende begrippen. De generator gebruikt een vaste woordenlijst. De broninhoud wordt nooit uitgevoerd. Met **Vorige versie herstellen** draai je de nieuwste leerronde terug. Verberg onjuiste punten via het brein.

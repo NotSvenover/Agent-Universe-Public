@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.42.1
+
+- Bij het starten kan Universe een afgeronde ronde zonder Codex uit een apart lokaal profiel overnemen. Het controleert of de kennisbank intussen is gewijzigd en bewaart een herstelpunt.
+
 ## v0.42.0
 
 - De Codex-meter trekt overschrijdingen af van het volgende dagbudget en laat zien hoe het totaal is opgebouwd.
