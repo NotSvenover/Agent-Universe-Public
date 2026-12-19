@@ -25,6 +25,7 @@ function create({ fleet, meter, codexModel, checked, routing }) {
   function family(m) {
     if (codexModel(m)) return 'codex';
     if (pilot.idFor(m)) return 'pilot';
+    if (/^Claude · (?:Haiku|Sonnet|Opus) /.test(m)) return 'claude';
     if (google.variants.has(m)) return 'google';
     if (m.startsWith('OpenRouter · ')) return 'router';
     if (m.startsWith('Ollama · ')) return 'ollama';

@@ -38,6 +38,7 @@
       'Alleen de geselecteerde modellen op deze pc ontvangen de opdracht. Er is geen cloudtegoed nodig.',
   };
   const tones = {
+    claude: '#ffaa89',
     router: '#9adafa',
     codex: '#81efd1',
     gemini: '#8fb9ff',
@@ -47,6 +48,7 @@
     other: '#99a6b9',
   };
   const glyph = {
+    claude: '<path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 16l18-8"/>',
     router: '<path d="M3 12h4c6 0 6-7 12-7m0 14c-6 0-6-7-12-7m9-10 4 3-4 3m0 8 4 3-4 3"/>',
     codex: '<rect x="3" y="4" width="18" height="16" rx="4"/><path d="m7 9 3 3-3 3m6 0h4"/>',
     gemini:
@@ -124,11 +126,12 @@
       .filter((x) => x.id !== 'ollama')
       .sort(
         (a, b) =>
-          ['codex', 'gemini', 'pilot', 'router', 'local'].indexOf(a.id) -
-          ['codex', 'gemini', 'pilot', 'router', 'local'].indexOf(b.id),
+          ['codex', 'gemini', 'claude', 'pilot', 'router', 'local'].indexOf(a.id) -
+          ['codex', 'gemini', 'claude', 'pilot', 'router', 'local'].indexOf(b.id),
       );
   };
   function groupName(m) {
+    if (/^Claude(?: · |$)/.test(m)) return 'claude';
     if (/^OpenRouter · /.test(m)) return 'router';
     if (/^gpt-|^Codex/.test(m)) return 'codex';
     if (/^Gemini/.test(m) || m?.endsWith('· Google')) return 'gemini';
@@ -210,6 +213,12 @@
       pilot: [102, 168, 22, 210, 141],
       local: [12, 78, 454, 210, 39],
     };
+    if (groups.some((f) => f.id === 'claude'))
+      Object.assign(frame, {
+        gemini: [273, 332, 454, 32, 309],
+        claude: [339, 381, 454, 127, 360],
+        local: [30, 85, 454, 222, 52],
+      });
     if (groups.some((f) => f.id === 'router'))
       Object.assign(frame, {
         codex: [208, 267, 22, 32, 231],
@@ -418,6 +427,11 @@
                 : 'Geen limiet ontvangen',
               p?.left,
             ];
+      case 'claude':
+        return [
+          f.models.length === 1 ? '1 model' : f.models.length + ' modellen',
+          'Fable vraagt per opdracht toestemming',
+        ];
       case 'router':
         return [
           f.models.length + ' gratis',
@@ -521,9 +535,12 @@
           '<small>Auto laat GitHub kiezen. Universe toont extra varianten alleen als Copilot ze voor dit account zonder meerkosten aanbiedt.</small>';
       } else
         body +=
-          '<small>Open Aanmelden Copilot.cmd in je Universe-map en vernieuw de verbindingen.</small>';
+          '<small>Kies Aanmelden onder AI-netwerk → Koppelingen en vernieuw de verbindingen.</small>';
       body +=
         '<a href="https://github.com/settings/billing" target="_blank" rel="noreferrer">Verbruik bij GitHub ↗</a>';
+    } else if (f.id === 'claude') {
+      body +=
+        '<small>Open AI instellen voor je Claude-modellen of een eenmalige Fable-opdracht. Het beschikbare tegoed hangt van je account af.</small>';
     } else if (f.id === 'router') {
       const u = snapshot.free.usage;
       body +=
@@ -594,6 +611,7 @@
       ['codex', 'Codex'],
       ['gemini', 'Google'],
       ['pilot', 'Copilot'],
+      ['claude', 'Claude'],
       ['router', 'OpenRouter'],
       ['local', 'Lokaal'],
       ['other', 'Overig'],
@@ -929,7 +947,9 @@
         ready = f?.enabled && f.models.length;
       let status = f?.status || (snapshot ? 'Niet gekoppeld' : 'Controleren…'),
         action;
-      if (box) {
+      if (id === 'claude' || f?.status === 'Uitgeschakeld') {
+        action = '<button type="button" data-onboard="' + id + '">AI instellen</button>';
+      } else if (box) {
         const text =
           box === 'localDetails'
             ? 'Modellen instellen'
@@ -937,6 +957,8 @@
               ? 'Beheren'
               : 'Sleutel invoeren';
         action = '<button type="button" data-linkbox="' + box + '">' + text + '</button>';
+        if (id === 'local')
+          action += '<button type="button" data-onboard="local">Zes lokale modellen</button>';
       } else {
         const key = installed ? 'login-' + id : id === 'pilot' ? 'install-extras' : 'install-codex';
         if (installed === false) {
@@ -1000,6 +1022,11 @@
           'gemDetails',
         ),
         account(
+          'claude',
+          'Claude',
+          'Kies de Claude-modellen die mogen meewerken. Voor Fable geef je per opdracht toestemming.',
+        ),
+        account(
           'pilot',
           'GitHub Copilot',
           'Meld je aan via GitHub. Universe gebruikt alleen de beschikbare gratis modellen.',
@@ -1013,7 +1040,7 @@
         account(
           'local',
           'Op deze pc',
-          'Gebruik je eigen modellen via Ollama, zonder online account.',
+          'Kies de zes lokale modellen in Universe of gebruik Ollama.',
           'localDetails',
         ),
       ].join(''),
@@ -1271,6 +1298,8 @@
     if (d.panel || d.goto) {
       service = '';
       activate(d.panel || d.goto);
+    } else if (d.onboard) {
+      window.dispatchEvent(new CustomEvent('universe:setup', { detail: d.onboard }));
     } else if (d.setup) providerSetup(d.setup);
     else if (d.linkbox) {
       const box = el(d.linkbox);
@@ -1316,6 +1345,9 @@
       else excluded.add(t.dataset.use);
       change({ excluded: [...excluded] });
     }
+  });
+  window.addEventListener('universe:setup-closed', () => {
+    if (dash.open) refresh(true);
   });
   dash.addEventListener('close', () => {
     warn('');

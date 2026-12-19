@@ -152,3 +152,21 @@ test('A hard block mid-batch interrupts just the Codex review', async (t) => {
   assert.ok(votes.every((v) => v.keep));
   assert.equal(s.research.status().hold, true);
 });
+
+test('Learning may use enabled Claude reviewers but never a Fable ticket, including after restart', async (t) => {
+  const s = await fixture(t, 0);
+  s.models = ['Claude · Opus 5.5', 'Claude · Fable 5.2', 'gpt-test'];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-review-'));
+  const session = require('../src/learning/learning-session.cjs').create(dir, Date.now);
+  const round = session.make(5, true, false, true);
+  const status = { ...stats(round.id), withoutCodex: true, checked: 1, added: 0, failed: 0 };
+  await s.research.review(batch, new AbortController().signal, status);
+  assert.deepEqual(s.calls, ['Claude · Opus 5.5']);
+  session.persist(round, status);
+  try {
+    assert.deepEqual(session.read().attempts, { claude: 1 });
+  } finally {
+    fs.unlinkSync(path.join(dir, 'learning-session.json'));
+    fs.rmdirSync(dir);
+  }
+});
