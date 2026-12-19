@@ -286,6 +286,7 @@ function create(
     review,
     finish = () => {},
     plan = focus.plan,
+    follow = focus.follow,
     expand = focus.expand,
     find = discover.find,
     scan = visual.scan,
@@ -479,6 +480,8 @@ function create(
       async function run(signal, improve, design) {
         let queue,
           expanded = false,
+          turn = 0,
+          empty = 0,
           nextReview = 0;
         if (round.topics?.length) {
           design = false;
@@ -486,7 +489,9 @@ function create(
           const recent = new Set(
             Object.keys(data.seen).filter((k) => now() - data.seen[k] <= 86400000),
           );
-          const matched = await plan(round.topics, catalog, signal, undefined, recent);
+          const matched = await plan(round.topics, catalog, signal, undefined, recent).catch(
+            () => ({ queue: [], failed: ['Index'], missing: [] }),
+          );
           signal.throwIfAborted();
           for (const name of matched.failed) event(name + ' · extra bronnen niet bereikbaar');
           for (const text of matched.missing) event('Geen passende bron gevonden voor ' + text);
@@ -499,7 +504,7 @@ function create(
               : matched.failed.length
                 ? 'Bronnen niet bereikbaar. Probeer het later opnieuw.'
                 : 'Geen passende bron gevonden. Probeer kortere trefwoorden of scheid onderwerpen met komma’s.';
-            return;
+            event(status.phase);
           }
           event(
             queue.length +
@@ -529,6 +534,40 @@ function create(
             event(queue.length + ' extra documentatiepagina’s beschikbaar');
             status.discovered = (status.discovered || 0) + queue.length;
             batch = queue.splice(0, 4);
+          }
+          if (!batch.length && round.topics?.length) {
+            expanded = true;
+            status.current = [];
+            status.phase = 'Nieuwe bronnen en verwante zoektermen onderzoeken';
+            const seen = new Set([
+              ...Object.keys(data.seen).filter(
+                (k) => now() - data.seen[k] < 86400000 || data.seen[k] >= status.start,
+              ),
+              ...data.facts.map((f) => f.key),
+            ]);
+            try {
+              const found = await follow(round.topics, catalog, signal, seen, turn++);
+              signal.throwIfAborted();
+              queue = found.filter((s) => !seen.has(s.key) && !(data.seen[s.key] >= status.start));
+            } catch {
+              signal.throwIfAborted();
+              queue = [];
+              event('Bronnen tijdelijk onbereikbaar');
+            }
+            if (queue.length) {
+              empty = 0;
+              status.discovered = (status.discovered || 0) + queue.length;
+              event(queue.length + ' extra bronnen gevonden');
+              batch = queue.splice(0, 4);
+            } else {
+              status.phase = 'Geen nieuwe resultaten · verder zoeken met andere termen';
+              await require('node:timers/promises').setTimeout(
+                Math.min(60000, 3000 * 2 ** Math.min(empty++, 5)),
+                null,
+                { signal },
+              );
+              continue;
+            }
           }
           if (!batch.length) {
             if (design && !signal.aborted && now() < status.end) {
@@ -578,7 +617,11 @@ function create(
           if (signal.aborted || now() >= status.end) return;
           const next = structuredClone(data);
           for (const { src, summary } of inputs) {
-            if (next.seen[src.key] >= status.start) continue;
+            if (
+              next.seen[src.key] >= status.start ||
+              (round.topics?.length && now() - next.seen[src.key] < 86400000)
+            )
+              continue;
             status.checked++;
             next.seen[src.key] = now();
             if (!summary) {

@@ -224,7 +224,10 @@ function rank(focus, docs) {
   }
   return matches.sort((a, b) => b.score - a.score).map((x) => x.s);
 }
+const cachedIndexes = new Map();
 async function request(url, signal) {
+  const index = Object.values(indexes).some(([address]) => address === url);
+  if (index && cachedIndexes.get(url)?.until > Date.now()) return cachedIndexes.get(url).value;
   const res = await fetch(url, {
     headers: {
       'User-Agent':
@@ -241,7 +244,9 @@ async function request(url, signal) {
     if (size > 5500000) throw Error('Bron te groot');
     blocks.push(b);
   }
-  return JSON.parse(Buffer.concat(blocks).toString('utf8'));
+  const value = JSON.parse(Buffer.concat(blocks).toString('utf8'));
+  if (index) cachedIndexes.set(url, { value, until: Date.now() + 1800000 });
+  return value;
 }
 function source(area, url, title) {
   if (
@@ -253,12 +258,13 @@ function source(area, url, title) {
   )
     return null;
   if (typeof url !== 'string' || url.length > 500 || /\\|\/\.\.?\/|[?#\s]/.test(url)) return null;
-  const trusted = indexes[area]?.[1];
+  const spec = Object.hasOwn(technical, area) ? technical[area] : null;
+  const trusted = spec ? raw + spec[0] + '/' + spec[1] + '/' + spec[2] : indexes[area]?.[1];
   const wiki =
     area === 'Wikipedia' && /^https:\/\/(nl|en)\.wikipedia\.org\/wiki\/[^/<>]+$/.test(url);
   if (
     !wiki &&
-    (!Object.hasOwn(indexes, area) ||
+    ((!spec && !Object.hasOwn(indexes, area)) ||
       !trusted ||
       !url.startsWith(trusted) ||
       !/^[-a-zA-Z0-9./_]+\.(?:md|yaml)$/.test(url.slice(trusted.length)))
@@ -302,11 +308,15 @@ function convert(area, data) {
   }
   return pages;
 }
-async function wiki(topic, signal, get) {
+async function wiki(topic, signal, get, more = false) {
+  const all = [];
   for (const lang of ['nl', 'en']) {
     const base = 'https://' + lang + '.wikipedia.org';
     const result = await get(
-      base + '/w/rest.php/v1/search/page?q=' + encodeURIComponent(topic) + '&limit=5',
+      base +
+        '/w/rest.php/v1/search/page?q=' +
+        encodeURIComponent(topic) +
+        (more ? '&limit=20' : '&limit=5'),
       signal,
     ).catch(() => null);
     signal.throwIfAborted();
@@ -315,9 +325,10 @@ async function wiki(topic, signal, get) {
       .map((p) => source('Wikipedia', base + '/wiki/' + encodeURIComponent(p.key), p.title))
       .filter(Boolean);
     const keep = rank(topic, records);
-    if (keep.length) return keep.slice(0, 1);
+    if (more) all.push(...records);
+    else if (keep.length) return keep.slice(0, 1);
   }
-  return [];
+  return all;
 }
 // Extend general learning from the same public indexes as a focused round. Prefer
 // guides and examples over low-level reference entries, then alternate domains.
@@ -429,4 +440,170 @@ async function article(src, signal) {
   const page = await request(src.url.replace('/wiki/', '/api/rest_v1/page/summary/'), signal);
   return page.type === 'standard' ? page.extract || '' : '';
 }
-module.exports = { parse, plan, article, rank, source, valid, expand };
+const technical = {
+  Playwright: ['microsoft/playwright', 'main', 'docs/src/'],
+  'VS Code': ['microsoft/vscode-docs', 'main', 'docs/'],
+  'Node.js': ['nodejs/node', 'main', 'doc/api/'],
+  Jest: ['jestjs/jest', 'main', 'docs/'],
+  'Agents SDK': ['openai/openai-agents-python', 'main', 'docs/'],
+  'GitHub Actions': ['github/docs', 'main', 'content/actions/'],
+};
+const mirrors = new Map();
+async function library(area, signal, get) {
+  const [repo, branch, folder] = technical[area];
+  const hit = mirrors.get(area);
+  if (get === request && hit?.until > Date.now()) return hit.pages;
+  let pages = [];
+  try {
+    const result = await get(
+      'https://api.github.com/repos/' + repo + '/git/trees/' + branch + '?recursive=1',
+      signal,
+    );
+    for (const entry of result.tree || []) {
+      if (entry.type !== 'blob' || !entry.path.startsWith(folder) || !entry.path.endsWith('.md'))
+        continue;
+      const slug = entry.path.slice(folder.length);
+      if (/^(?:[a-z]{2}\/|zh-|_)/.test(slug) || /changelog|release-notes|deprecated/.test(slug))
+        continue;
+      const title = slug
+        .slice(0, -3)
+        .replace(/[-_/]+/g, ' ')
+        .replace(/([a-z])([A-Z])/g, '$1 $2');
+      const page = source(area, raw + repo + '/' + branch + '/' + entry.path, title);
+      if (page) pages.push(page);
+    }
+  } catch {
+    signal.throwIfAborted();
+  }
+  if (get === request)
+    mirrors.set(area, { pages, until: Date.now() + (pages.length ? 1800000 : 300000) });
+  return pages;
+}
+const alternatives = [
+  [
+    /debug|diagnos|root cause|foutopsporing/i,
+    [
+      'debugging',
+      'debug',
+      'trace',
+      'tracing',
+      'diagnostics',
+      'logging',
+      'breakpoints',
+      'error handling',
+      'troubleshooting',
+      'stack trace',
+      'profiling',
+      'inspector',
+    ],
+  ],
+  [
+    /test|regress|verification|verificatie/i,
+    [
+      'testing',
+      'test',
+      'assertions',
+      'assert',
+      'mocking',
+      'unit testing',
+      'snapshot testing',
+      'test runner',
+      'fixtures',
+      'coverage',
+      'continuous integration',
+      'retries',
+      'isolation',
+      'integration testing',
+      'end to end testing',
+    ],
+  ],
+  [
+    /agent|self.correct|zelfcorrect/i,
+    [
+      'agents',
+      'guardrails',
+      'handoffs',
+      'tools',
+      'runner',
+      'orchestration',
+      'evaluations',
+      'multi agent',
+      'results',
+      'context management',
+      'agent loop',
+      'model settings',
+    ],
+  ],
+  [
+    /parallel|concurren|performance|optimalis/i,
+    [
+      'worker threads',
+      'concurrency',
+      'parallelism',
+      'profiling',
+      'caching',
+      'performance',
+      'benchmarking',
+      'async',
+    ],
+  ],
+];
+async function follow(terms, catalog, signal, recent, turn, get = request) {
+  const variants = terms.map((t) => [
+    t,
+    ...alternatives.filter(([re]) => re.test(t)).flatMap(([, a]) => a),
+  ]);
+  const tech =
+    variants.some((a) => a.length > 1) || terms.some((t) => tokens(t).includes('coding'));
+  const priority = tech ? Object.keys(technical) : [];
+  const groups = await Promise.all(priority.map((area) => library(area, signal, get)));
+  const docs = groups.flat();
+  const pool = new Map();
+  function add(page) {
+    if (page && !recent.has(page.key) && !pool.has(page.key)) pool.set(page.key, page);
+  }
+  for (let n = 0; n < 3; n++)
+    for (const words of variants) {
+      const query = words[(turn * 3 + n) % words.length];
+      for (const d of rank(query, docs)) {
+        const name = normalize(d.title);
+        if (
+          !name.includes(normalize(query)) &&
+          !tokens(query).every((t) => tokens(name).includes(t))
+        )
+          continue;
+        add(d);
+      }
+    }
+  if (pool.size < 4) {
+    const words = variants[turn % variants.length];
+    const idx = Math.floor(turn / variants.length);
+    const term = words[idx % words.length];
+    const queries = [
+      term,
+      term + ' examples',
+      term + ' techniques',
+      term + ' best practices',
+      term + ' implementation',
+      term + ' patterns',
+      term + ' methods',
+    ];
+    const query = queries[Math.floor(idx / words.length) % queries.length];
+    if (!group(term)) {
+      const found = await wiki(query, signal, get, true);
+      for (const page of rank(term, found)) add(page);
+    }
+    if (!pool.size && (turn % 10 === 0 || group(term))) {
+      const related = await plan([term], catalog, signal, get, recent);
+      for (const d of related.queue)
+        if (
+          !tech ||
+          !/account verification|hardware testing|mime type|assettypeverification/i.test(d.title)
+        )
+          add(d);
+    }
+  }
+  return [...pool.values()];
+}
+
+module.exports = { follow, parse, plan, article, rank, source, valid, expand };
