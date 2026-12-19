@@ -395,7 +395,13 @@ function create({
                     ? 150000
                     : 75000
                   : 210000;
-      const timeout = AbortSignal.timeout(limit),
+      const drafting =
+        j.selfEdit &&
+        external &&
+        /^(Implement this part of a larger Agent Universe request|Independent code review\. Original goal:)/.test(
+          input,
+        );
+      const timeout = AbortSignal.timeout(drafting ? Math.min(limit, 45000) : limit),
         stop = new AbortController();
       if (codex(model)) {
         if (blocked) throw Error(j.codexAssist ? 'Codex-quota' : 'Codex-reserve');
