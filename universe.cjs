@@ -310,7 +310,7 @@ const devices=require('./device-sync.cjs').create({base,dir,allJobs,jobs,running
 function updateBlock(){
  if(process.env.UNIVERSE_DATA)return 'Open je gewone Universe om bij te werken.'
  if(learning.busy())return 'Wacht tot de leerronde klaar is.'
- if(running.size||projects.hasWork()||counters.report().active.length||jobs.some(j=>j.state==='Bezig'))return 'Er loopt nog een opdracht.'
+ if(running.size||projects.hasWork()||meter.active()||counters.report().active.length||jobs.some(j=>j.state==='Bezig'))return 'Er loopt nog een opdracht.'
  if(setup.status().busy||devices.state().busy)return 'Wacht tot het koppelen of synchroniseren klaar is.'
  if(requests>1)return 'Er worden nog wijzigingen opgeslagen.'
  return ''
@@ -318,13 +318,16 @@ function updateBlock(){
 async function programUpdate(key,id,res){
  const service=require('./program-updates.cjs')
  const context={appVersion,generation,root:__dirname,blocked:updateBlock}
+ if(process.env.UNIVERSE_DATA&&key!=='apply')return {appVersion,generation,blocked:updateBlock(),pending:false}
  if(key!=='apply')return service.check(context,key)
  const reason=updateBlock()
  if(updating||reason)throw Error(reason||'Update al bezig.')
  updating=true
  try{
   await service.install(context,id)
+  if(res.destroyed)throw Error('Open Universe opnieuw om de update te laden.')
   res.once('finish',()=>service.handover(server,url,()=>{updating=false}))
+  res.once('close',()=>{if(!res.writableFinished)updating=false})
   return {restarting:true,generation}
  }catch(e){updating=false;throw e}
 }
@@ -530,7 +533,11 @@ const server=http.createServer(async(req,res)=>{
  if(handover)process.send({ready:true,generation})
  if(!resumePort)spawn('explorer.exe',[url.href],{windowsHide:false})
  }
- setInterval(()=>{if(!running.size&&!learning.busy()&&!setup.status().busy&&!projects.hasWork()&&!pendingReset()&&Date.now()-last>900000)process.exit()},30000)
+ setInterval(()=>{
+  if(updating||Date.now()-last<=900000)return
+  learning.sync()
+  if(!running.size&&!learning.busy()&&!setup.status().busy&&!devices.state().busy&&!projects.hasWork()&&!pendingReset())process.exit()
+ },30000)
 })
 
 

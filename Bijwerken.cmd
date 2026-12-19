@@ -11,7 +11,8 @@ exit /b 0
 // NODE
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
-const root=process.cwd(), exists=fs.existsSync, check=process.argv[1]==='--check';
+const mode=process.argv[1]||'', app=mode==='--app-check'||/^--app-apply=[a-f0-9]{40}$/.test(mode);
+const root=process.cwd(), exists=fs.existsSync, check=mode==='--check'||mode==='--app-check';
 const cv=exists('server.js')&&exists('start-clipverse.cmd'),un=exists('universe.cjs')&&exists('Start Universe.cmd');
 const repo=cv?'Clipverse':'Agent-Universe-Public',slug='NotSvenover/'+repo;
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
@@ -24,6 +25,7 @@ async function download(url){
  return Buffer.from(await r.arrayBuffer());
 }
 async function ask(){
+ if(app)return !check;
  const rl=require('node:readline/promises').createInterface({input:process.stdin,output:process.stdout});
  try{return (await rl.question('Zijn taken klaar en is de app gestopt? Bijwerken [j/N] ')).trim().toLowerCase()==='j'}
  finally{rl.close()}
@@ -48,14 +50,20 @@ function safe(f){
 }
 async function update(){
  if(cv===un)throw Error('Plaats Bijwerken.cmd naast start-clipverse.cmd of Start Universe.cmd.');
+ if(app&&!un)throw Error('Update alleen beschikbaar voor Universe.');
  const clone=exists('.git');
  console.log('Controleren op updates voor '+repo+' ...');
  const api='https://api.github.com/repos/'+slug;
- const sha=JSON.parse(await download(api+'/commits/main')).sha;
+ const commit=JSON.parse(await download(api+'/commits/main')),sha=commit.sha;
  if(!/^[0-9a-f]{40}$/.test(sha))throw Error('Onbekende versie.');
+ if(app&&!check&&mode!=='--app-apply='+sha)throw Error('De versie is veranderd. Controleer opnieuw.');
+ function result(pending,count){
+  if(app)console.log('UNIVERSE_UPDATE '+JSON.stringify({pending,sha,count,zip:!clone,version:commit.commit?.message?.match(/\bv\d+\.\d+\.\d+\b/)?.[0]}));
+ }
  const lock=cv?'package-lock.json':'providers/package-lock.json',old=read(lock);
  const marker=path.join(process.env.LOCALAPPDATA,'ClipverseUpdates',crypto.createHash('sha256').update(root).digest('hex'));
  const modules=path.join(path.dirname(lock),'node_modules');
+ if(app&&exists(marker))throw Error('Rond de eerdere installatie af met Bijwerken.cmd.');
  function dependencies(){
   if(!exists(marker))return;
   console.log('Afhankelijkheden bijwerken ...');
@@ -65,12 +73,14 @@ async function update(){
  if(!check&&exists(marker)){if(!await ask())return;dependencies()}
  if(clone){
   if(git('branch','--show-current')!=='main'||git('status','--porcelain','--untracked-files=no'))throw Error('Bewaar eerst je eigen wijzigingen en schakel naar main.');
-  if(git('rev-parse','HEAD')===sha)return console.log('Je hebt de nieuwste versie.');
+  if(git('rev-parse','HEAD')===sha){result(false);return console.log('Je hebt de nieuwste versie.')}
+  result(true);
   console.log('Nieuwe versie '+sha.slice(0,7)+'.');
   if(check||!await ask())return;
   git('fetch','--no-tags','https://github.com/'+slug+'.git','main');
   if(git('rev-parse','FETCH_HEAD')!==sha)throw Error('Versie gewijzigd. Probeer opnieuw.');
   if(git('merge-base','HEAD',sha)!==git('rev-parse','HEAD'))throw Error('Lokale commits gevonden. Automatische update gestopt.');
+  if(app&&git('diff','--name-only','HEAD',sha,'--','providers/package-lock.json','providers/codex/package-lock.json'))throw Error('Nieuwe afhankelijkheden. Sluit Universe en gebruik Bijwerken.cmd.');
   const bootstrap=!git('ls-files','Bijwerken.cmd');
   const copy=bootstrap&&read('Bijwerken.cmd');
   if(bootstrap){
@@ -90,7 +100,18 @@ async function update(){
    const before=read(f);
    if(!before||hash(before)!==entry.sha)changes.push({f,before,entry});
   }
-  if(!changes.length)return console.log('Je hebt de nieuwste versie.');
+  if(!changes.length){result(false,0);return console.log('Je hebt de nieuwste versie.')}
+  if(app){
+   if(changes.some(c=>/^providers\/(codex\/)?package-lock\.json$/.test(c.f)))throw Error('Nieuwe afhankelijkheden. Sluit Universe en gebruik Bijwerken.cmd.');
+   // A ZIP has no local Git index. Never replace an unrecognized edit on one click.
+   const tag=read('VERSIES.md')?.toString('utf8').match(/^## (v\d+\.\d+\.\d+)/m)?.[1];
+   if(!tag)throw Error('Lokale versie onbekend. Gebruik Bijwerken.cmd.');
+   const oldTree=JSON.parse(await download(api+'/git/trees/'+tag+'?recursive=1'));
+   if(oldTree.truncated||!oldTree.tree?.length)throw Error('Lokale versie kon niet worden gecontroleerd.');
+   const known=new Map(oldTree.tree.map(item=>[item.path,item.sha]));
+   if(changes.some(c=>c.before&&known.get(c.f)!==hash(c.before)))throw Error('Eigen wijzigingen gevonden. Bewaar die eerst of gebruik Bijwerken.cmd.');
+   result(true,changes.length);
+  }
   console.log('Gewijzigde of ontbrekende bestanden ('+changes.length+')',changes.map(c=>c.f).join(', '));
   console.log('Ook eigen wijzigingen hierin worden vervangen. De oude bestanden krijgen een reservekopie.');
   if(check||!await ask())return;
