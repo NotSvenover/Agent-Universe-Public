@@ -70,7 +70,7 @@ function create(dir, now) {
         typeof value.attempts !== 'object' ||
         Object.entries(value.attempts).some(
           ([k, n]) =>
-            !['codex', 'pilot', 'google', 'router', 'local', 'ollama'].includes(k) ||
+            !['codex', 'pilot', 'google', 'router', 'local', 'ollama', 'claude'].includes(k) ||
             !Number.isSafeInteger(n) ||
             n < 0,
         ))
