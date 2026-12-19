@@ -1,0 +1,162 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const council=require('../src/ai/council.cjs'),fleet=require('../src/ai/fleet.cjs')
+const models=['gpt-6.2-sol','gpt-6.1-sol','gpt-6-luna','Gemini','GitHub Copilot','Qwen 3 4B','Gemma 3 4B']
+function make(t,ask,settings={},remember=()=>''){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'council-')),root='a'.repeat(36),prefs=fleet.createPreferences(dir)
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const project=path.join(dir,'Projecten',root)
+ fs.mkdirSync(project,{recursive:true})
+ const j={id:'b'.repeat(36),rootId:root,task:'Geef de kleur van de mascotte.',project,created:Date.now(),...settings}
+ const jobs=[j,{id:root,task:'Kleurentest',project,state:'Klaar',team:[]}]
+ const meter={get:()=>({hold:false}),check:async()=>({hold:false})}
+ const c=council.create({dir,allJobs:()=>jobs,chat:require('../src/chat/chat.cjs'),fleet:{prefs,status:async()=>({models})},files:{pathFor:()=>project},running:new Map(),save(){},checked:()=>ask,meter,images:()=>[],remember})
+ council.configure(j,prefs.read(root));return {j,c,prefs,dir,project}
+}
+test('Iedereen werkt op één vraag, alleen het eindantwoord krijgt de gezamenlijke input',async t=>{
+ let n=0,peak=0,seen=[]
+ const {j,c}=make(t,async(m,p,s,dir,ro,plan,a)=>{
+  assert.ok(ro);seen.push(m)
+  if(a.stage===1){
+   peak=Math.max(peak,++n)
+   assert.doesNotMatch(p,/bijdrage van/)
+   await new Promise(r=>setTimeout(r,14));n--
+   if(m==='Gemini')throw Error('HTTP 429')
+   return 'bijdrage van '+m
+  }
+  assert.ok(p.includes('bijdrage van GitHub Copilot'))
+  assert.ok(p.includes('bijdrage van Qwen 3 4B'))
+  return 'De mascotte is paars.'
+ })
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(seen.length,models.length)
+ assert.equal(new Set(seen).size,models.length)
+ assert.ok(peak>=4)
+ assert.equal(j.team.at(-1).sources.length,5)
+ assert.equal(j.team.filter(a=>a.state==='Overgeslagen').length,1)
+ assert.equal(j.team.at(-1).result,'De mascotte is paars.')
+})
+test('Eén schrijver ontvangt de projectmap, adviseurs uitsluitend tekst',async t=>{
+ let count=0
+ const {j,c,project}=make(t,async(m,p,s,dir,ro,plan,a)=>{
+  if(dir){count++;assert.equal(dir,project);assert.equal(ro,false);assert.equal(a.stage,2)}
+  else assert.ok(ro)
+  return 'Klaar'
+ },{edit:true})
+ await c.run(j)
+ assert.equal(count,1)
+ assert.equal(j.state,'Klaar')
+})
+test('Codex-reserve laat de overige modellen en samenvatting doorwerken',async t=>{
+ const {j,c}=make(t,async(m,p,s)=>{
+  if(m.startsWith('gpt-'))throw Error('Codex-reserve')
+  return 'Het is groen.'
+ })
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(j.team.at(-1).model,'Gemini')
+ assert.equal(j.team.at(-1).result,'Het is groen.')
+})
+test('Bij een lege Codex-limiet kan de lokale schrijver echt een programma aanmaken',async t=>{
+ const {j,c,project}=make(t,async(m,p,s,dir,ro,plan,a)=>{
+  if(a.stage===1)return 'bouw een somfunctie'
+  if(m.startsWith('gpt-'))throw Error('quota exceeded')
+  assert.equal(plan,'write')
+  return JSON.stringify({files:[{path:'src/som.py',find:'',replace:'def som(a,b):\n return a + b\n'}]})
+ },{edit:true})
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(fs.readFileSync(path.join(project,'src/som.py'),'utf8'),'def som(a,b):\n return a + b\n')
+})
+test('Keuze werkt per project, offline sluit ook visuele cloudmodellen uit',t=>{
+ const {j,prefs,dir}=make(t,()=>{})
+ assert.equal(prefs.read(j.rootId).mode,'all')
+ prefs.set(j.rootId,{mode:'offline',access:'read',excluded:['Gemma 3 4B']})
+ const value=fleet.createPreferences(dir).read(j.rootId)
+ assert.equal(value.access,'read')
+ assert.equal(fleet.createPreferences(dir).read().mode,'all')
+ assert.deepEqual(council.organize(j,{models},value).team.map(a=>a.model),['Qwen 3 4B'])
+ assert.throws(()=>council.organize(j,{models},value,true))
+ assert.throws(()=>prefs.set(j.rootId,{mode:'test'}))
+})
+test('Leeg Copilot-quotum en Codex in reserve worden niet ingezet',()=>{
+ const r=fleet.describe({available:models,catalog:models,quota:{hold:true,windows:[{}],remaining:5,reserve:5},copilot:{chat:{hasQuota:false,remainingPercentage:0}},gemini:{models:['Gemini']},offline:[],extras:[]})
+ assert.deepEqual(r.models,['Gemini'])
+})
+test('Een expliciet gekozen model blijft gekozen na herstart en deelt niets bij uitval',t=>{
+ const {dir,j,prefs}=make(t,()=>{})
+ prefs.set('default',{mode:'all',access:'always',interview:'auto'})
+ prefs.set(j.rootId,{mode:'one',model:'Qwen 3 4B',interview:'always'})
+ const after=fleet.createPreferences(dir)
+ const p=after.read(j.rootId)
+ assert.equal(p.model,'Qwen 3 4B')
+ assert.equal(p.interview,'always')
+ assert.equal(p.access,'always')
+ const job={...j,preferred:p.model}
+ const plan=council.organize(job,{models},p)
+ assert.deepEqual(plan.leaders,['Qwen 3 4B'])
+ assert.deepEqual(plan.team.map(a=>a.model),['Qwen 3 4B'])
+ assert.throws(()=>council.organize(job,{models:['Gemini']},p))
+ assert.throws(()=>council.organize(job,{models},{...p,excluded:['Qwen 3 4B']}))
+ after.set(j.rootId,{inherit:true})
+ assert.deepEqual(after.read(j.rootId),after.read('default'))
+ assert.equal(after.read(j.rootId).model,undefined)
+})
+test('Een keuze voor één Codex-model zet alle overige modellen buiten de opdracht',()=>{
+ const chosen={preferred:'gpt-6.2-sol',task:'Waar staat de score?'}
+ const result=council.organize(chosen,{models},{mode:'one'})
+ assert.deepEqual(result.leaders,[chosen.preferred])
+ assert.equal(result.team.length,1)
+ assert.equal(council.organize(chosen,{models},{mode:'all'}).team.length,models.length)
+})
+test('Wachtrij houdt GPU en CPU uit elkaar en slaat geannuleerd werk over',async()=>{
+ const pool=require('../src/ai/worker-pool.cjs').create(()=>2),ctrl=new AbortController(),taken=new Set()
+ const run=lane=>new Promise(resolve=>{assert.ok(!taken.has(lane));taken.add(lane);setTimeout(()=>{taken.delete(lane);resolve(lane)},25)})
+ const a=pool.submit(run,new AbortController().signal),b=pool.submit(run,new AbortController().signal),c=pool.submit(run,ctrl.signal);ctrl.abort()
+ await assert.rejects(c)
+ assert.deepEqual(await Promise.all([a,b]),[0,1])
+ assert.equal(pool.stats().waiting,0)
+})
+test('Ieder beschikbaar model krijgt een eigen taak, één uitvoerder, inclusief aanvullende diensten',()=>{
+ const cloud=require('../src/ai/google-models.cjs').names
+ const models=[...Array.from({length:9},(_,i)=>'gpt-example-'+i),...cloud,'GitHub Copilot',...Object.keys(require('../src/ai/local-ai.cjs').files),...Array.from({length:9},(_,i)=>'OpenRouter · lab/text-'+i+':free')]
+ for(const j of [{edit:false,task:'Geef een voorbeeld.'},{edit:true,task:'Maak een website.'},{edit:true,task:'Bouw een game.'}]){
+  const {team}=council.organize(j,{models},{mode:'all'})
+  assert.equal(team.length,models.length)
+  assert.equal(new Set(team.map(x=>x.name)).size,team.length)
+  assert.equal(team.filter(x=>!x.readOnly).length,j.edit?1:0)
+  assert.ok(team.every(a=>!a.name.startsWith('Specialist ')))
+ }
+})
+test('Eén lokale geheugenopvraging voedt alle adviseurs én de lokale schrijver',async t=>{
+ let reads=0,delivered=0
+ const fact='De afgesproken kleur is meloengeel.'
+ const {j,c,prefs}=make(t,async(m,prompt,s,d,r,plan)=>{
+  assert.ok(prompt.includes(fact));delivered++
+  if(plan==='patch')return JSON.stringify({find:'',replace:'const color = "meloengeel"'})
+  return 'De afgesproken kleur is geschikt.'
+ },{edit:true,task:'Maak kleur.js met de afgesproken kleur.'},()=>{reads++;return fact})
+ prefs.set(j.rootId,{mode:'offline'})
+ j.council.mode='offline'
+ await c.run(j)
+ assert.equal(j.state,'Klaar')
+ assert.equal(reads,1)
+ assert.equal(delivered,2)
+ assert.equal(j.team.at(-1).name,'Developer')
+})
+
+test('Slim vraagt twee snelle adviezen voor Bahrein en behoudt het hele team voor grote opdrachten',()=>{
+ const j={task:'Wat is de ideale strategie in F1 26 voor Bahrein?'}
+ council.configure(j,{mode:'auto'})
+ const inventory={models:[...models,'Gemini 3.5 Flash-Lite']}
+ const team=council.organize(j,inventory,j.council).team
+ assert.deepEqual(team.map(a=>a.model),['Gemini','Gemini 3.5 Flash-Lite','gpt-6.1-sol'])
+ council.configure(j,{mode:'all'})
+ assert.equal(j.council.mode,'all')
+ for(const more of [{edit:true},{teamRequested:true},{task:'Vergelijk uitgebreid de verschillende strategieën.'},{media:['clip']}]){
+  const job={...j,...more}
+  council.configure(job,{mode:'auto'})
+  assert.equal(job.council.mode,'all')
+ }
+})

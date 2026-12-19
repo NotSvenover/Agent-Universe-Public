@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Universe</title>
+<!-- styles -->
+</head>
+<body>
+
+
+
+<dialog id="dayChoice" aria-labelledby="dayTitle" aria-describedby="dayInfo">
+ <form method="dialog">
+  <div class="dayHead"><h2 id="dayTitle">Codex voor deze opdracht?</h2><button value="cancel" aria-label="Annuleren">×</button></div>
+  <b id="dayValue"></b>
+  <progress id="dayMeter" aria-label="Dagbudget gebruikt" max="14"></progress>
+  <p id="dayInfo"></p>
+  <small>Geef je toestemming, dan mogen alle Codex-agenten op deze opdracht over het dagbudget heen. Je reserve blijft beschermd. Bij de volgende opdracht kies je opnieuw.</small>
+  <button value="skip" autofocus>Verder zonder Codex</button>
+  <button value="once">Alleen deze keer met Codex</button>
+ </form>
+</dialog>
+<dialog id="decision" aria-labelledby="question" aria-describedby="reason"><form method="dialog"><div id="symbol" style="justify-content:flex-start;margin:0"></div><h2 id="question"></h2><p id="reason"></p><div><button value="cancel" autofocus>Annuleren</button><button id="accept" value="ok"></button></div></form></dialog><dialog id="talk" aria-labelledby="talkTitle"><h2 id="talkTitle">Universe · lokaal gesprek</h2><p id="talkStatus" role="status"></p><div id="talkLines" role="log"></div><label><input id="ring" type="checkbox" style="width:auto"> Geef een belsignaal als een taak stopt door een fout of pauze</label><form id="talkForm"><input id="utterance" autocomplete="off" placeholder="Vraag iets aan je lokale AI" maxlength="4200" aria-label="Lokale vraag"><div><button type="button" id="listen">Praat</button><button id="talkGo" class="primary">Stuur</button><button type="button" id="hangup">Ophangen</button></div><label><input id="readOut" type="checkbox" checked> Antwoorden voorlezen</label></form></dialog><header><button id="drawer" aria-label="Projecten">☰</button><svg width="37" height="37" viewBox="-20 -20 40 40" fill="none" stroke="#afaaff" stroke-width="2"><circle r="13"/><ellipse rx="20" ry="6" transform="rotate(-35)"/><circle cx="11" cy="-8" r="3" fill="white"/></svg><strong>UNIVERSE</strong><small>AI &nbsp; / &nbsp; Missiecentrum</small><button id="openTalk" title="Lokaal spraakgesprek" aria-label="Lokaal spraakgesprek">☏ Gesprek</button><button id="qbadge" hidden></button><span id="live">Verbinden…</span><button id="panelSwitch" aria-controls="sidePanel" aria-expanded="false">Chat</button></header>
+<main><div id="projects" hidden><h3>GESPREKKEN</h3><button id="freshChat">＋ Nieuwe chat</button><button id="fresh">＋ Nieuw project</button><input id="searchProjects" type="search" aria-label="Zoek chats en projecten" placeholder="Zoek chat of project…"><div id="projectList"></div><details id="bin"><summary id="binCount">Prullenbak</summary><div id="binItems"></div></details></div><section><canvas></canvas><div id="dust"></div><nav><b id="projectHeading"></b><select id="history" aria-label="Missies"></select><button id="demo">▷ Voorbeeld</button><button id="new">＋ Nieuw project</button></nav><div id="map"></div><footer><button style="width:auto;padding:0 10px;font-size:12px" id="agentsSwitch" aria-pressed="false">Agents</button><button id="viewSwitch" title="Wissel tussen brein, galaxy, ruimtestation en vloot">Station</button><button id="left" aria-label="Draai links">↶</button><span id="stage"></span><button id="right" aria-label="Draai rechts">↷</button></footer></section>
+<aside id="sidePanel"><details hidden id="providers" style="padding:10px 12px;margin-bottom:12px;background:#131d32;border-radius:12px"><summary>Voorkeur voor één AI · <b id="routeName"></b></summary><p>Hybride verdeelt planning, analyse en losse modules over Gemini en Copilot. Lokale modellen beoordelen resultaten. Codex integreert en test. De gekozen diensten ontvangen opdrachten en relevante bijdragen. Elke dienst heeft eigen limieten.</p><select aria-label="Dienst voor lichte taken" id="route"><option>Hybride</option><option>Codex</option><option>GitHub Copilot</option><option>Qwen 3 4B</option><option>Gemma 3 4B</option><option>Qwen Coder 3B</option><option>Qwen Coder 7B</option><option>Mistral 7B</option><option>DeepSeek R1 7B</option><option value="Gemini">Gemini 3.1 Flash-Lite</option><option>Gemini 3.5 Flash-Lite</option></select><p>De lokale modellen draaien om de beurt. Als alle alternatieven uitvallen, gebruikt Universe een standaardplan en toont het de oorspronkelijke testresultaten.</p></details><div id="budget" hidden>
+<div class="quotahead"><b>Codex · resterend</b><button id="refreshQuota" title="Verbruik opnieuw meten">↻</button></div>
+<div id="windows"></div>
+<div id="allUsage" style="border-top:1px solid #ffffff20;margin-top:12px;padding-top:12px" hidden>
+<div class="quotahead"><b>Totaal · <span id="calls"></span></b><small id="since"></small></div>
+<small id="tokenCount"></small><div id="mix" title="Verdeling van gemeten tokens per AI" aria-label="Verdeling van gemeten tokens"></div><div id="byAI"></div><small>Aanroepen vanuit Universe, inclusief mislukte pogingen. Elke dienst heeft een eigen limiet.</small></div>
+<div id="qnotice"></div>
+<details><summary id="qsummary">Reserve instellen</summary>
+<label>Onderbreek bij<select id="reserve"><option>5</option><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option><option>40</option></select></label>
+<p>De kleinste resterende ruimte bepaalt de grens. Vijf procentpunten eerder starten geen nieuwe stappen. Bij de reserve of een ontbrekende meting worden actieve Codex-stappen onderbroken. Na een automatische pauze hervat Universe zodra alle gemeten vensters weer boven de startgrens zitten. Handmatige pauzes blijven staan. Een onderbroken stap begint opnieuw met de opgeslagen bestanden.</p>
+<p>Accountbreed Codex-verbruik. Metingen kunnen vertraagd zijn. Alleen deze versie van Universe kan haar eigen stappen pauzeren.</p>
+<small id="reading"></small></details>
+</div>
+<div id="msg"></div><div id="edit">
+<label>Projectnaam<input id="blankName" maxlength="60" placeholder="Naam voor een lege projectchat"></label><button id="newBlank">＋ Project toevoegen</button><br><small>OF START MET EEN OPDRACHT</small><h2>Wat wil je maken?</h2>
+<textarea id="task" rows="4" maxlength="36000" placeholder="Bijv. Ontwerp een app voor mijn sportclub en schrijf de code voor de startpagina."></textarea>
+<div id="smartNote" class="policy"><b>AI-netwerk</b><p>De beschikbare modellen werken samen aan één resultaat.</p></div><p id="permission">Bouwmodus · webtoegang en lokale uitvoering in een nieuwe projectmap.</p><button class="primary" id="start">Start missie →</button><small id="cost"></small><details id="config"><summary>Team, toegang en privacy</summary><label>Toegang<select id="access"><option value="build">Bouwen · web, code en tests</option><option value="chat">Alleen advies</option></select></label><p id="rights">De gekozen diensten ontvangen je opdracht en relevante projectinhoud. Eén uitvoerder kan bestanden schrijven. Met Codex kan die ook tests uitvoeren en pakketten installeren.</p><div id="automatic" hidden><label>Taakverdeling<select id="mode"><option value="auto">Automatisch · parallel team</option><option value="fixed">Vast team</option></select></label><div id="pool"><label hidden>Maximum per missie<select id="limit"></select></label><label><input id="memory" type="checkbox"> Lees gedeelde Obsidian-notities</label><p>Alleen de tekst onder ‘Gedeeld met agents’ wordt uit de Obsidian-notitie gelezen.</p></div></div><small id="teamHead">02 &nbsp; / &nbsp; TEAM</small><p id="tip">Kies een agent om zijn rol of model te wijzigen.</p>
+<h3 id="agent"></h3>
+<div id="manual"><label>Naam<input id="name" maxlength="32"></label>
+
+<label>Rol<textarea id="role" rows="3" maxlength="1800"></textarea></label>
+<button id="add">＋ Agent</button> <button id="remove">Verwijder</button></div><label>Model<select id="model"></select></label>
+<details><summary>Modellen en privacy</summary><p>Alle getoonde GPT-modellen werken via je ChatGPT-account in Codex. Elke aanroep telt mee voor je gebruikslimiet. Claude en GitHub Copilot gebruiken hun eigen aanmelding. Start Ollama met een geïnstalleerd model om lokaal te werken.</p><button id="refresh">Zoek lokale modellen</button><p id="found"></p><p>Elke gekozen dienst ontvangt de opdracht en eerdere bijdragen. Cloudmodellen gebruiken je accountlimiet. Voor volledig lokaal gebruik kies je bij elke agent Ollama. Missies worden lokaal opgeslagen in %LOCALAPPDATA%\AgentUniverse. Bouwen werkt uitsluitend met de ChatGPT-modellen. Elke bouwmissie krijgt een eigen map onder Projecten. De sandbox beperkt schrijven, maar kan bestanden buiten het project lezen.</p></details>
+</details></div>
+<div id="thread" hidden>
+<div id="conversationTitle"><h2 id="threadName"></h2><small id="threadState"></small></div>
+<div id="tabs"><button id="toChat">Gesprek</button><button id="toAgent">Agents</button><button id="wide" title="Gesprek vergroten of verkleinen">⤢</button><button id="rename">Hernoem</button><button id="trash">Verwijder</button></div>
+<form id="renameBox" hidden><input aria-label="Naam van chat of project" maxlength="60" required id="projectName"><button>Opslaan</button> <button type="button" id="cancelName">Annuleren</button></form>
+<div id="pendingQueue"></div><div id="dialog" role="log" aria-label="Projectgesprek"></div>
+<form id="composer"><p id="chatNotice"></p><div id="pendingFiles"></div><input id="mediaPick" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.m4v,.txt,.md,.csv,.tsv,.json,.jsonl,.yaml,.yml,.xml,.log,.js,.cjs,.mjs,.ts,.jsx,.tsx,.py,.java,.cs,.cpp,.lua,.html,.css,.sql,.sh,.ps1,.pdf,.docx,.xlsx,.pptx,.srt,.vtt,.toml,.go,.rs,.php,.ini,.c,.h,.rb" multiple hidden><textarea id="message" rows="3" maxlength="60000" aria-label="Vervolgbericht" placeholder="Vraag iets over dit project…"></textarea>
+<div><button hidden id="attach" type="button" aria-label="Bestand toevoegen" title="Bestand toevoegen">＋</button><button id="speak" type="button" aria-pressed="false" title="Dicteren in het Nederlands">Dicteren</button><span id="voiceInfo" role="status"></span><button id="queueMsg" type="button" hidden>In wachtrij</button><button id="chatStop" type="button" hidden>Stop</button><button id="sendChat" class="primary">Verstuur ↑</button></div><select id="chatIntent" aria-label="Actie voor dit bericht" style="width:auto;padding:3px 6px;font-size:11px"><option value="auto">Automatisch</option><option value="ask">Alleen vragen</option><option value="edit">Bewerken</option><option value="self">Universe verbeteren</option></select><small id="help"></small><details id="mediaHelp"><summary>Bestanden · plakken of slepen</summary><p>Maximaal vier documenten of afbeeldingen, of één video. Tekst, code, PDF, DOCX, XLSX en PPTX tot 16 MB en 100.000 tekens per document. Media tot 100 MB. Geselecteerde diensten ontvangen de relevante tekst. Alleen modellen met beeldondersteuning krijgen afbeeldingen. Geen wachtwoorden meesturen.</p></details></form>
+</div>
+<div id="idleInfo"></div><div id="monitor" hidden></div></aside></main>
+<!-- FreeSurfer fsaverage5 pial surfaces, Nilearn, rounded millimetres. See README. -->
+
+<!-- panels -->
+<!-- scripts -->
+</body>
+</html>
