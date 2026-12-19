@@ -1,10 +1,11 @@
 const { randomUUID } = require('node:crypto');
 const { privateText } = require('./project-files.cjs');
 const { build } = require('./roblox.cjs');
+const step = require('./studio-step.cjs');
 
 // The server owns the target, permissions and exact tool arguments. A job only
-// persists its display name. Reopening an old conversation cannot replay a write.
-function create({ studio, changed = () => {}, clock = Date.now }) {
+// persists the place name and outcome labels, never an action payload or lease.
+function create({ studio, changed = () => {}, clock = Date.now, automatic = () => false }) {
   const turns = new WeakMap();
   let connection,
     opening = false,
@@ -19,6 +20,7 @@ function create({ studio, changed = () => {}, clock = Date.now }) {
       label,
       lease,
       connected: studio.alive(),
+      automatic: automatic(root),
       busy: !!owner,
       approval: pending && {
         job: owner.id,
@@ -122,7 +124,7 @@ function create({ studio, changed = () => {}, clock = Date.now }) {
       else changed();
     });
   }
-  function begin(j, signal) {
+  function begin(j, signal, policy = {}) {
     validate(j);
     signal.throwIfAborted();
     if (owner || opening) throw Error('Studio is bezig.');
@@ -146,44 +148,121 @@ function create({ studio, changed = () => {}, clock = Date.now }) {
       const value = String(out.result || '');
       return privateText(value) ? '[Afgeschermde gegevens niet gedeeld]' : value.slice(0, 8000);
     }
+    const direct = policy.work && !policy.review && automatic(j.rootId);
+    const used = new Set();
+    let writing = false,
+      closed = false,
+      before;
     async function context() {
       const info = available('search_game_tree')?.read
         ? await read('search_game_tree', { max_depth: 3, head_limit: 90 })
         : await read('get_studio_state', {});
+      before = info;
       return 'Roblox Studio · ' + link.label + '\n' + info;
     }
-    async function execute(name, args) {
+    function preflight(name, args) {
       guard();
-      validate(j);
-      if (name !== 'build_parts' && (!available(name) || available(name).read))
+      if (closed || writing) throw Error('De vorige actie is niet bevestigd. Controleer Studio.');
+      if (!policy.work) throw Error('Deze vraag vraagt niet om een Studio-wijziging.');
+      if (!available(name === 'build_parts' ? 'execute_luau' : name) || available(name)?.read)
         throw Error('Deze actie is niet beschikbaar.');
-      // Only an explicit construction request may bypass the preview, and
-      // even then only the hard-coded, validated new-parts recipe is allowed.
-      if (name === 'build_parts' && !buildRequest(j.task)) {
+      step.validate(name, args, j.task);
+      if (used.has(step.identity(name, args)))
+        throw Error(
+          'Deze wijziging is al uitgevoerd. Controleer het resultaat en ga door met een andere stap of rond af.',
+        );
+      if (policy.single && used.size)
+        throw Error('De gevraagde enkele wijziging is al uitgevoerd.');
+    }
+    async function apply(name, args, chain) {
+      guard();
+      if (!chain) {
+        validate(j);
+        if (name !== 'build_parts' && (!available(name) || available(name).read))
+          throw Error('Deze actie is niet beschikbaar.');
+      }
+      const auto = chain && direct && automatic(j.rootId);
+      if (name === 'build_parts' && (policy.review || (!auto && !buildRequest(j.task)))) {
         args = { code: build(args?.parts) };
         name = 'execute_luau';
       }
+      // A dispatch attempt survives interruption. A new process or a retry
+      // cannot take ownership of an old turn and repeat an uncertain write.
       j.studio.attempted = true;
+      changed();
       let out = await call(name, args, 'build');
       if (out.proposal) {
         const { ticket } = out.proposal;
-        const approved = await permission(out.proposal, signal);
-        out = await studio.action({ key: 'decide', id: ticket, approved }, signal);
-        if (!approved) return 'Geen akkoord ontvangen. Studio is niet gewijzigd.';
+        const approved = auto || (await permission(out.proposal, signal));
+        if (approved) guard();
+        out = await studio.action({ key: 'decide', id: ticket, approved, direct: !!auto }, signal);
+        if (!approved)
+          return {
+            declined: true,
+            message: 'Geen akkoord ontvangen. Deze stap heeft Studio niet gewijzigd.',
+          };
       }
       guard();
-      const result = String(out.result || '').trim();
-      return (
-        'Studio · ' +
-        link.label +
-        ' · ' +
-        (name === 'build_parts'
-          ? args.parts.length === 1
-            ? '1 onderdeel geplaatst'
-            : args.parts.length + ' onderdelen geplaatst'
-          : name + ' uitgevoerd') +
-        (result && !privateText(result) ? '\n\n' + result.slice(0, 3000) : '')
-      );
+      const result = step.safeOutput(out.result, 3000);
+      const label = step.label(name, args);
+      return {
+        result,
+        label,
+        message: 'Studio · ' + link.label + ' · ' + label + (result ? '\n\n' + result : ''),
+      };
+    }
+    async function execute(name, args) {
+      return (await apply(name, args, false)).message;
+    }
+
+    async function perform(name, args, phase) {
+      preflight(name, args);
+      used.add(step.identity(name, args));
+      writing = true;
+      const previous = before;
+      try {
+        const action = await apply(name, args, true);
+        if (action.declined) {
+          closed = true;
+          return action;
+        }
+        const item = { tool: name, label: action.label, checked: false };
+        (j.studio.steps ??= []).push(item);
+        phase('Resultaat controleren');
+        const snapshot = await context();
+        if (name === 'multi_edit' && available('script_read')?.read) {
+          const content = await read('script_read', { target_file: args.file_path });
+          const addition = args.edits
+            .at(-1)
+            .new_string.trim()
+            .split(/\r?\n/)
+            .find((line) => line.trim());
+          if (
+            !content.trim() ||
+            content.startsWith('[Afgeschermd') ||
+            (addition && !content.includes(addition.trim()) && content.length < 8000)
+          )
+            throw Error(
+              'De wijziging is verstuurd, maar kon niet in het script worden teruggelezen.',
+            );
+          item.check = 'Script teruggelezen';
+        } else {
+          if (!before?.trim() || before.startsWith('[Afgeschermd'))
+            throw Error('De wereld kon na de actie niet worden gecontroleerd.');
+          item.check =
+            before !== previous ? 'Projectstructuur gewijzigd' : 'Projectstructuur opnieuw gelezen';
+        }
+        item.checked = true;
+        changed();
+        return { ...action, snapshot, check: item.check };
+      } catch (e) {
+        // Never allow another model to replay a write after an error, a lost
+        // reply, a rejected permission or a failed follow-up observation.
+        closed = true;
+        throw e;
+      } finally {
+        writing = false;
+      }
     }
     function close() {
       if (owner !== j) return;
@@ -191,7 +270,15 @@ function create({ studio, changed = () => {}, clock = Date.now }) {
       owner = undefined;
       changed();
     }
-    return { tools: link.tools, context, read, execute, close };
+    return {
+      tools: link.tools.filter((t) => t.read || step.allowed(t.name)),
+      context,
+      read,
+      execute,
+      perform,
+      preflight,
+      close,
+    };
   }
   return {
     state,

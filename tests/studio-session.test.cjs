@@ -4,7 +4,7 @@ const { create, buildRequest } = require('../src/projects/studio-session.cjs');
 const roblox = require('../src/projects/roblox.cjs');
 
 const parts = [{ name: 'Bridge', pos: [0, 1, 2], size: [8, 1, 2], rgb: [20, 120, 255] }];
-function sandbox(multiple = false) {
+function sandbox(multiple = false, auto = false) {
   let now = 0,
     alive = true;
   const windows = [{ id: 'one', name: 'Test', mode: 'Edit', placeId: 5 }];
@@ -46,7 +46,7 @@ function sandbox(multiple = false) {
       },
     }),
   });
-  const session = create({ studio, clock: () => now });
+  const session = create({ studio, clock: () => now, automatic: () => auto });
   const j = { id: 'a', rootId: 'chat', task: 'Bouw een brug' };
   const ctrl = new AbortController();
   return {
@@ -58,10 +58,10 @@ function sandbox(multiple = false) {
     expire() {
       now += 90001;
     },
-    async begin() {
+    async begin(policy) {
       const { lease } = await session.connect('chat', multiple ? 'two' : undefined);
       session.attach(j, lease);
-      return session.begin(j, ctrl.signal);
+      return session.begin(j, ctrl.signal, policy);
     },
   };
 }
@@ -143,4 +143,89 @@ test('only explicit requests qualify for the fixed build recipe', async () => {
   session.decide('chat', lease, approval.ticket, false);
   assert.match(await out, /niet gewijzigd/);
   runner.close();
+});
+
+test('Opted-in executions re-read the game and only advance to distinct steps', async () => {
+  const { session, j, begin, actions } = sandbox(false, true);
+  const run = await begin({ work: true });
+  const phase = () => {};
+  await run.context();
+  await run.perform('execute_luau', { code: 'return 1' }, phase);
+  assert.equal(session.state().approval, undefined);
+  assert.equal(session.state().automatic, true);
+  await assert.rejects(run.perform('execute_luau', { code: 'return 1' }, phase), /al uitgevoerd/);
+  const result = await run.perform('build_parts', { parts }, phase);
+  assert.match(result.label, /geplaatst/);
+  assert.deepEqual(
+    actions.map((a) => a.name),
+    ['search_game_tree', 'execute_luau', 'search_game_tree', 'execute_luau', 'search_game_tree'],
+  );
+  assert.ok(j.studio.steps.every((s) => s.checked));
+  assert.doesNotMatch(JSON.stringify(j), /return 1|Instance.new/);
+  run.close();
+  assert.throws(() => session.validate(j), /nieuwe actie/);
+});
+test('A direct request cannot change the active Studio target or use a game while it is playing', async () => {
+  for (const change of [{ placeId: 901 }, { mode: 'Play' }]) {
+    const { begin, actions, windows } = sandbox(false, true);
+    const run = await begin({ work: true });
+    Object.assign(windows[0], change);
+    await assert.rejects(
+      run.perform('execute_luau', { code: 'return 2' }, () => {}),
+      /veranderd|Edit/,
+    );
+    await assert.rejects(
+      run.perform('execute_luau', { code: 'return 3' }, () => {}),
+      /vorige actie/,
+    );
+    assert.equal(actions.length, 0);
+    run.close();
+  }
+});
+test('Preview requests override automatic mode and declining ends that sequence', async () => {
+  const { session, begin, actions } = sandbox(false, true);
+  const run = await begin({ work: true, review: true });
+  const waiting = run.perform('build_parts', { parts }, () => {});
+  await new Promise(setImmediate);
+  const { lease, approval } = session.state();
+  assert.ok(approval);
+  session.decide('chat', lease, approval.ticket, false);
+  assert.equal((await waiting).declined, true);
+  await assert.rejects(
+    run.perform('execute_luau', { code: 'return 1' }, () => {}),
+    /vorige actie/,
+  );
+  assert.equal(actions.length, 0);
+  run.close();
+});
+test('Studio limits direct changes to an actual task and refuses unrelated cloud, code imports or clearing a place', async () => {
+  const { begin, actions } = sandbox(false, true);
+  const run = await begin({ work: true, single: true });
+  for (const code of [
+    'workspace:ClearAllChildren()',
+    'return require(123)',
+    'game:HttpGet("example")',
+  ]) {
+    await assert.rejects(
+      run.perform('execute_luau', { code }, () => {}),
+      /deze game/,
+    );
+  }
+  await assert.rejects(
+    run.perform('open_cloud_invoke', { endpoint: 'test' }, () => {}),
+    /beschikbaar/,
+  );
+  assert.equal(actions.length, 0);
+  await run.perform('execute_luau', { code: 'return 42' }, () => {});
+  await assert.rejects(
+    run.perform('execute_luau', { code: 'return 43' }, () => {}),
+    /enkele wijziging/,
+  );
+  run.close();
+  const next = await sandbox(false, true).begin({ work: false });
+  await assert.rejects(
+    next.perform('execute_luau', { code: 'return 42' }, () => {}),
+    /vraag/,
+  );
+  next.close();
 });

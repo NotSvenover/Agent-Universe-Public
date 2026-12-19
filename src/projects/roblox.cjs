@@ -164,7 +164,13 @@ function create({
       throw Error('Stop eerst de speelsessie. Bouwen kan alleen in Edit.');
     signal?.throwIfAborted();
     const result = await link.call(step.name, step.args);
-    if (result.isError) throw Error('Studio · ' + text(result).slice(0, 1000));
+    if (
+      result.isError ||
+      /^(?:(?:execution|runtime|syntax) error:|error(?: executing (?:lua|luau|script))?:|failed to execute\b)/i.test(
+        text(result).trim(),
+      )
+    )
+      throw Error('Studio · ' + text(result).slice(0, 1000));
     const image = result.content?.find(
       (c) =>
         c.type === 'image' &&
@@ -262,7 +268,7 @@ function create({
       );
     }
   }
-  async function action({ key, items = {}, task, model, id, approved }, cancel) {
+  async function action({ key, items = {}, task, model, id, approved, direct }, cancel) {
     if (key === 'status') return status();
     if (key === 'close') {
       disconnect();
@@ -294,7 +300,12 @@ function create({
         pending = null;
         if (approved !== true) return { result: 'Geannuleerd.' };
         if (clock() >= saved.until) throw Error('Toestemming verlopen. Start de stap opnieuw.');
-        return await execute(saved.target, saved.step, false, cancel);
+        return await execute(
+          saved.target,
+          saved.step,
+          direct === true && saved.step.name !== 'start_stop_play',
+          cancel,
+        );
       }
       pending = null;
       const target = current.find((s) => s.id === items?.studio);
