@@ -2929,3 +2929,105 @@ function studioReports(t) {
     })
     .join('');
 }
+
+// Slash suggestions only complete text. The existing submit handlers run commands.
+function slashSuggestions(field, commands) {
+  const menu = document.createElement('div');
+  menu.id = field.id + '-commands';
+  menu.className = 'slashMenu';
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-label', 'Commando’s');
+  menu.setAttribute('popover', 'manual');
+  menu.hidden = true;
+  document.body.append(menu);
+  field.setAttribute('aria-controls', menu.id);
+  field.setAttribute('aria-autocomplete', 'list');
+  let selected = 0,
+    items = [];
+  function close() {
+    if (menu.matches(':popover-open')) menu.hidePopover();
+    menu.hidden = true;
+    field.removeAttribute('aria-activedescendant');
+  }
+  function place() {
+    if (menu.hidden) return;
+    const r = field.getBoundingClientRect();
+    const above = r.top > Math.min(290, innerHeight / 2);
+    menu.style.width = Math.max(0, Math.min(innerWidth - 16, Math.max(300, r.width))) + 'px';
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.maxHeight = Math.max(60, (above ? r.top : innerHeight - r.bottom) - 16) + 'px';
+    menu.style.top = (above ? r.top - menu.offsetHeight - 6 : r.bottom + 6) + 'px';
+  }
+  function highlight(i) {
+    selected = (i + items.length) % items.length;
+    Array.from(menu.children).forEach((el, k) =>
+      el.setAttribute('aria-selected', String(k === selected)),
+    );
+    const row = menu.children[selected];
+    field.setAttribute('aria-activedescendant', row.id);
+    row.scrollIntoView({ block: 'nearest' });
+  }
+  function choose(i) {
+    field.value = '/' + items[i][0] + ' ';
+    close();
+    field.focus();
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function refresh() {
+    const match = field.value.match(/^\s*\/([a-z]*)$/i);
+    if (!match || document.activeElement !== field) return close();
+    items = commands.filter(([name]) => name.startsWith(match[1].toLowerCase()));
+    if (!items.length) return close();
+    menu.replaceChildren(
+      ...items.map(([name, help, icon], i) => {
+        const row = document.createElement('div');
+        row.id = menu.id + '-' + name;
+        row.setAttribute('role', 'option');
+        row.innerHTML =
+          '<span aria-hidden="true">' +
+          icon +
+          '</span><b>/' +
+          name +
+          '</b><small>' +
+          help +
+          '</small>';
+        row.onmousedown = (e) => e.preventDefault();
+        row.onclick = () => choose(i);
+        return row;
+      }),
+    );
+    menu.hidden = false;
+    if (!menu.matches(':popover-open')) menu.showPopover();
+    place();
+    highlight(0);
+  }
+  field.addEventListener('input', refresh);
+  field.addEventListener('focus', refresh);
+  field.addEventListener('blur', close);
+  field.addEventListener(
+    'keydown',
+    (e) => {
+      if (menu.hidden || e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') close();
+      else if (e.key.startsWith('Arrow')) highlight(selected + (e.key === 'ArrowDown' ? 1 : -1));
+      else choose(selected);
+    },
+    true,
+  );
+  window.addEventListener('resize', place);
+  document.addEventListener('scroll', place, true);
+}
+const chatCommands = [
+  ['interview', 'Laat Universe eerst verduidelijkende vragen stellen.', '?'],
+  ['onthoud', 'Bewaar een feit lokaal in het geheugen.', '◇'],
+  ['universe', 'Geef een wijziging aan Universe zelf door.', '✧'],
+  ['canva', 'Maak een ontwerp via Codex, zonder bijlagen.', '✎'],
+];
+slashSuggestions($('#message'), chatCommands);
+slashSuggestions(
+  $('#task'),
+  chatCommands.filter(([name]) => name === 'interview' || name === 'universe'),
+);

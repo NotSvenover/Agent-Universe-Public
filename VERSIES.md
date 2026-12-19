@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.6
+
+- Typ / aan het begin van een bericht voor bestaande commando’s met uitleg. Kies met de muis, Enter of Tab. Escape sluit de lijst.
+
 ## v0.50.5
 
 - Technische zoektermen blijven bij het gekozen onderwerp. Zelfupdates beperken de hoeveelheid broncode per model en wisselen na een time-out sneller van model.
