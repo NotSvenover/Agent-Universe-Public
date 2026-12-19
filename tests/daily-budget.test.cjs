@@ -14,16 +14,17 @@ function temp(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-test('Gisteren 22 en vandaag 1 kost 9 van 14. Bewaren en herlezen boekt de 8 slechts eenmaal.', async (t) => {
+test('Dagstart verdeelt resterend tegoed zonder dubbele aftrek, ook bij een herstart.', async (t) => {
   const dir = temp(t),
     first = day.bounds(at).reset;
   const yesterday = day.advance(null, w(22), first - 4000);
   const now = day.advance(yesterday, w(23), first + 60000);
   assert.equal(now.spent, 1);
-  assert.equal(now.carry, 8);
+  assert.equal(now.carry, 0);
+  assert.equal(day.describe(now).limit, 11.14);
   const q = day.describe(now);
-  assert.equal(q.used, 9);
-  assert.equal(q.left, 5);
+  assert.equal(q.used, 1);
+  assert.equal(q.left, 10.14);
   assert.equal(q.hold, false);
   const legacy = { ...now, v: 1 };
   delete legacy.carry;
@@ -32,11 +33,11 @@ test('Gisteren 22 en vandaag 1 kost 9 van 14. Bewaren en herlezen boekt de 8 sle
   const restored = day.create(dir).read(w(23), first + 61000);
   assert.deepEqual(restored, q);
   assert.equal(JSON.parse(fs.readFileSync(file)).v, 2);
-  const near = day.create(dir).read(w(27), first + 62000);
-  assert.equal(near.used, 13);
+  const near = day.create(dir).read(w(33), first + 62000);
+  assert.equal(near.used, 11);
   assert.ok(near.hold && !near.hard);
-  const block = day.create(dir).read(w(28), first + 63000);
-  assert.equal(block.used, 14);
+  const block = day.create(dir).read(w(34), first + 63000);
+  assert.equal(block.used, 12);
   assert.ok(block.hard);
 });
 test('Eerdere weekstand en een gedeeltelijke eerste dag worden niet als schuld geboekt', () => {
@@ -64,7 +65,7 @@ test('Eerdere weekstand en een gedeeltelijke eerste dag worden niet als schuld g
   };
   assert.equal(day.describe(day.advance(partial, w(23), first + 70000)).used, 1);
 });
-test('Een latere start met een historisch meetpunt bewaart de overdracht en verrekent extra verbruik', async (t) => {
+test('Een latere start met een historisch meetpunt bewaart het openingssaldo en verrekent extra verbruik', async (t) => {
   const dir = temp(t),
     first = day.bounds(at).reset;
   const prev = day.create(dir);
@@ -72,15 +73,16 @@ test('Een latere start met een historisch meetpunt bewaart de overdracht en verr
   const current = await day
     .create(dir)
     .readAccount(w(27), first + 4 * hr, async () => ({ at: first + hr, used: 22 }));
-  assert.equal(current.carry, 8);
-  assert.equal(current.used, 13);
+  assert.equal(current.carry, 0);
+  assert.equal(current.opening, 78);
+  assert.equal(current.used, 5);
   assert.equal(current.spent, 5);
   const end = day.bounds(first).reset;
   const late = day.create(dir).read(w(31), end - 2000);
-  assert.equal(late.used, 17);
+  assert.equal(late.used, 9);
   const next = day.create(dir).read(w(31), end + 3000);
-  assert.equal(next.carry, 3);
-  assert.equal(next.left, 11);
+  assert.equal(next.carry, 0);
+  assert.equal(next.left, 11.5);
   assert.equal(day.create(dir).read(w(31), day.bounds(end).reset + 500).carry, 0);
 });
 test('Geen opbouw van ongebruikt tegoed en geen dubbele aftrek bij klokverzet of overgeslagen dagen', () => {
@@ -93,9 +95,9 @@ test('Geen opbouw van ongebruikt tegoed en geen dubbele aftrek bij klokverzet of
       reset = +stamp - 2 * hr + week;
     const over = day.advance(null, w(32, reset), +stamp);
     const current = day.advance(over, w(32, reset), next);
-    assert.equal(current.carry, 18);
-    assert.equal(day.describe(current).left, 0);
-    assert.equal(day.advance(over, w(32, reset), day.bounds(next).reset).carry, 4);
+    assert.equal(current.carry, 0);
+    assert.equal(day.describe(current).left, 9.71);
+    assert.equal(day.advance(over, w(32, reset), day.bounds(next).reset).carry, 0);
     assert.equal(day.advance(day.advance(null, w(2, reset), +stamp), w(2, reset), next).carry, 0);
   }
 });
@@ -103,8 +105,9 @@ test('Begin van de accountweek vandaag, afgeronde metingen, gedeeltelijke dag en
   let s = day.advance(null, w(7), at);
   assert.equal(day.describe(s).used, 7);
   assert.equal(day.describe(s).partial, false);
-  for (const n of [7, 6, 7, 9, 13]) s = day.advance(s, w(n), at + 100);
-  assert.equal(s.spent, 13);
+  assert.equal(day.describe(s).limit, 12.5);
+  for (const n of [7, 6, 7, 9, 12]) s = day.advance(s, w(n), at + 100);
+  assert.equal(s.spent, 12);
   const q = day.combine({ hold: false, hard: false }, day.describe(s));
   assert.ok(q.hold && q.dayOnly && !q.hard);
   const a = day.advance(s, w(14), at + 200);
@@ -177,7 +180,7 @@ test('Parallelle aanvragen delen één accountmeting. De gewone 5% reserve blijf
           primary: {
             usedPercent: used,
             windowDurationMins: 10080,
-            resetsAt: Math.floor(Date.now() / 1000) + 3600,
+            resetsAt: Math.floor(Date.now() / 1000) + 5 * 86400,
           },
         },
       };
@@ -205,7 +208,7 @@ test('Eenmalige toestemming geldt alleen voor de actuele opdracht en verliest va
         primary: {
           usedPercent: used,
           windowDurationMins: 10080,
-          resetsAt: Math.floor(Date.now() / 1000) + 3600,
+          resetsAt: Math.floor(Date.now() / 1000) + 5 * 86400,
         },
       },
     }),
@@ -287,7 +290,8 @@ test('Een latere start herkent eerder accountverbruik vandaag en negeert vreemde
   const q = await ledger.readAccount(weekly, current, history);
   assert.equal(q.used, 14);
   assert.equal(q.since, first);
-  assert.ok(q.partial && q.hard);
+  assert.ok(q.partial && !q.hard);
+  assert.equal(q.opening, 69);
   const next = await day.create(root).readAccount({ ...weekly, left: 54 }, current + 5000, history);
   assert.equal(next.used, 15);
   assert.equal(calls, 1);
@@ -300,14 +304,41 @@ test('Vroege weekreset herstelt een gemengde meting en bewaart nieuw verbruik', 
   const old = { ...day.advance(null, w(58), at), spent: 36, carry: 8 };
   fs.writeFileSync(file, JSON.stringify(old));
   const now = day.create(dir).read(w(1), at + 1000);
-  assert.deepEqual([now.used, now.carry, now.left], [1, 0, 13]);
+  assert.deepEqual([now.used, now.carry, now.left], [1, 0, 11.5]);
   assert.equal(day.create(dir).read(w(2), at + 2000).used, 2);
   assert.equal(day.create(dir).read(w(1), at + 3000).used, 2);
   const prev = { ...old, weekEnd: at + 2 * hr };
-  assert.equal(day.describe(day.advance(prev, w(1), at + 3000)).used, 44);
+  assert.equal(day.describe(day.advance(prev, w(1), at + 3000)).used, 36);
 });
 
 test('Een vervroegd nieuw weekvenster telt meteen vanaf de nieuwe meting', () => {
   const old = day.advance(null, w(58, at + 3 * hr), at - 2 * hr);
   assert.equal(day.describe(day.advance(old, w(1), at)).used, 1);
+});
+
+test('70 over drie kalenderdagen blijft vandaag 23,33 en wordt morgen opnieuw verdeeld', () => {
+  const end = day.bounds(at).reset,
+    reset = end + 30 * hr;
+  let s = day.advance(null, w(30, reset), at);
+  assert.equal(day.describe(s).limit, 23.33);
+  s = day.advance(s, w(40, reset), end - 500);
+  assert.equal(day.describe(s).limit, 23.33);
+  const next = day.describe(day.advance(s, w(41, reset), end + 300));
+  assert.deepEqual([next.limit, next.used, next.left], [30, 1, 29]);
+  assert.equal(day.describe(day.advance(null, w(30, end), at)).limit, 70);
+});
+
+test('Zaterdagavond tot zaterdagavond raakt acht dagen. Zondag resteren zeven.', () => {
+  const start = +new Date(2026, 11, 19, 22, 49, 38);
+  const reset = start + week,
+    midnight = day.bounds(start).reset;
+  const saturday = day.advance(null, w(0, reset), start);
+  assert.deepEqual([day.describe(saturday).days, day.describe(saturday).limit], [8, 12.5]);
+  const late = day.advance(saturday, w(3, reset), midnight - 100);
+  const sunday = day.describe(day.advance(late, w(4, reset), midnight + 100));
+  assert.deepEqual([sunday.days, sunday.opening, sunday.limit, sunday.left], [7, 97, 13.86, 12.86]);
+  const last = day.advance(late, w(90, reset), reset - 500);
+  assert.equal(day.describe(last).days, 1);
+  const renewed = day.describe(day.advance(last, w(0, reset + week), reset));
+  assert.deepEqual([renewed.days, renewed.limit, renewed.used], [8, 12.5, 0]);
 });

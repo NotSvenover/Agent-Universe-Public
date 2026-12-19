@@ -1313,7 +1313,9 @@ function dayBreakdown(b) {
   return (
     fmt(b.spent ?? b.used) +
     ' vandaag' +
-    (b.carry ? ' + ' + fmt(b.carry) + ' van gisteren' : '') +
+    (b.days
+      ? ' · ' + fmt(b.opening) + '% bij dagstart ÷ ' + b.days + (b.days === 1 ? ' dag' : ' dagen')
+      : '') +
     ' · ' +
     fmt(b.left ?? Math.max(0, b.limit - b.used)) +
     ' over'
@@ -1335,7 +1337,11 @@ async function dailyChoice(root, { manual = false, force = false } = {}) {
     b = q.daily;
   if (d.open) return null;
   $('#dayValue').textContent =
-    b.used.toLocaleString('nl-NL') + ' / ' + b.limit + ' procentpunt · ' + dayBreakdown(b);
+    b.used.toLocaleString('nl-NL') +
+    ' / ' +
+    b.limit.toLocaleString('nl-NL') +
+    ' procentpunt · ' +
+    dayBreakdown(b);
   $('#dayMeter').value = b.used;
   $('#dayInfo').textContent =
     (b.hard
@@ -1387,6 +1393,7 @@ function quotaUI() {
         (!q || (q.hold && !q.dayOnly)) &&
         job()?.team.some((t) => models.filter((m) => m.startsWith('gpt-')).includes(t.model)));
 }
+let quotaBoundary;
 async function inspectQuota(op) {
   try {
     const r = await fetch(
@@ -1397,7 +1404,12 @@ async function inspectQuota(op) {
     );
     if (!r.ok) throw Error();
     const q = await r.json();
+    if (currentQuota?.at > q.at) return currentQuota;
     currentQuota = q;
+    clearTimeout(quotaBoundary);
+    const boundary = Math.min(q.daily?.reset ?? Infinity, ...(q.windows || []).map((w) => w.reset));
+    if (Number.isFinite(boundary) && boundary > Date.now())
+      quotaBoundary = setTimeout(() => inspectQuota(), boundary - Date.now() + 120);
     fetch(url + '/totals')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -1450,7 +1462,11 @@ async function inspectQuota(op) {
     $('#budget').hidden = false;
     $('#qbadge').hidden = false;
     $('#qbadge').textContent = q.daily
-      ? 'Codex · ' + q.daily.used.toLocaleString('nl-NL') + '/' + q.daily.limit + '%'
+      ? 'Codex · ' +
+        q.daily.used.toLocaleString('nl-NL') +
+        '/' +
+        q.daily.limit.toLocaleString('nl-NL') +
+        '%'
       : q.windows.length
         ? 'Codex · ' + q.remaining + '% over'
         : 'Codex · onbekend';
@@ -1487,18 +1503,18 @@ async function inspectQuota(op) {
         '<div class="qrow"><div>Dagbudget</div><strong>' +
           b.used.toLocaleString('nl-NL') +
           ' / ' +
-          b.limit +
+          b.limit.toLocaleString('nl-NL') +
           '%</strong></div><div class="qbar ' +
           (b.hold ? 'warn' : '') +
           '"><i style="width:' +
-          Math.min(100, (b.used * 100) / b.limit) +
-          '%"></i></div><small>' +
-          esc(dayBreakdown(b)) +
-          '</small>',
+          b.limit
+          ? Math.min(100, (b.used * 100) / b.limit)
+          : 100 + '%"></i></div><small>' + esc(dayBreakdown(b)) + '</small>',
       );
     }
     $('#qnotice').textContent =
-      q.reason || (q.daily ? 'Accountbreed · overschrijding gaat af van de volgende dag.' : '');
+      q.reason ||
+      (q.daily ? 'Accountbreed · nieuwe verdeling om middernacht en bij de weekreset.' : '');
     $('#qsummary').textContent =
       'Reserve ' + q.reserve + '% · geen nieuwe stappen bij ' + (q.reserve + 5) + '%';
     $('#reading').textContent = 'Meting ' + new Date(q.at).toLocaleTimeString('nl-NL');
