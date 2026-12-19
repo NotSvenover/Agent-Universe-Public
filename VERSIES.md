@@ -4,6 +4,14 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.44.0
+
+- **Verbeteren** begrijpt Nederlandse zinnen over programmeren. Het wisselt Roblox-lessen af met algemene programmeerbronnen als je om beide vraagt. Ook na de eerste 24 treffers zoekt het door. Bij een lege selectie staat er waarom er geen nieuwe bronnen zijn.
+- **AI instellen** laat je Claude, ChatGPT, Gemini en GitHub Copilot samen of apart kiezen. Opus kan automatisch meewerken. Fable vereist toestemming per opdracht.
+- Kies bij de eerste start of je de zes lokale modellen nu of later wilt ophalen. Universe controleert bestaande bestanden en nieuwe downloads.
+- **Roblox Studio** is bereikbaar via de zijbalk. Lezen en eenvoudige onderdelen bouwen kan lokaal. Verwijderen, publiceren en vrije code vragen eerst akkoord.
+- Klap de navigatie, de agentlijst, de vormkeuze, de netwerkkaart en de bestandenlijst apart in en uit.
+
 ## v0.43.0
 
 - **Volg in brein** opent één overzicht met al je kennis. Nieuwe punten zijn tijdens een ronde doorzoekbaar. Je ziet het totaal, de groei en de actieve onderzoekers.
