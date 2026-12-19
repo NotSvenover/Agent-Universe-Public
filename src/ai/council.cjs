@@ -450,7 +450,9 @@ function create({
       } else {
         const self = j.selfEdit && require('../projects/self-edit.cjs');
         dirPath = self ? self.root : j.project ? files.pathFor(root, j.folder) : null;
-        snapshot = self ? self.snapshot(j.task) : source.select(dirPath, j.task, j.files, j.edit);
+        snapshot = self
+          ? self.snapshot(j.selfTask || j.task)
+          : source.select(dirPath, j.task, j.files, j.edit);
       }
       const inventory = await fleet.status(false, c.mode === 'offline', j);
       if (inventory.quota?.dayOnly) c.daySkipped = true;
@@ -476,8 +478,8 @@ function create({
       ask = checked(j);
       const prior = j.rootId ? chat.recent(allJobs(), j, true) : {};
       const media = j.media?.length ? require('../chat/media-chat.cjs').context(j.media) : '';
-      const memory = remember(j);
-      const common = prior.history || '';
+      const memory = j.selfEdit ? '' : remember(j);
+      const common = j.selfEdit ? '' : prior.history || '';
       const context = [
         common ? 'Recente chatcontext:\n' + excerpt(common, 2100) : '',
         media ? excerpt(media, 4500) : '',
@@ -507,7 +509,11 @@ function create({
         try {
           const answer = await invoke(
             a,
-            briefing(j, a, briefContext(isLocal(a.model) ? 3200 : 6200)),
+            briefing(
+              j.selfEdit ? { ...j, task: j.selfTask || j.task } : j,
+              a,
+              briefContext(isLocal(a.model) ? 3200 : 6200),
+            ),
             'brief',
           );
           if (receiving()) {
@@ -660,7 +666,7 @@ function create({
         const write = j.edit && !j.selfEdit && codex(m),
           patch = j.edit && !write;
         try {
-          const target = patch && isLocal(m) && oneFile(j, snapshot);
+          const target = patch && !j.selfEdit && isLocal(m) && oneFile(j, snapshot);
           if (
             j.edit &&
             ((!j.selfEdit && files.pathFor(root, j.folder) !== dirPath) ||
@@ -672,7 +678,12 @@ function create({
             leader,
             target
               ? singlePrompt(j, target, memory, common)
-              : finalPrompt(j, context, patch, memory),
+              : finalPrompt(
+                  j.selfEdit ? { ...j, task: j.selfTask || j.task } : j,
+                  context,
+                  patch,
+                  memory,
+                ),
             target ? 'patch' : patch ? 'write' : false,
             write,
           );
