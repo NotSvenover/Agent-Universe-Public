@@ -509,6 +509,8 @@ const roblox = require('../projects/roblox.cjs').create({ counters });
 const studioChat = require('../projects/studio-session.cjs').create({
   studio: roblox,
   automatic: () => fleet.prefs.read('default').studioAuto === true,
+  testEnabled: () => fleet.prefs.read('default').studioChecks !== false,
+  dir,
   changed: () => {
     stateRevision++;
   },
@@ -1082,7 +1084,11 @@ const server = http
         return send(await learningAction({ key, limit, auto, items, codexOnce, id }));
       if (op === 'fleet') return send(await fleet.status(true));
       if (op === 'strategy') {
-        if (items && Object.hasOwn(items, 'studioAuto') && studioChat.state()?.busy)
+        if (
+          items &&
+          (Object.hasOwn(items, 'studioAuto') || Object.hasOwn(items, 'studioChecks')) &&
+          studioChat.state()?.busy
+        )
           throw Error('Rond de Studio-opdracht af voor je de uitvoerstand wijzigt.');
         stateRevision++;
         if (id !== 'default' && !allJobs().some((row) => !row.rootId && row.id === id))
@@ -1220,10 +1226,14 @@ const server = http
         next.approved = approved === true;
         next.interviewRequested = interview === true;
         next.explicitAsk = next.standalone || intent === 'ask';
-        if (studioChat.has(next.rootId) || items?.studio !== undefined) {
+        if (
+          studioChat.has(next.rootId) ||
+          items?.studio !== undefined ||
+          items?.studioTest !== undefined
+        ) {
           if (selection?.length || scope || next.edit || /^\/canva(?:\s|$)/i.test(next.task))
             throw Error('Ontkoppel Studio om een andere werkruimte te gebruiken.');
-          studioChat.attach(next, items?.studio);
+          studioChat.attach(next, items?.studio, items?.studioTest);
         }
         if (next.standalone && (selection?.length || scope))
           throw Error(

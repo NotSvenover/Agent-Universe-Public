@@ -323,8 +323,50 @@ function create({
       }
     }
   }
+  // Not an HTTP action. Only the local, fixed test harness can select Client.
+  async function playtest(studioId, { signal, phase, program, scope }) {
+    const { play, playTools } = require('./studio-play.cjs');
+    const target = current.find((x) => x.id === studioId);
+    if (!target || !pinned || running || pending || !link?.alive())
+      throw Error('De Studio-test heeft geen vrije, gekoppelde wereld.');
+    if (!playTools.every((name) => tool(name)?.inputSchema?.properties?.studio_id))
+      throw Error('Studio biedt niet alle functies voor een Play-test.');
+    running = true;
+    try {
+      return await play({
+        signal,
+        phase,
+        program,
+        scope,
+        async call(name, args, cancel) {
+          if (!playTools.includes(name)) throw Error('Onbekende testfunctie.');
+          const actual = await verify(target);
+          if (name === 'start_stop_play' && args.is_start && actual.mode !== 'Edit')
+            throw Error('Studio is niet meer in Edit.');
+          const step = specification(target, name, args);
+          if (name === 'execute_luau') {
+            if (
+              args.code !== program ||
+              args.datamodel_type !== 'Client' ||
+              !tool(name).inputSchema.properties.datamodel_type
+            )
+              throw Error('Alleen de ingebouwde speltest kan in de testspeler draaien.');
+            step.args.datamodel_type = 'Client';
+            if (tool(name).inputSchema.properties.timeout) step.args.timeout = 45;
+          }
+          cancel?.throwIfAborted();
+          const reply = await link.call(name, step.args);
+          if (reply.isError) throw Error('Studio-test mislukt bij ' + name + '.');
+          return text(reply).slice(-60000);
+        },
+      });
+    } finally {
+      running = false;
+    }
+  }
   return {
     action,
+    playtest,
     busy: () => running,
     alive: () => !!link?.alive(),
     pin() {

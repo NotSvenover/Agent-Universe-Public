@@ -37,6 +37,16 @@
     el('rbNotice').textContent = text;
     el('rbNotice').classList.toggle('uvWarn', error);
   }
+  let savingMode = false;
+  function showMode() {
+    const direct = routeSettings.crew?.default?.studioAuto === true;
+    const locked = savingMode || !!state()?.busy;
+    el('rbDirect').checked = direct;
+    el('rbCheckMode').hidden = !direct;
+    el('rbChecks').checked = routeSettings.crew?.default?.studioChecks !== false;
+    el('rbDirect').disabled = locked;
+    el('rbChecks').disabled = locked || !direct;
+  }
   function show() {
     const link = state();
     el('rbChatTitle').textContent = link
@@ -44,8 +54,7 @@
       : job()
         ? projectName(rootOf(job()))
         : 'Nieuwe chat';
-    el('rbDirect').checked = routeSettings.crew?.default?.studioAuto === true;
-    el('rbDirect').disabled = !!link?.busy;
+    showMode();
     el('rbChoose').hidden = true;
     el('rbHow').open = false;
     el('rbConnect').textContent = 'Verbinden';
@@ -188,7 +197,7 @@
       ? 'Direct uitvoeren staat aan. Open Studio-instellingen.'
       : 'Toon een voorbeeld voor code. Open Studio-instellingen.';
     el('rbMode').setAttribute('aria-label', el('rbMode').title);
-    if (link.busy) el('rbDirect').disabled = true;
+    if (win.open && !savingMode) showMode();
     el('rbDetach').disabled = link.busy;
     el('rbDetach').title = link.busy ? 'Stop de opdracht om te ontkoppelen' : 'Studio ontkoppelen';
     el('chatIntent').hidden = el('deskOpen').hidden = el('queueMsg').hidden = true;
@@ -199,10 +208,11 @@
   };
   rail.onclick = quick.onclick = show;
   el('rbMode').onclick = show;
-  el('rbDirect').onchange = async (e) => {
-    const field = e.target,
-      wanted = field.checked;
-    field.disabled = true;
+  el('rbDirect').onchange = el('rbChecks').onchange = async (e) => {
+    const checks = e.target.id === 'rbChecks',
+      wanted = e.target.checked;
+    savingMode = true;
+    el('rbDirect').disabled = el('rbChecks').disabled = true;
     el('rbConnect').disabled = true;
     try {
       const res = await fetch(url + '/action', {
@@ -210,23 +220,27 @@
         body: JSON.stringify({
           op: 'strategy',
           id: 'default',
-          items: { studioAuto: wanted },
+          items: checks ? { studioChecks: wanted } : { studioAuto: wanted },
         }),
       });
       const result = await res.json();
       if (!res.ok) throw Error(result);
       (routeSettings.crew ??= {}).default = result;
       message(
-        wanted
-          ? 'Direct uitvoeren staat aan op deze pc.'
-          : 'Voor code krijg je weer een voorbeeld.',
+        checks
+          ? wanted
+            ? 'Automatische Play-tests staan aan.'
+            : 'Automatische Play-tests staan uit.'
+          : wanted
+            ? 'Direct uitvoeren staat aan op deze pc.'
+            : 'Voor code krijg je weer een voorbeeld.',
       );
       await load();
     } catch (e) {
-      field.checked = routeSettings.crew?.default?.studioAuto === true;
       message(e.message, true);
     } finally {
-      field.disabled = !!state()?.busy;
+      savingMode = false;
+      showMode();
       el('rbConnect').disabled = opening;
     }
   };

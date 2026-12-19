@@ -36,15 +36,31 @@ async function fixture(t, daily = false) {
   }
  }
  const roblox=require('./src/projects/roblox.cjs'), makeStudio=roblox.create
- let actionCount=0,proposals=0
+ let actionCount=0,proposals=0,playing=false, demoScript='local active = false\nreturn active',scriptEdits=0
  roblox.create=(options)=>makeStudio({...options,models:()=>[],connect:async()=>({
    alive:()=>true,close(){},
-   tools:['search_game_tree','execute_luau'].map(name=>({name,inputSchema:{properties:{
-     studio_id:{},max_depth:{},head_limit:{},code:{},datamodel_type:{}
+   tools:['search_game_tree','execute_luau','get_studio_state','get_console_output','start_stop_play','script_read','multi_edit'].map(name=>({name,inputSchema:{properties:{
+     studio_id:{},max_depth:{},head_limit:{},code:{},datamodel_type:{},instance_type:{},target_file:{},should_read_entire_file:{},file_path:{},edits:{},is_start:{}
    }}})),
    async call(name,args){
-     if(name==='list_roblox_studios')return {structuredContent:[{id:'one',name:'Sample place',mode:'Edit'}]}
+     if(name==='list_roblox_studios')return {structuredContent:[{id:'one',name:'Sample place',mode:playing?'Play':'Edit'}]}
      if(args.studio_id!=='one')throw Error('Incorrect window')
+     const text=s=>({content:[{type:'text',text:s}]})
+     if(name==='get_studio_state')return text(playing?'Current Studio Mode: Play\nAvailable DataModels: Server, Client':'Current Studio Mode: Edit\nAvailable DataModels: Edit')
+     if(name==='get_console_output')return text(playing&&demoScript.includes('false')?'ServerScriptService.Demo:1: Script error: disabled':'')
+     if(name==='start_stop_play'){
+       if(playing===args.is_start)throw Error('wrong mode')
+       playing=args.is_start
+       return text('ok')
+     }
+     if(name==='search_game_tree'&&args.instance_type)return text(JSON.stringify([{fullPath:'ServerScriptService.Demo',className:'Script'}]))
+     if(name==='script_read'&&args.target_file==='ServerScriptService.Demo')return text(demoScript.split('\n').map((l,i)=>' '+(i+1)+'→'+l).join('\n'))
+     if(name==='multi_edit'){
+       if(playing||args.file_path!=='ServerScriptService.Demo'||args.edits[0].old_string!==demoScript||scriptEdits++)throw Error('unsafe edit')
+       demoScript=args.edits[0].new_string
+       return text('script changed')
+     }
+     if(name==='execute_luau'&&playing&&args.datamodel_type==='Client'&&args.code.includes('UV_CHECKS='))return text('UV_CHECKS=[true]')
      if(name==='search_game_tree')return {content:[{type:'text',text:'Workspace.TestSpawn • plaats '+actionCount}]}
      if(name==='execute_luau'){
        actionCount++
@@ -55,6 +71,7 @@ async function fixture(t, daily = false) {
    }
  })})
  require('./src/ai/local-ai.cjs').generate=async(model,input,signal,plan)=>{
+  if(input.startsWith('You repair existing Roblox Luau')&&input.includes('1|local active = false')&&input.includes('disabled'))return JSON.stringify({patches:[{file:1,edits:[{from:1,to:1,text:'local active = true'}]}]})
   if(input.includes('Je werkt in de verbonden Roblox Studio-wereld.')){
     if(!input.includes('Workspace.TestSpawn'))throw Error('Geen projectcontext')
     if(input.endsWith('Bouw de oefenbaan. Behoud de eerdere delen.')){
@@ -453,5 +470,62 @@ test(
     assert.match(read.team.at(-1).result, /TestSpawn/);
     assert.doesNotMatch(read.team.at(-1).result, /Alleen gelezen/);
     await action({ op: 'studioChat', key: 'close', id: a, items: { lease } });
+  },
+);
+
+test(
+  'Live chat takes a failing test through Play, edit, full readback and a green retest without another message',
+  { timeout: 14000 },
+  async (t) => {
+    const { action, get } = await fixture(t);
+    const root = await action({ op: 'newChat' });
+    await action({
+      op: 'strategy',
+      id: 'default',
+      items: { studioAuto: true, studioChecks: true },
+    });
+    const { lease } = await action({ op: 'studioChat', id: root, key: 'connect' });
+    const items = {
+      studio: lease,
+      studioTest: { paths: ['ServerScriptService.Demo'], checks: [] },
+    };
+    await action(
+      {
+        op: 'chat',
+        id: root,
+        task: 'Test de game en verbeter het script',
+        items: { ...items, studioTest: { paths: ['game.X'], checks: [] } },
+      },
+      400,
+    );
+    const id = await action({
+      op: 'chat',
+      id: root,
+      task: 'Test de game en verbeter het script',
+      items,
+    });
+    for (let i = 0; i < 180; i++) {
+      const s = await get('state');
+      assert.ok(!s.studioChat?.approval);
+      const job = s.jobs.find((x) => x.id === id);
+      if (job && !s.busy.length) {
+        assert.equal(job.state, 'Klaar', job.team.at(-1)?.error);
+        assert.deepEqual(
+          job.studio.tests.map((r) => r.checks.map((c) => c.pass)),
+          [
+            [true, false],
+            [true, true],
+          ],
+        );
+        assert.equal(job.studio.steps.length, 1);
+        assert.equal(job.studio.steps[0].checked, true);
+        assert.match(job.team.at(-1).result, /Ronde 2 · 2 van 2/);
+        assert.doesNotMatch(JSON.stringify(job), /UV_CHECKS|local active =|disabled|old_string/);
+        assert.equal(s.studioChat.busy, false);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 35));
+    }
+    assert.fail('Studio task stalled');
   },
 );
