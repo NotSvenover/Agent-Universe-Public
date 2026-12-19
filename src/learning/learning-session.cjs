@@ -4,8 +4,11 @@ const fs = require('node:fs'),
   path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const MIN = 60000;
-function create(dir, now) {
-  const file = path.join(dir, 'learning-session.json');
+function create(dir, now, slot = 0) {
+  const file = path.join(
+    dir,
+    slot ? 'learning-session-' + slot + '.json' : 'learning-session.json',
+  );
   function write(value) {
     fs.writeFileSync(file + '.tmp', JSON.stringify(value), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
