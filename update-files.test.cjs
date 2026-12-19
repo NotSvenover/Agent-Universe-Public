@@ -23,3 +23,16 @@ test('ZIP updates refuse links at every path component',()=>{
  for(const link of ['providers',path.join('providers','codex'),path.normalize(target)])
   assert.throws(()=>validator(true,link)(target),/Bestandskoppeling/)
 })
+test('The organized source tree is accepted without opening arbitrary nested paths',()=>{
+ const safe=validator()
+ for(const name of ['src/core/server.cjs','src/ai/council.cjs','tests/learning.test.cjs',
+  'ui/brain/cortex.b64','ui/brain/scene.js','ui/app/app.css','docs/SECURITY.md',
+  'scripts/Aanmelden Claude.cmd','.editorconfig','.prettierignore','.prettierrc.json']){
+  assert.equal(safe(name),true,name)
+  // Clipverse already has its own scripts folder.
+  assert.equal(validator(false)(name),name.startsWith('scripts/'),name)
+ }
+ for(const name of ['src/secrets/auth.cjs','src/core/../escape.cjs','src/core/run.cmd',
+  'scripts/other.cmd','ui/brain/personal.b64','ui/brain/.config.js','tests/credentials.json'])assert.equal(safe(name),false,name)
+ assert.throws(()=>validator(true,'ui')('ui/app/app.js'),/Bestandskoppeling/)
+})

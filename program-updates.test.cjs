@@ -56,6 +56,12 @@ test('ZIP updates verify the selected commit and skip locally edited files',asyn
  const gitHash=s=>crypto.createHash('sha1').update('blob '+s.length+'\0'+s).digest('hex')
  const list=content=>({tree:[{type:'blob',path:name,mode:'100644',sha:gitHash(content)}]})
  const files={'commits/main':{sha},['git/trees/'+sha+'?recursive=1']:list(next),'git/trees/v1.0.0?recursive=1':list(old)}
+ const previous=files['git/trees/v1.0.0?recursive=1'].tree
+ for(const f of ['memory.html','custom.cjs','Projecten/example.cjs'])previous.push({type:'blob',path:f,mode:'100644',sha:gitHash(old)})
+ fs.writeFileSync(path.join(root,'memory.html'),old)
+ fs.writeFileSync(path.join(root,'custom.cjs'),'my own version')
+ fs.mkdirSync(path.join(root,'Projecten'))
+ fs.writeFileSync(path.join(root,'Projecten','example.cjs'),old)
  const updater=fs.readFileSync(path.join(__dirname,'Bijwerken.cmd'),'utf8').replace(/^.*?\/\/ NODE\r?\n/s,'')
  fs.writeFileSync(path.join(root,'Start Universe.cmd'),'')
  fs.writeFileSync(path.join(root,'Bijwerken.cmd'),updater)
@@ -76,4 +82,8 @@ test('ZIP updates verify the selected commit and skip locally edited files',asyn
  assert.equal(fs.readFileSync(dest,'utf8'),next)
  const [backup]=fs.readdirSync(path.join(root,'ClipverseUpdates'))
  assert.equal(fs.readFileSync(path.join(root,'ClipverseUpdates',backup,name),'utf8'),old)
+ assert.equal(fs.readFileSync(path.join(root,'ClipverseUpdates',backup,'memory.html'),'utf8'),old)
+ assert.equal(fs.existsSync(path.join(root,'memory.html')),false)
+ assert.equal(fs.readFileSync(path.join(root,'custom.cjs'),'utf8'),'my own version')
+ assert.equal(fs.readFileSync(path.join(root,'Projecten','example.cjs'),'utf8'),old)
 })
