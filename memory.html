@@ -240,7 +240,8 @@ body.atlasMode.drawer #projects:not([hidden]){display:block!important;left:8px;t
 #amResearchLive span{min-width:0;flex:1}
 #amResearchLive :is(b,small){display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;line-height:1.55}
 #amResearchLive small{color:#93bdb0}
-#amResearchLive strong{color:#9ffbdb;font-variant-numeric:tabular-nums;white-space:nowrap}
+#amResearchLive strong{color:#9ffbdb;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+#amResearchLive strong small{color:#b0d7ca;font-weight:400}
 #atlasShell #amLearn[data-running=true]{background:#10241e;padding:5px 9px;border-radius:7px;color:var(--amHi)}
 #atlasShell #amLearn[data-running=true]::after{content:'LIVE';font:600 10px var(--am);letter-spacing:.6px}
 @container (max-width:780px){#atlasShell #amResearchLive{width:min(85%,415px);top:55px}#atlasShell #amLearn[data-running=true]::after{display:none}}
@@ -301,7 +302,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
  shell.innerHTML=`
   <canvas id="amField" aria-hidden="true"></canvas>
   <canvas id="amInk" tabindex="0" role="img" aria-label="Geheugen in 3D. Sleep om te draaien, scrol om in te zoomen. Gebruik de pijltjes, plus, min of Home. Alle punten zijn ook beschikbaar onder Geheugen."></canvas>
-  <button hidden id="amResearchLive" data-am="learning"><i aria-hidden="true"></i><span><b></b><small></small></span><strong></strong></button>
+  <button hidden id="amResearchLive" data-am="learning"><i aria-hidden="true"></i><span><b></b><small></small></span><strong><span id="amBrainTotal"></span><small id="amRoundAdded"></small></strong></button>
   <div class="amBar">
    <button class="amHeading" data-am="brain" title="Overzicht herstellen">${icon('brain')}<span>Brein</span></button>
    <div class="spacer"></div>
@@ -535,6 +536,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
   Q('#amScope span').textContent=roundViewer?'Live leerronde':scope?projectName(scope):'Alle gesprekken'
   Q('#amGrowthCount').textContent=fmt(groups.length)+' rollen · '+fmt(rows.length)+' kernpunten'
   Q('#amCount').textContent=fmt(rows.length)+(rows.length===1?' herinnering':' herinneringen')
+  researchTotal()
   Q('#amHint').textContent=liveNames.length?liveNames.length+' actief · stippellijn = samen · lichtspoor = overdracht':'Elk punt opent één herinnering. Klik op een icoon voor de werknemer.'
   empty.hidden=rows.length>0||!!view||activeJobs.length>0
   if(!empty.hidden&&!jobs.length)empty.innerHTML=`<b>Welkom bij Universe</b><p>Koppel je eerste AI. Zodra je iets bewaart, verschijnt hier je eerste kennispunt.</p>${button('connect','AI koppelen','isLight')} ${button('newChat','Nieuwe chat')}`
@@ -760,6 +762,12 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
 
 
 
+ function researchTotal(){
+  const total=scope?data.rows.filter(r=>!r.hidden).length:rows.length
+  const label=displayReady?fmt(total)+(roundViewer?' in dit venster':' in je brein'):'Laden…'
+  Q('#amBrainTotal').textContent=label
+  if(Q('#learnBrainTotal'))Q('#learnBrainTotal').textContent=label
+ }
  function showResearch(d){
   const prior=lastResearch
   lastResearch=d
@@ -775,7 +783,7 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
    const detail=names[0]||d.current?.[0]||d.events?.[0]||'Kennis verwerken'
    bar.querySelector('b').textContent='Live · '+d.phase
    bar.querySelector('small').textContent=(d.withoutCodex?'Zonder Codex · ':'')+detail
-   bar.querySelector('strong').textContent='+'+fmt(d.added)+' nieuw'
+   Q('#amRoundAdded').textContent='+'+fmt(d.added)+' deze ronde'
    bar.style.setProperty('--elapsed',Math.max(0,Math.min(100,(Date.now()-d.start)*100/(d.end-d.start)))+'%')
    bar.title=researchInfo+' · '+d.checked+' gecontroleerd · Open Verbeteren'
   }
@@ -868,7 +876,9 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
    target.innerHTML='<h3>'+esc(d.phase)+(d.running?' · maximaal '+Math.floor(left/60)+'m '+left%60+'s':'')+'</h3>'+
     (d.topics?.length?'<p><b>Onderwerpen</b> · '+esc(d.topics.join(' · '))+'</p>':'')+
     (d.running?'<p>'+(d.resumed?'Hervat · ':'')+'Tot '+until+' · Verversen kan gewoon.</p>':'')+
-    '<p>'+d.checked+' gecontroleerd · '+d.added+' toegevoegd'+(d.updated?' · '+d.updated+' bijgewerkt':'')+' · '+d.failed+' onbruikbaar</p><p>'+d.total+' bronnen in geheugen · '+d.rules+' geteste regels · '+(d.reviews||0)+' beoordelingen</p>'
+    '<p><b id="learnBrainTotal"></b> · +'+fmt(d.added)+' deze ronde</p>'+
+    '<p>'+d.checked+' gecontroleerd'+(d.updated?' · '+d.updated+' bijgewerkt':'')+' · '+d.failed+' onbruikbaar</p><p>'+d.total+' geleerde bronnen · '+d.rules+' geteste regels · '+(d.reviews||0)+' beoordelingen</p>'
+   researchTotal()
    Q('#learnEvents').innerHTML='<p>'+Object.entries(d.counts).map(([field,n])=>esc(field)+' '+n).join(' · ')+'</p>'+
     (d.active.length?'<h3>Bezig met beoordelen</h3>'+d.active.map(name=>'<p>'+esc(name)+'</p>').join(''):'')+
     (d.current||[]).map(x=>'<div class="amTiny">'+esc(x)+'</div>').join('')+
@@ -1081,7 +1091,12 @@ body.roundViewer #atlasShell :is([data-am=dock],[data-am=add],[data-am=test],[da
    if(!Q('#learnTopics').reportValidity()||!Q('#learnMinutes').reportValidity()||!Q('#learnMinutes').value)return
    return learningRequest('start')
   }
-  if(op==='followResearch')return close()
+  if(op==='followResearch'){
+   scope=''
+   close()
+   update()
+   return
+  }
   if(op==='researchStop')return learningRequest('stop')
   if(op==='researchUndo')return learningRequest('undo')
   if(op==='grow')return growth(!growing)
