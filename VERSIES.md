@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.3
+
+- Onderwerprondes zoeken met verwante termen en extra technische documentatie door tot de eindtijd. Dubbele kennis wordt overgeslagen.
+
 ## v0.50.2
 
 - Grote opdrachten bewaren per groep eisen de bijbehorende test en controle. Bij hervatten gaan onbewezen onderdelen weer open.
