@@ -36,7 +36,11 @@ function render() {
   const markup = panels.map((name) => read('ui/' + name + '.html'));
   const geometry = read('ui/brain/cortex.b64').replace(/\s/g, '');
   const code = ['<script type="application/octet-stream" id="cortex">' + geometry + '</script>'];
-  for (const name of ['src/usage/eta.cjs', ...scripts.map((n) => 'ui/' + n + '.js')]) {
+  for (const name of [
+    'src/usage/eta.cjs',
+    'src/chat/project-edit.cjs',
+    ...scripts.map((n) => 'ui/' + n + '.js'),
+  ]) {
     code.push('<script>\n' + read(name) + '\n</script>');
   }
   return read('ui/app/index.html')

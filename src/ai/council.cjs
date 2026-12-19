@@ -295,9 +295,9 @@ function singlePrompt(j, target, facts = '', recent = '') {
 }
 function finalPrompt(j, context, patch = false, facts = '') {
   const action = patch
-    ? 'Geef uitsluitend een geldig JSON-object. Schema {"files":[{"path":"src/app.js","find":"uniek letterlijk origineel fragment","replace":"nieuwe tekst"}],"summary":"samenvatting"}. Voor een nieuw bestand is find leeg en replace de volledige inhoud. Een vervanging per bestand. Geef geen verzonnen bestandspaden voor bestaande bestanden. Geen tests claimen. Als de opdracht wezenlijke details mist, geef een lege files-lijst en stel een gerichte vraag in summary.'
+    ? 'Voer de gevraagde wijziging direct uit via de bestanden in je antwoord. Vraag niet of je mag beginnen. Geef uitsluitend een geldig JSON-object. Schema {"files":[{"path":"src/app.js","find":"uniek letterlijk origineel fragment","replace":"nieuwe tekst"}],"summary":"samenvatting"}. Voor een nieuw bestand is find leeg en replace de volledige inhoud. Een vervanging per bestand. Geef geen verzonnen bestandspaden voor bestaande bestanden. Geen tests claimen. Als de opdracht wezenlijke details mist, geef een lege files-lijst en stel een gerichte vraag in summary.'
     : j.edit
-      ? 'Je bent de enige uitvoerder met schrijftoegang. Maak het gevraagde resultaat in deze werkmap. Inspecteer de actuele code, volg lokale projectafspraken, voer gerichte tests uit, herstel fouten en geef de oplevering. Vraag bij een onduidelijk doel eerst om verduidelijking. Geen wijzigingen buiten het project, geen systeemwijzigingen, externe publicaties of geheimen. Meld eerlijk welke bestanden en tests je hebt gecontroleerd.'
+      ? 'Je bent de enige uitvoerder met schrijftoegang. Voer de concrete opdracht nu uit in deze werkmap. Werk zelfstandig verder tot de opdracht is uitgevoerd en gecontroleerd of een echt obstakel overblijft. Vraag niet of je mag beginnen. Lever geen plan in plaats van de wijziging. Inspecteer de actuele code, volg lokale projectafspraken, voer gerichte tests uit, herstel fouten en geef de oplevering. Vraag bij een onduidelijk doel eerst om verduidelijking. Geen wijzigingen buiten het project, geen systeemwijzigingen, externe publicaties of geheimen. Meld eerlijk welke bestanden en tests je hebt gecontroleerd.'
       : 'Beantwoord de gebruiker direct. Geen tools of bestandswijzigingen. Respecteer de gevraagde lengte.';
   return [
     instructions,
@@ -583,6 +583,12 @@ function create({
             break;
           }
           const target = patch && isLocal(m) && oneFile(j, snapshot);
+          if (
+            j.edit &&
+            (files.pathFor(root, j.folder) !== dirPath || fleet.prefs.read(root).access === 'read')
+          )
+            throw Error('Bestandstoegang veranderd.');
+          const before = write ? source.revision(dirPath) : null;
           const raw = await invoke(
             leader,
             target
@@ -595,7 +601,24 @@ function create({
             ? JSON.stringify({ files: [{ ...JSON.parse(raw), path: target.name }] })
             : raw;
           if (ctrl.signal.aborted) return;
-          if (patch) {
+          if (write) {
+            applying = true;
+            c.phase = 'Opgeslagen bestanden controleren';
+            save();
+            if (
+              files.pathFor(root, j.folder) !== dirPath ||
+              fleet.prefs.read(root).access === 'read'
+            )
+              throw Error('Bestandstoegang veranderd.');
+            const changed = source.differences(before, source.revision(dirPath));
+            if (!changed.length)
+              throw Error(
+                'Geen wijziging in de zichtbare projectbestanden vastgesteld. ' +
+                  text.slice(0, 200),
+              );
+            c.changed = changed.slice(0, 100);
+            answer = text;
+          } else if (patch) {
             const body = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
             if (
               Array.isArray(body.files) &&
@@ -603,8 +626,7 @@ function create({
               typeof body.summary === 'string' &&
               body.summary.includes('?')
             ) {
-              answer = body.summary.slice(0, 800);
-              break;
+              throw Error('Geen wijziging geleverd. Geef een concreet bestandsvoorstel.');
             }
             const changes = source.unpack(text, snapshot);
             if (
@@ -612,6 +634,8 @@ function create({
               fleet.prefs.read(root).access === 'read'
             )
               throw Error('Bestandstoegang veranderd.');
+            c.phase = 'Bestanden opslaan en teruglezen';
+            save();
             const result = source.apply({ root: dirPath, dir, id: root, files: changes });
             c.changed = result.changed;
             answer =
