@@ -276,8 +276,12 @@ for i,case in ipairs(cases) do
                     anchor = find(case.stand)
                 end
                 if not anchor or not anchor:IsA("BasePart") or not player.Character then return false end
-                local offset = CFrame.new(0,3,1)
+                -- Start above the surface, matching its initial speed. The game,
+                -- not this test, must carry the player after the move.
+                local offset = CFrame.new(0,anchor.Size.Y/2+3.1,0)
                 player.Character:PivotTo(anchor.CFrame * offset)
+                local body = player.Character:FindFirstChild("HumanoidRootPart")
+                if body then body.AssemblyLinearVelocity = anchor.AssemblyLinearVelocity end
                 task.wait(0.25)
                 -- A moving platform or spawn script may have snapped the player back.
                 -- Do not count an event from the wrong location as a successful test.
