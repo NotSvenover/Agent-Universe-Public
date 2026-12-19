@@ -349,7 +349,17 @@ function create({
         }
         item.checked = true;
         changed();
-        return { ...action, snapshot, check: item.check };
+        // Give the next planner concrete path changes even when Luau returns
+        // nil. This evidence never becomes a stored prompt or script.
+        const oldPaths = new Set((previous || '').split('\n'));
+        const added = before
+          .split('\n')
+          .filter((line) => /^[\w]+\..+ \[\w+\]$/.test(line) && !oldPaths.has(line))
+          .slice(0, 8);
+        const changes = added.length
+          ? step.safeOutput('Nu ook zichtbaar: ' + added.join(', '), 450)
+          : '';
+        return { ...action, snapshot, check: item.check, changes };
       } catch (e) {
         // A transport failure may conceal a successful write. Only consider
         // a distinct continuation on a confirmed failure of the command itself.
