@@ -1,4 +1,5 @@
 // Independent readers share one snapshot. Only the final editor gets write access.
+const adviceTimeout = 'Adviesronde gesloten';
 const { codex, pilot } = require('./fleet.cjs');
 const local = require('./local-ai.cjs'),
   source = require('../projects/project-files.cjs');
@@ -321,6 +322,7 @@ async function pool(items, n, live, run) {
 }
 function create({
   studioChat,
+  studioAdviceMs,
   fleet,
   files,
   dir,
@@ -352,6 +354,7 @@ function create({
     const live = () => j.state === 'Bezig' && !ctrl.signal.aborted;
     let snapshot,
       studio,
+      adviceWindow,
       dirPath,
       ask,
       blocked = false;
@@ -379,7 +382,9 @@ function create({
         if (q.hold) throw Error('Stap nog niet gestart. ' + (q.reason || 'Codex-reserve'));
         codexControllers.set(stop, j);
       }
-      const signal = AbortSignal.any([ctrl.signal, timeout, stop.signal]);
+      const signals = [ctrl.signal, timeout, stop.signal];
+      if (a.stage === 1 && adviceWindow) signals.push(adviceWindow.signal);
+      const signal = AbortSignal.any(signals);
       try {
         signal.throwIfAborted();
         const result = await ask(
@@ -467,8 +472,9 @@ function create({
       c.localLanes = inventory.lanes?.capacity || 2;
       c.phase = 'Onafhankelijke bijdragen';
       save();
+      const receiving = () => live() && !adviceWindow?.signal.aborted;
       const task = async (a) => {
-        if (!live()) return;
+        if (!receiving()) return;
         if (!layout.team.some((t) => t.model === a.model) && !layout.leaders.includes(a.model)) {
           a.state = 'Overgeslagen';
           a.reason = 'Niet beschikbaar';
@@ -485,45 +491,78 @@ function create({
             briefing(j, a, briefContext(isLocal(a.model) ? 3200 : 6200)),
             'brief',
           );
-          if (!ctrl.signal.aborted) {
+          if (receiving()) {
             a.result = excerpt(answer, 1800);
             a.state = 'Klaar';
           }
         } catch (e) {
-          if (!ctrl.signal.aborted) {
+          if (receiving()) {
             a.state = 'Overgeslagen';
             a.reason = failure(e);
             if (codex(a.model) && meter.get(j).dayOnly) c.daySkipped = true;
           }
         } finally {
-          a.end = Date.now();
-          save();
+          if (receiving()) {
+            a.end = Date.now();
+            save();
+          }
         }
       };
-      await Promise.all([
-        pool(
-          readers.filter((a) => codex(a.model)),
-          3,
-          live,
-          task,
-        ),
-        pool(
-          readers
-            .filter((a) => isLocal(a.model))
-            .sort(
-              (a, b) => Number(b.model === 'DeepSeek R1 7B') - Number(a.model === 'DeepSeek R1 7B'),
-            ),
-          c.localLanes,
-          live,
-          task,
-        ),
-        pool(
-          readers.filter((a) => !codex(a.model) && !isLocal(a.model)),
-          4,
-          live,
-          task,
-        ),
-      ]);
+      const collection = () =>
+        Promise.all([
+          pool(
+            readers.filter((a) => codex(a.model)),
+            3,
+            receiving,
+            task,
+          ),
+          pool(
+            readers
+              .filter((a) => isLocal(a.model))
+              .sort(
+                (a, b) =>
+                  (studio ? -1 : 1) *
+                  (Number(b.model === 'DeepSeek R1 7B') - Number(a.model === 'DeepSeek R1 7B')),
+              ),
+            c.localLanes,
+            receiving,
+            task,
+          ),
+          pool(
+            readers.filter((a) => !codex(a.model) && !isLocal(a.model)),
+            4,
+            receiving,
+            task,
+          ),
+        ]);
+      if (!studio || !readers.length) await collection();
+      else {
+        // A single deadline covers the entire group, including readers still
+        // queued behind local CPU/GPU slots. The writer has a separate signal.
+        adviceWindow = new AbortController();
+        const signal = AbortSignal.any([ctrl.signal, adviceWindow.signal]);
+        const duration = studioAdviceMs ?? (isLocal(layout.leaders[0]) ? 24000 : 12000);
+        const timer = setTimeout(() => adviceWindow.abort(), duration);
+        let done;
+        const closed = new Promise((resolve) => {
+          done = resolve;
+          signal.addEventListener('abort', done, { once: true });
+        });
+        try {
+          await Promise.race([collection(), closed]);
+        } finally {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', done);
+          adviceWindow.abort();
+        }
+        if (!live()) return;
+        for (const a of readers) {
+          if (a.state !== 'Wacht' && a.state !== 'Bezig') continue;
+          a.state = 'Overgeslagen';
+          a.reason = adviceTimeout;
+          a.end = Date.now();
+        }
+      }
       if (!live()) return;
       const leader = j.team.at(-1),
         complete = j.team.filter((a) => a.stage === 1 && a.result);
@@ -533,7 +572,10 @@ function create({
       leader.start = Date.now();
       leader.attempts = [];
       const choices = [...new Set([...layout.leaders])].filter(
-        (m) => !j.team.some((a) => a.model === m && a.state === 'Overgeslagen'),
+        (m) =>
+          !j.team.some(
+            (a) => a.model === m && a.state === 'Overgeslagen' && a.reason !== adviceTimeout,
+          ),
       );
       let answer,
         applying = false;
