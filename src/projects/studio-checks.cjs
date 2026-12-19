@@ -162,9 +162,28 @@ function build(checks, scripts) {
       const results = JSON.parse(match[1]);
       if (results.length !== cases.length || results.some((x) => typeof x !== 'boolean'))
         throw Error('Onvolledig testverslag.');
+      const rawDistances = String(output).match(/UV_OFFSETS=(\[[\d,\s-]+\])/);
+      const offsets = rawDistances ? JSON.parse(rawDistances[1]) : [];
+      if (
+        cases.some((c) => c.stand) &&
+        (offsets.length !== cases.length ||
+          offsets.some((n) => !Number.isInteger(n) || n < -1 || n > 1000000))
+      )
+        throw Error('Geen geldige positiecontrole van de testspeler.');
       return [
         ...staticResults,
-        ...cases.map(({ name }, i) => ({ name, pass: results[i] })),
+        ...cases.map(({ name, stand }, i) => {
+          if (stand && (offsets[i] < 0 || offsets[i] > 40)) {
+            const detail =
+              offsets[i] < 0
+                ? 'Testspeler kon het gekozen punt niet bereiken.'
+                : 'Testspeler stond ' +
+                  (offsets[i] / 10).toLocaleString('nl-NL') +
+                  ' studs van het gevraagde startpunt. Controleer of de beweging van de speler wordt overschreven.';
+            return { name, pass: false, detail, positionCheck: true };
+          }
+          return { name, pass: results[i] };
+        }),
         {
           name: 'Geen scriptfouten bij de geteste scripts',
           pass: errors.length === 0,
@@ -187,6 +206,7 @@ local players = game:GetService("Players")
 local player = players.LocalPlayer
 local started = os.clock()
 local results = {}
+local offsets = {}
 local function find(path)
     local current = game
     for part in string.gmatch(path, "[^%.]+") do
@@ -242,6 +262,7 @@ local function probe(case)
 end
 for i,case in ipairs(cases) do
     local connection
+    offsets[i] = -1
     local observed = false
     local deadline = math.min(started + 32, os.clock() + case.seconds)
     local ok,passed = pcall(function()
@@ -255,8 +276,20 @@ for i,case in ipairs(cases) do
                     anchor = find(case.stand)
                 end
                 if not anchor or not anchor:IsA("BasePart") or not player.Character then return false end
-                player.Character:PivotTo(anchor.CFrame * CFrame.new(0,3,1))
+                -- Start above the surface, matching its initial speed. The game,
+                -- not this test, must carry the player after the move.
+                local offset = CFrame.new(0,anchor.Size.Y/2+3.1,0)
+                player.Character:PivotTo(anchor.CFrame * offset)
+                local body = player.Character:FindFirstChild("HumanoidRootPart")
+                if body then body.AssemblyLinearVelocity = anchor.AssemblyLinearVelocity end
                 task.wait(0.25)
+                -- A moving platform or spawn script may have snapped the player back.
+                -- Do not count an event from the wrong location as a successful test.
+                local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                if not root or not anchor:IsDescendantOf(workspace) then return false end
+                local distance = (root.Position - (anchor.CFrame * offset).Position).Magnitude
+                offsets[i] = math.min(1000000,math.floor(distance*10+0.5))
+                if offsets[i] > 40 then return false end
             end
             local activeAt = os.clock() + (case.minSeconds or 0)
             connection = event.OnClientEvent:Connect(function(payload)
@@ -278,4 +311,4 @@ for i,case in ipairs(cases) do
     results[i] = ok and passed == true
     if i == 1 and results[i] then task.wait(0.85) end
 end
-return "UV_CHECKS=" .. json:JSONEncode(results)`;
+return "UV_CHECKS=" .. json:JSONEncode(results) .. " UV_OFFSETS=" .. json:JSONEncode(offsets)`;

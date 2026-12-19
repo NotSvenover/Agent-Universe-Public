@@ -68,7 +68,9 @@ function harness({
     phase() {},
     failed() {},
     options: (model) => ({
-      ask: async (input) => {
+      compact: model === 'fast',
+      ask: async (input, format) => {
+        assert.equal(format, 'studio-repair');
         started.push(model);
         assert.match(input, /^You repair/);
         return JSON.stringify({

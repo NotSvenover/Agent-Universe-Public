@@ -49,9 +49,27 @@ test('Busy, failed and successful updates preserve the original browser session'
     assert.fail('Temporary server was not ready. ' + err.slice(0, 320));
   }
   t.after(async () => {
+    // The restarted child can still hold its working directory on Windows
+    // after it has already removed the instance file. Wait for its exit.
+    let replacement;
+    if (fs.existsSync(instance)) {
+      try {
+        replacement = JSON.parse(fs.readFileSync(instance, 'utf8')).pid;
+      } catch {}
+    }
+    const exited = () => {
+      if (!Number.isSafeInteger(replacement) || replacement <= 0 || replacement === proc.pid)
+        return true;
+      try {
+        process.kill(replacement, 0);
+        return false;
+      } catch (err) {
+        return err.code === 'ESRCH';
+      }
+    };
     fs.rmSync(file('fixture.running'), { force: true });
     try {
-      await until(() => !fs.existsSync(instance) && proc.exitCode !== null);
+      await until(() => !fs.existsSync(instance) && proc.exitCode !== null && exited());
     } finally {
       fs.rmSync(root, { recursive: true, force: true, maxRetries: 4 });
     }

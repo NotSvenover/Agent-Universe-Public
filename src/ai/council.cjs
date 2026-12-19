@@ -626,7 +626,7 @@ function create({
                 .filter(Boolean)
                 .join('\n'),
               advice: contributions(j.team, compact ? 950 : 4000),
-              ask: (input) => invoke(leader, input),
+              ask: (input, format = false) => invoke(leader, input, compact ? format : false),
             };
           },
         });

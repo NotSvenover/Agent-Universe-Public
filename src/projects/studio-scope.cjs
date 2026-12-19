@@ -139,7 +139,14 @@ function create({
       return result;
     },
     record(checks) {
-      record(checks.map(({ name, pass }) => ({ name, pass })));
+      // Keep only the generated positioning diagnostic, never raw Studio logs.
+      record(
+        checks.map(({ name, pass, detail, positionCheck }) => ({
+          name,
+          pass,
+          ...(positionCheck ? { detail } : {}),
+        })),
+      );
     },
     async prepare(scripts, patches) {
       check();
