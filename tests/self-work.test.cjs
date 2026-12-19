@@ -156,3 +156,21 @@ test('Compacte aanvragen behouden het relevante midden en exacte regelnummers', 
   assert.ok(requested.shown.get(name).has(3420));
   assert.ok(!requested.shown.get(name).has(2001));
 });
+
+test('Een enkel JSON-resultaat na voortgangstekst blijft bruikbaar, dubbelzinnige antwoorden niet', () => {
+  const { parse } = require('../src/ai/self-work.cjs');
+  const proposal = { edits: [], test: 'assert.ok({x:"}"});', remaining: '' };
+  assert.deepEqual(
+    parse('Ik controleer.\n```json\n' + JSON.stringify(proposal) + '\n```'),
+    proposal,
+  );
+  assert.equal(parse('Review\n{"verified":false,"safe":false}').safe, false);
+  for (const body of [
+    'verder kijken',
+    '{"safe":false} {"safe":true}',
+    '[{"safe":true}]',
+    '{"edits":[',
+    'test {"other":1}',
+  ])
+    assert.throws(() => parse(body));
+});
