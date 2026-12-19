@@ -195,7 +195,6 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     focusItem = null;
   let leftEdge = 0,
     rightEdge = 0,
-    cardShift = 0,
     headRoom = 0;
   let previous = 0,
     time = 0,
@@ -237,8 +236,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           nearest[i] = min(
             nearest[i],
             (core[k] - prev[0]) ** 2 +
-            (core[k + 1] - prev[1]) ** 2 +
-            0.48 * (core[k + 2] - prev[2]) ** 2,
+              (core[k + 1] - prev[1]) ** 2 +
+              0.48 * (core[k + 2] - prev[2]) ** 2,
           );
         if (nearest[i] > far) {
           far = nearest[i];
@@ -682,14 +681,56 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
   let t = 1,
     originX = 0,
     originY = 0;
+  let orbitTime = 0;
+  // Compose manual view controls with an intrinsic rotation in model space.
+  // The planet belt and spiral keep their inclination throughout an orbit.
+  function atlasRotation(m, shape, seconds, yaw, pitch) {
+    const u = seconds;
+    let spin = 0,
+      nx = 0,
+      nz = 0;
+    if (shape === 'planet' || shape === 'galaxy') {
+      const spiral = shape === 'galaxy';
+      nx = spiral ? 0.18 : 0.25;
+      nz = spiral ? -0.48 : -0.17;
+      spin = spiral ? 0.102 * u + 0.045 * sin(0.37 * u) : 0.077 * u;
+      pitch += (spiral ? -0.075 : 0.054) * sin(0.21 * u);
+    } else if (shape === 'brain') {
+      spin = 0.076 * u + 0.12 * sin(0.29 * u) + 0.035 * sin(0.51 * u);
+      pitch += 0.105 * sin(0.24 * u) + 0.034 * sin(0.39 * u);
+    } else if (shape === 'body') {
+      spin = 0.74 * sin(0.17 * u) + 0.065 * sin(0.43 * u);
+      pitch += 0.038 * sin(0.32 * u);
+    } else if (shape === 'hole') {
+      spin = 0.32 * sin(0.23 * u) + 0.07 * sin(0.46 * u);
+      pitch += 0.13 * sin(0.31 * u);
+    } else if (shape === 'picture') {
+      spin = 0.042 * sin(0.29 * u);
+      pitch += 0.021 * sin(0.37 * u);
+    }
+    const inv = 1 / Math.hypot(nx, 1, nz),
+      x = nx * inv,
+      y = inv,
+      z = nz * inv;
+    const c = cos(spin),
+      s = sin(spin),
+      k = 1 - c;
+    const cy = cos(yaw),
+      sy = sin(yaw),
+      cp = cos(pitch),
+      sp = sin(pitch);
+    function column(i, a, b, d) {
+      const depth = cy * d - sy * a;
+      m[i] = cy * a + sy * d;
+      m[i + 1] = cp * b - sp * depth;
+      m[i + 2] = sp * b + cp * depth;
+    }
+    column(0, c + k * x * x, k * y * x + s * z, k * z * x - s * y);
+    column(3, k * x * y - s * z, c + k * y * y, k * z * y + s * x);
+    column(6, k * x * z + s * y, k * y * z - s * x, c + k * z * z);
+  }
   function transform() {
-    const a = yaw + (current === 'picture' ? 0 : 0.02 * sin(time * 0.23)),
-      b = pitch + 0.038 * sin(time * 0.35);
-    const c = cos(a),
-      s = sin(a),
-      cc = cos(b),
-      ss = sin(b);
-    matrix.set([c, s * ss, -s * cc, 0, cc, ss, s, -c * ss, c * cc]);
+    atlasRotation(matrix, current, orbitTime, yaw, pitch);
   }
   function project(pos, dx = 0, dy = 0, dz = 0) {
     const k = 3 * pos,
@@ -701,7 +742,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     const d = x * m[2] + y * m[5] + z * m[8],
       size = (scale * 4) / (4 - 0.68 * d);
     return [
-      originX + (x * m[0] + z * m[6]) * size,
+      originX + (x * m[0] + y * m[3] + z * m[6]) * size,
       originY + (x * m[1] + y * m[4] + z * m[7]) * size,
       d,
     ];
@@ -757,7 +798,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           z = from[k + 2] * (1 - t) + to[k + 2] * t;
         const d = x * m[2] + y * m[5] + z * m[8],
           r = (scale * 4) / (4 - 0.68 * d);
-        const px = originX + (x * m[0] + z * m[6]) * r,
+        const px = originX + (x * m[0] + y * m[3] + z * m[6]) * r,
           py = originY + (x * m[1] + y * m[4] + z * m[7]) * r;
         if (px < 0 || py < 0 || px > width || py > height) continue;
         const w = pointSize * clamp((0.55 + a * 0.95) * sqrt(s), 0.85, 4);
@@ -1014,6 +1055,20 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     pins.push(g);
     tag(g, regions, dim && !hi);
   }
+  function iconPriority(g, selected, senders, now) {
+    if (g.id === selected) return 1000;
+    if (g.busy) return 900;
+    if (senders.has(g.id)) return 850;
+    const coreRole = ['Manager', 'Developer', 'Assistent', 'Assistant'].indexOf(g.id);
+    if (coreRole >= 0) return 800 - coreRole;
+    const last = Number(g.work?.[0]?.at || 0);
+    const recent = Math.max(0, 1 - Math.max(0, now - last) / 3600000);
+    return (
+      100 * recent +
+      Math.min(30, Math.log2(1 + (g.work?.length || 0)) * 4) +
+      Math.min(20, Math.log2(1 + g.count) * 2)
+    );
+  }
   function renderItems(now) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -1026,27 +1081,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     hud = [];
     pins = [];
     const senders = new Set(opt.links ? links.flatMap((l) => l.roles || []) : []);
-    const priority = [
-      'Manager',
-      'Developer',
-      'Assistent',
-      'Assistant',
-      'Onderzoeker',
-      'Designer',
-      'Tester',
-      'Analist',
-    ];
-    const score = (g) =>
-      g.id === role
-        ? 1000
-        : g.busy
-          ? 900
-          : senders.has(g.id)
-            ? 850
-            : priority.includes(g.id)
-              ? 800 - priority.indexOf(g.id)
-              : Math.min(700, g.count + (g.work?.length || 0));
     const capacity = clamp(Math.floor(((rightEdge - leftEdge) * height) / 105000) + 3, 3, 10);
+    const clock = Date.now();
+    const score = (g) => iconPriority(g, role, senders, clock);
     for (const g of agents) {
       const [x, y, z] = agentPosition(g);
       Object.assign(g, { x, y, z, shown: 0, hits: 0, busy: active.has(g.id) });
@@ -1075,6 +1112,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         (g) =>
           g.busy ||
           senders.has(g.id) ||
+          role === g.id ||
           !participants.some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38),
       )
       .sort((a, b) => score(b) - score(a))
@@ -1124,10 +1162,10 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         (opt.pointSize || 1) *
         clamp(
           (limit > 650 ? 2.45 : 3.2) +
-          1.4 * z +
-          (h % 37) / 55 +
-          0.57 * Math.log2(1 + row.used) +
-          (row.pinned ? 0.85 : 0),
+            1.4 * z +
+            (h % 37) / 55 +
+            0.57 * Math.log2(1 + row.used) +
+            (row.pinned ? 0.85 : 0),
           0.5,
           4.2,
         ) *
@@ -1317,16 +1355,11 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       frames = cost = 0;
     }
     previous = now;
-    if (opt.motion && !growth) {
+    if (opt.motion && !reduced.matches && !growth) {
       time += dt;
-      hoverSpeed += ((hover ? 0.14 : 1) - hoverSpeed) * step;
-      if (!drag && zoom < 1.38 && !selection && current !== 'picture') {
-        const wave = sin(time * 0.19) * 0.018 + sin(time * 0.41) * 0.011;
-        yaw +=
-          (current === 'brain' ? 0.083 + wave : (current === 'body' ? 0.13 : 0.093) + wave) *
-          dt *
-          hoverSpeed;
-      }
+      const still = drag || zoom >= 1.38 || selection || focusItem;
+      hoverSpeed += ((still ? 0 : hover ? 0.1 : 1) - hoverSpeed) * step;
+      if (!still) orbitTime += dt * hoverSpeed * t;
     }
     if (!drag) {
       yaw += velocity * dt;
@@ -1349,12 +1382,10 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     leftEdge = reserve && (!panelOpen || width > 1060) ? clamp(width * 0.17, 153, 213) + 38 : 9;
     rightEdge = panelOpen ? pane.offsetLeft - 9 : width - 9;
     headRoom = height > 460 ? 67 : 44;
-    const shift = panelOpen && focusItem ? (rightEdge + leftEdge - width - reserve) / 2 : 0;
-    cardShift += (shift - cardShift) * step;
-    centerX = (width + reserve) / 2 + cardShift;
-    centerY = height * 0.5 + (height < 370 ? 4 : 0);
+    centerX = (leftEdge + rightEdge) / 2;
+    centerY = height / 2;
     const base = min(
-      (width - reserve - 25) / (current === 'body' ? 1.54 : current === 'brain' ? 2.78 : 3.1),
+      (rightEdge - leftEdge - 7) / (current === 'body' ? 1.54 : current === 'brain' ? 2.78 : 3.1),
       (height - max(55, min(112, height * 0.18))) / 2.13,
     );
     // Constant area per memory until the cloud approaches the viewport.
@@ -1441,18 +1472,18 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         next === 1
           ? 0
           : clamp(
-            toX * factor + (x - centerX) * (1 - factor),
-            -width * next * 0.49,
-            width * next * 0.49,
-          );
+              toX * factor + (x - centerX) * (1 - factor),
+              -width * next * 0.49,
+              width * next * 0.49,
+            );
       toY =
         next === 1
           ? 0
           : clamp(
-            toY * factor + (y - centerY) * (1 - factor),
-            -height * next * 0.5,
-            height * next * 0.5,
-          );
+              toY * factor + (y - centerY) * (1 - factor),
+              -height * next * 0.5,
+              height * next * 0.5,
+            );
     } else if (next === 1) {
       focusItem = null;
       toX = toY = 0;
@@ -1465,7 +1496,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     focusItem = null;
     toX = toY = 0;
     yaw = current === 'picture' ? 0 : -0.18;
-    pitch = velocity = 0;
+    pitch = velocity = orbitTime = 0;
     change(1);
     unhover();
   }
@@ -1597,9 +1628,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     learning(start) {
       learned = start
         ? records
-          .filter((a) => a.row.type === 'Bron' && a.row.at >= start)
-          .sort((a, b) => b.row.at - a.row.at)
-          .slice(0, 4)
+            .filter((a) => a.row.type === 'Bron' && a.row.at >= start)
+            .sort((a, b) => b.row.at - a.row.at)
+            .slice(0, 4)
         : [];
       invalidate();
     },
@@ -1619,7 +1650,24 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         home();
         return;
       }
-      from = t === 1 ? to : from.map((a, i) => a + (to[i] - a) * t);
+      // Keep the outgoing pose even when switching mid-transition.
+      const nextYaw = name === 'picture' ? 0 : -0.18;
+      const start = new Float32Array(to.length);
+      const c = cos(nextYaw),
+        s = sin(nextYaw),
+        m = matrix;
+      transform();
+      for (let i = 0; i < start.length; i += 3) {
+        const x = from[i] * (1 - t) + to[i] * t,
+          y = from[i + 1] * (1 - t) + to[i + 1] * t,
+          z = from[i + 2] * (1 - t) + to[i + 2] * t;
+        const horizontal = m[0] * x + m[3] * y + m[6] * z,
+          depth = m[2] * x + m[5] * y + m[8] * z;
+        start[i] = c * horizontal - s * depth;
+        start[i + 1] = m[1] * x + m[4] * y + m[7] * z;
+        start[i + 2] = s * horizontal + c * depth;
+      }
+      from = start;
       current = name;
       to = forms(name, photo);
       shapeMesh = name === 'brain' || name === 'picture' ? null : to;
@@ -1631,11 +1679,11 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     grow(on) {
       growth = on
         ? {
-          started: 0,
-          paused: false,
-          fraction: 0,
-          duration: clamp(records.length * 45, 4600, 15500),
-        }
+            started: 0,
+            paused: false,
+            fraction: 0,
+            duration: clamp(records.length * 45, 4600, 15500),
+          }
         : null;
       limit = on ? 0 : records.length;
       home();
