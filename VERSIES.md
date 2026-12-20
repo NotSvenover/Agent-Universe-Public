@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.20
+
+Alle vormen centreren binnen de zichtbare ruimte. Bij grote updates werken specialisten tegelijk aan hetzelfde hoofdstuk. Het brein toont hun activiteit en overdrachten.
+
 ## v0.50.19
 
 Herstel controleert eerst welke tests nog falen. De AI krijgt de juiste testregel, wisselt bij vastlopen van fout en gebruikt geen model voor een reeds herstelde test.
