@@ -11,7 +11,7 @@ Je hoeft geen nieuwe map te kiezen. De desktopapp opent de bestaande gesprekken,
 | Ik wil | Zo werkt het |
 | --- | --- |
 | De Windows-app | Start **Start Universe.cmd** nadat de overstap is afgerond. |
-| De browser op deze pc | Sluit de app volledig en open **Browser herstellen.cmd**. |
+| De browser op deze pc | Sluit de app volledig en open **Localhost - Niet actueel → Start browser.cmd**. |
 | Terug naar de app | Rond het werk af, bewaar concepten en sluit de lokale server voordat je de app opent. |
 
 Beide gebruiken dezelfde lokale projecten, modellen en opgeslagen kennis. Het browservenster heeft eigen tijdelijke gegevens zoals concepten. Start één versie tegelijk. Een doorlopende leerronde moet je eerst stoppen om de updateknop vrij te geven.
@@ -29,7 +29,7 @@ De [laatste versie vóór de desktopapp](https://github.com/NotSvenover/Agent-Un
 
 ## Als de overstap niet lukt
 
-Houd het oude tabblad open. Laat de oorspronkelijke installatie en de map AgentUniverse in je Windows-profiel staan. Bij een onderbroken download probeer je Start Universe.cmd opnieuw. Voor terugkeer naar de browser sluit je de desktopapp eerst volledig en gebruik je Browser herstellen.cmd. Open nooit twee installaties tegelijk met dezelfde gegevens.
+Houd het oude tabblad open. Laat de oorspronkelijke installatie en de map AgentUniverse in je Windows-profiel staan. Bij een onderbroken download probeer je Start Universe.cmd opnieuw. Voor terugkeer naar de browser sluit je de desktopapp eerst volledig en gebruik je de [aparte browserstarters](https://github.com/NotSvenover/Agent-Universe-Public/tree/codex/localhost-archive/Localhost%20-%20Niet%20actueel). De installer levert de map mee. Bij een broncode-installatie plaats je deze map naast universe.cjs. Open nooit twee installaties tegelijk met dezelfde gegevens.
 
 ## Voor ontwikkelaars
 

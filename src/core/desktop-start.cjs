@@ -8,6 +8,8 @@ const runtime = path.join(process.env.LOCALAPPDATA, 'AgentUniverseDesktop', 'run
 const executable = (folder) =>
   path.join(folder, 'node_modules', 'electron', 'dist', 'electron.exe');
 function prepare() {
+  const bundled = path.join(root, 'runtime', 'electron', 'electron.exe');
+  if (fs.existsSync(bundled)) return bundled;
   const exe = executable(runtime);
   if (fs.existsSync(exe)) return exe;
   if (require.main === module)

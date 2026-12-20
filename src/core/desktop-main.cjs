@@ -105,7 +105,9 @@ async function route(req) {
 function start() {
   const root = app.getAppPath();
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
-  const node = live && process.env.UNIVERSE_NODE;
+  const bundled = path.join(root, 'runtime', 'node', 'node.exe');
+  const node = live && (fs.existsSync(bundled) ? bundled : process.env.UNIVERSE_NODE);
+  if (node) env.PATH = path.dirname(node) + path.delimiter + (env.PATH || '');
   if (live) {
     delete env.UNIVERSE_DATA;
     if (node) delete env.ELECTRON_RUN_AS_NODE;
