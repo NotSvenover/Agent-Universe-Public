@@ -55,6 +55,8 @@ const specialist = [
     'Detailcontrole',
     'Controleer exacte namen, paden en invoerformaten aan de hand van de aangeleverde gegevens.',
   ],
+  ['Compatibiliteit', 'Controleer of de wijzigingen met bestaande versies en data werken.'],
+  ['Capaciteit', 'Bereken wat er gebeurt als het aantal gelijktijdige gebruikers groeit.'],
 ];
 const game = [
   ['Spelontwerp', 'Controleer spelregels, spelgevoel, doelen, moeilijkheid en beloning.'],
