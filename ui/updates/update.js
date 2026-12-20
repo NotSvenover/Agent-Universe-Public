@@ -34,9 +34,10 @@
     if (document.querySelector('#message')?.value.trim())
       return 'Verstuur of bewaar eerst het bericht dat je aan het typen bent.';
     if (
-      [...document.querySelectorAll('#amContent textarea, #learnTopics')].some(
-        (field) => field.getClientRects().length && field.value.trim()
-      )
+      ['#amContent textarea', '#learnTopics'].some((selector) => {
+        const field = document.querySelector(selector);
+        return field?.value?.trim() && field.getClientRects().length;
+      })
     )
       return 'Rond eerst de invoer in je open paneel af.';
     if (document.querySelector('dialog[open]:not(#programDialog)'))

@@ -48,7 +48,10 @@ async function converse(task, history, counters, signal) {
         model,
         answer: await counters.record(
           model,
-          () => generate(model, prompt, signal, false, counters.tokens),
+          async () =>
+            require('./chat-quality.cjs').validate(
+              await generate(model, prompt, signal, false, counters.tokens),
+            ),
           { role: 'Lokaal gesprek' },
         ),
       };

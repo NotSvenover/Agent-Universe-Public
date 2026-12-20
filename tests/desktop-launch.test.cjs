@@ -4,7 +4,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../ui/updates/update.js'), 'utf8');
-function fixture() {
+function fixture(topics = null) {
   const controls = {
     programDialog: {
       showModal() {
@@ -19,7 +19,12 @@ function fixture() {
     reloads = 0;
   vm.runInNewContext(source, {
     document: {
-      querySelector: (s) => (s === '#atlasRail' ? { insertBefore() {}, querySelector() {} } : null),
+      querySelector: (s) =>
+        s === '#learnTopics'
+          ? topics
+          : s === '#atlasRail'
+            ? { insertBefore() {}, querySelector() {} }
+            : null,
       body: { classList: { contains: () => false } },
       createElement: () => button,
       getElementById: (id) => (controls[id] ??= {}),
@@ -84,5 +89,14 @@ test('Een klik tijdens de leerronde wacht op vrijgave en kan worden geannuleerd'
     ui.poll();
     await tick();
     assert.deepEqual(ui.count(), cancel ? [0, 0] : [1, 1]);
+  }
+});
+
+test('Een verborgen onderwerp blokkeert updates niet, een actief veld wel', async () => {
+  for (const visible of [true, false]) {
+    const ui = fixture({ value: 'Luau', getClientRects: () => (visible ? [{}] : []) });
+    await tick();
+    await ui.click();
+    assert.deepEqual(ui.count(), visible ? [0, 0] : [1, 1]);
   }
 });

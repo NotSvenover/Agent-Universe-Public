@@ -43,7 +43,15 @@ async function answer({ input, plan }) {
   const context = await model.createContext({ contextSize: 8192, threads });
   try {
     const seq = context.getSequence();
-    const session = new LlamaChatSession({ contextSequence: seq });
+    const session = new LlamaChatSession({
+      contextSequence: seq,
+      ...(!plan || plan === 'brief'
+        ? {
+            systemPrompt:
+              'Volg de opdracht precies. Respecteer taal, lengte en formaat. Bij één gevraagd woord of getal geef je alleen dat woord of getal.',
+          }
+        : {}),
+    });
     const repair = plan === 'studio-repair',
       patch = plan === 'patch',
       brief = plan === 'brief',
@@ -152,11 +160,7 @@ async function answer({ input, plan }) {
         ? input.slice(0, 1750) + '\n[...]\n' + input.slice(-9600)
         : input;
     const hint =
-      patch || structured || brief
-        ? ''
-        : plan
-          ? ' Houd plan en reden elk onder 20 woorden.'
-          : ' Geef een helder, inhoudelijk antwoord met concrete details waar relevant.';
+      patch || structured || brief ? '' : plan ? ' Houd plan en reden elk onder 20 woorden.' : '';
     const result = await session.prompt(request + hint + (key === 'qwen' ? ' /no_think' : ''), {
       grammar,
       budgets: self || brief || studio ? { thoughtTokens: 40 } : undefined,
