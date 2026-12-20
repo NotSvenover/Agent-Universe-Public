@@ -12,8 +12,20 @@ const boiler =
   /^(?:ja|nee|prima|dank|ok[eé]?|tuurlijk|natuurlijk|graag gedaan|duidelijk|helemaal goed|goede vraag|bedankt|super|zeker|ik ga|ik zal|ik kan|ik heb|ik zou|ik raad|het spijt|sorry|hier (?:is|zijn|heb)|laat (?:het |me )?weten|als je wil|zal ik|kun je|wil je|jij vroeg|je vroeg|de vraag|jouw vraag|gebruiker|user|opdracht|antwoord van|let me know|sure|here is|you asked|i will|i can|i have|klaar|gereed|gelukt|geen resultaat|geen antwoord|er is geen antwoord|geen informatie|niets te melden|er ging iets mis|dat kan ik niet|opgeslagen in|de bestandscontrole)\b/i;
 const temporary =
   /\b(?:misschien|wellicht|mogelijkerwijs|waarschijnlijk|volgens mij|ik denk|onzeker|niet zeker|vermoedelijk|kan niet bevestigen|geen toegang|geen tests|niet getest|niet geverifieerd|bezig met|nog bezig|momenteel|vandaag|gisteren|morgen|deze week|deze maand|resterende tokens|tokens over|geen actuele meting|ik weet het niet|ik weet niet|nog niet uitgevoerd|niet uitgevoerd|probably|possibly|currently|not sure|not tested|todo)\b/i;
-const priority =
-  /\b(?:voorkeur\w*|standaard\w*|gekozen|besluit|afspraak|afgesproken|bewaart|opgeslagen|instelling|bevat|vereist|gebruikt|ondersteunt|betekent|bepaalt|werkt|oorzaak|oplossing|herstelt|hersteld|verholpen|voorkomt|zodat|omdat|daardoor|belangrijk|nodig|alleen|altijd|nooit|maximaal|ten minste|minimaal|default|because|requires|supports|prevents|uses|fixed|solution)\b/i;
+const durableKnowledge = /\b(?:technische kennis|technisch vereiste|tijdcomplexiteit|ruimtecomplexiteit|transactie(?:s)?|indexering|referentiële integriteit|raceconditie|race condition|deadlock|idempotent(?:ie)?|atomiciteit|time complexity|space complexity|transaction isolation)\b/i;
+const successfulStrategy = /\b(?:succesvol toegepast|bleek effectief|bleek betrouwbaar|werkte goed|werkte betrouwbaar|heeft het probleem opgelost|loste het probleem op|leverde een stabiele oplossing op|proved effective|worked reliably|resolved the issue)\b/i;
+const reusableTechnique = /\b(?:herbruikbare (?:functie|techniek|methode|component)|memoïsatie|memoization|debouncing|throttling|dependency injection|exponentiële backoff|exponential backoff|parameterized queries|geparametriseerde queries|lazy loading|object pooling)\b/i;
+const explicitPreference = /\b(?:mijn voorkeur|jouw voorkeur|uw voorkeur|de voorkeur van de gebruiker|geeft de voorkeur aan|werkt het liefst met|kiest bij voorkeur voor|prefereert|user preference|prefers to use)\b/i;
+const priority = new RegExp(
+  [
+    /\b(?:voorkeur\w*|standaard\w*|gekozen|besluit|afspraak|afgesproken|bewaart|opgeslagen|instelling|bevat|vereist|gebruikt|ondersteunt|betekent|bepaalt|werkt|oorzaak|oplossing|herstelt|hersteld|verholpen|voorkomt|zodat|omdat|daardoor|belangrijk|nodig|alleen|altijd|nooit|maximaal|ten minste|minimaal|default|because|requires|supports|prevents|uses|fixed|solution)\b/i,
+    durableKnowledge,
+    successfulStrategy,
+    reusableTechnique,
+    explicitPreference,
+  ].map((pattern) => pattern.source).join('|'),
+  'i',
+);
 const statement =
   /\b(is|zijn|heeft|hebben|wordt|worden|staat|staan|kan|kunnen|leidt|ligt|draait|zit|moet|past|valt|geldt|maakt|blijft|kost|duurt|bestaat|bevat|kookt|bevriest|heet|eindigt|begint|komt|verschilt|veroorzaakt|voorkomt|isn.t|are|has|keeps|makes|needs|runs)\b/i;
 const echo =

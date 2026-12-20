@@ -115,7 +115,7 @@ const pieces = [
 ].filter((t) => t.length >= 4);
 function terms(s) {
   const parts =
-    String(s)
+    (typeof s === 'string' ? s : String(s || ''))
       .normalize('NFKD')
       .replace(/\p{M}/gu, '')
       .toLowerCase()
@@ -206,6 +206,38 @@ function fieldOf(text) {
   return terms(prefix).sort().join(' ');
 }
 function relevant(records, query, limit = 4) {
+  const pool = [];
+  const selected = rankMemories(records, query, limit, pool);
+  if (!selected.length || selected.length >= limit) return selected;
+  const queryTerms = new Set(terms(query).slice(0, 42));
+  const seen = new Set(selected.map((r) => fold(r.text)));
+  const related = [];
+  // Zoek één aanvullende passage per rechtstreeks gevonden bron.
+  for (const seed of selected) {
+    if (!seed.source || seed.hidden || seed.review === 'bad') continue;
+    const concepts = new Set(terms(seed.text).filter((t) => t.length >= 4 && !queryTerms.has(t)));
+    if (!concepts.size) continue;
+    let best;
+    for (const item of pool) {
+      const { r, words, quality } = item;
+      if (r.root !== seed.root || r.source !== seed.source || r.hidden || r.review === 'bad') continue;
+      if (r === seed || seen.has(fold(r.text))) continue;
+      let shared = 0;
+      for (const term of concepts) if (words.has(term)) shared++;
+      if (!shared) continue;
+      const score = shared / Math.sqrt(Math.max(1, words.size)) + quality;
+      if (!best || score > best.score || (score === best.score && r.at > best.r.at))
+        best = { r, score };
+    }
+    if (best) {
+      seen.add(fold(best.r.text));
+      related.push(best);
+    }
+  }
+  related.sort((a, b) => b.score - a.score || b.r.at - a.r.at);
+  return selected.concat(related.slice(0, limit - selected.length).map(({ r }) => r));
+}
+function rankMemories(records, query, limit, pool) {
   const q = terms(query).slice(0, 42);
   const showEarlier = /\b(vroeger|vorige|oude|ooit|vergelijk|historie|history|previous)\b/i.test(
     query,
@@ -234,11 +266,21 @@ function relevant(records, query, limit = 4) {
       Math.log(1 + (words.length + 1) / (1 + words.reduce((sum, w) => sum + w.has(t), 0))),
     ]),
   );
-  const ranked = [];
+  const ranked = [],
+    now = Date.now();
   for (let i = 0; i < records.length; i++) {
     const r = records[i],
       w = words[i],
       prefixes = [...w];
+    if (r.hidden) continue;
+    const at = Number(r.at);
+    const freshness = Number.isFinite(at) && at > 0 && at <= now
+      ? 0.45 / (1 + (now - at) / (90 * 86400000))
+      : 0;
+    const reliability = r.review === 'good' ? 0.8 : r.review === 'bad' ? -0.8
+      : r.library ? 0.4 : r.intermediate ? -0.25 : 0;
+    const quality = (r.pinned ? 3 : 0) + (r.note ? 1 : 0) + reliability + freshness;
+    pool.push({ r, words: w, quality });
     let score = 0,
       hits = 0,
       distinctive = false;
@@ -261,11 +303,7 @@ function relevant(records, query, limit = 4) {
     }
     if (!hits && !r.pinned) continue;
     if (!r.pinned && !distinctive && q.length > 3 && hits === 1 && score < 1.6) continue;
-    score =
-      (score * (1 + hits / Math.max(1, q.length))) / (1 + w.size / 145) +
-      (r.pinned ? 3 : 0) +
-      (r.note ? 1 : 0) +
-      (r.review === 'good' ? 0.8 : 0);
+    score = (score * (1 + hits / Math.max(1, q.length))) / (1 + w.size / 145) + quality;
     ranked.push({ r, score });
   }
   ranked.sort((a, b) => b.score - a.score || b.r.at - a.r.at);
@@ -302,7 +340,7 @@ function excerpt(text, query, size) {
 }
 function create(dir, learning) {
   const library = require('./roblox-library.cjs').create(dir, clean, () => revision++);
-  const file = path.join(dir, 'brain-memory.json');
+
   const prefsFile = path.join(dir, 'brain-view.json');
   const prefs = {};
   const allowed = ['dock', 'motion', 'links', 'labels'];
@@ -313,33 +351,48 @@ function create(dir, learning) {
   let state = { notes: [], flags: {}, reviews: {}, disabled: [], uses: {} },
     error = false,
     revision = 0;
-  if (fs.existsSync(file))
-    try {
-      const loaded = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (
-        !Array.isArray(loaded.notes) ||
-        !Array.isArray(loaded.disabled) ||
-        !loaded.flags ||
-        !loaded.reviews ||
-        !loaded.uses
-      )
-        throw Error();
-      state = loaded;
-    } catch {
-      error = true;
-    }
-  function commit(next) {
-    if (error) throw Error('De notities zijn onleesbaar. Het originele bestand blijft bewaard.');
-    fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 });
-    fs.renameSync(file + '.tmp', file);
-    state = next;
-    revision++;
-  }
   function visible(list) {
     return new Set(list.filter((j) => !j.rootId).map((j) => j.id));
   }
+  let db;
+  try {db=require('./brain-store.cjs').create(dir);state=db.load()}catch{error=true}
+  function commit(next){
+    if(error)throw Error('De notities zijn onleesbaar. Het originele bestand blijft bewaard.');
+    db.commit(next);
+    state=next;
+    revision++;
+  }
   const lessons = require('./update-lessons.cjs').create(dir, clean, hash);
   const excerpts = new Map();
+  const knowledgePatterns = new Map([
+    ['Verouderde informatie', [/\b(?:verouderd(?:e)?|achterhaald(?:e)?|niet meer geldig|niet langer geldig|inmiddels vervangen|outdated|obsolete|no longer valid)\b/i, null, /\b(?:niet verouderd|niet achterhaald|not outdated|not obsolete)\b/i]],
+    ['Aanname', [/\b(?:aanname|aannames|veronderstelling|hypothese|werkhypothese|we nemen aan dat|assumption|hypothesis|we assume that)\b/i]],
+    ['Ongeverifieerde bevinding', [/\b(?:ongeverifieerd(?:e)?|onbevestigd(?:e)?|nog te verifiëren|nog te bevestigen|niet geverifieerd|niet bevestigd|niet gevalideerd|unverified|unconfirmed|not verified|not confirmed)\b/i]],
+    ['Gebruikersvoorkeur', [/\b(?:mijn voorkeur|jouw voorkeur|uw voorkeur|de voorkeur van de gebruiker|geeft de voorkeur aan|werkt het liefst met|kiest bij voorkeur voor|prefereert|user preference|prefers to use)\b/i]],
+    ['Projectkennis', [/\b(?:dit project|deze toepassing|projectafspraak|projectkeuze|projectconfiguratie|projectarchitectuur|implementatiekeuze|implementatiebesluit|architectuurbesluit|this project|project architecture|implementation decision)\b/i]],
+    ['Universe-architectuur en broncode', [/\b(?:(?:agent )?universe(?:['’]s)? (?:architectuur|broncode|architecture|source code)|(?:architectuur|broncode) van (?:agent )?universe)\b/i]],
+    ['Lokale bestanden en projectdocumentatie', [/\b(?:toegestane lokale bestanden?|geautoriseerde lokale bestanden?|projectdocumentatie|projecthandleiding|authorized local files?|project documentation)\b/i]],
+    ['Opgelost programmeerprobleem', [/\b(?:programmeerprobleem|codeprobleem|compilatiefout|runtimefout|programming problem|coding problem|compiler error|runtime error)\b/i, /\b(?:opgelost|verholpen|hersteld|solved|resolved|fixed)\b/i, /\b(?:niet|nooit|not|never) (?:opgelost|verholpen|hersteld|solved|resolved|fixed)\b/i]],
+    ['Fout en correctie', [/\b(?:fout|vergissing|bug|mistake|error)\b/i, /\b(?:gecorrigeerd|correctie|hersteld|verholpen|corrected|fixed|successfully corrected)\b/i, /\b(?:niet|nog niet|nooit|not|never) (?:succesvol |successfully )?(?:gecorrigeerd|hersteld|verholpen|corrected|fixed)\b/i]],
+    ['Technische documentatie', [/\b(?:technische documentatie|api[- ]?documentatie|officiële documentatie|technical documentation|api documentation|official documentation)\b/i]],
+    ['Onderzoeksbevinding', [/\b(?:onderzoeksbevinding(?:en)?|onderzoeksresulta(?:at|ten)|uit (?:het )?onderzoek blijkt|onderzoek (?:toont aan|wees uit)|research findings?|research results?)\b/i]],
+    ['Geverifieerd feit', [/\b(?:geverifieerd|gevalideerd|bevestigd door (?:de )?tests?|aangetoond door (?:de )?tests?|verified by tests?|confirmed by tests?)\b/i, null, /\b(?:niet|nooit|onvoldoende|ongeverifieerd|onbevestigd|vermoedelijk|mogelijk|not|never|unverified)\b/i]],
+    ['Algemene technische kennis', [/\b(?:technische kennis|tijdcomplexiteit|ruimtecomplexiteit|transactie(?:s)?|indexering|referentiële integriteit|raceconditie|race condition|deadlock|idempotent(?:ie)?|atomiciteit|memoïsatie|memoization|debouncing|throttling|dependency injection|exponentiële backoff|exponential backoff|geparametriseerde queries|parameterized queries|lazy loading|object pooling|time complexity|space complexity|transaction isolation)\b/i]],
+  ]);
+  function classify(part) {
+    let knowledgeType = '';
+    for (const [type, [pattern, required, excluded]] of knowledgePatterns) {
+      if (knowledgeType && type !== 'Geverifieerd feit') continue;
+      if (!pattern.test(part) || (required && !required.test(part)) || excluded?.test(part)) continue;
+      if (!knowledgeType) knowledgeType = type;
+      if (type === 'Verouderde informatie') return { knowledgeType, verification: 'Verouderd, opnieuw controleren' };
+      if (type === 'Aanname') return { knowledgeType, verification: 'Aanname, nog te toetsen' };
+      if (type === 'Ongeverifieerde bevinding') return { knowledgeType, verification: 'Nog niet geverifieerd' };
+      if (type === 'Gebruikersvoorkeur') return { knowledgeType };
+      if (type === 'Geverifieerd feit') return { knowledgeType, verification: 'Volgens de bron geverifieerd' };
+    }
+    return knowledgeType ? { knowledgeType } : {};
+  }
   function index(list, includeLibrary = true) {
     if (includeLibrary) library.check();
     const roots = visible(list),
@@ -353,6 +406,7 @@ function create(dir, learning) {
     function push(data, flags = state.flags[data.key] || {}) {
       rows.push({
         ...data,
+        shared:!!flags.shared,
         pinned: !!flags.pinned,
         hidden: !!flags.hidden,
         used: uses.get(data.key) || 0,
@@ -381,6 +435,12 @@ function create(dir, learning) {
               ))
           )
             continue;
+          if (
+            /\b(?:mijn|jouw|uw|zijn|haar|je|my|your|his|her) (?:woonadres|huisadres|geboortedatum|telefoonnummer|privénummer|burgerservicenummer|paspoortnummer|geboorteplaats|huisdier|lievelingseten|home address|date of birth|phone number|pet|favorite food)\b/i.test(part) ||
+            /\b(?:ik woon in|jij woont in|je woont in|de gebruiker woont in|ik ben geboren op|je bent geboren op|de gebruiker is geboren op|i live in|you live in|the user lives in)\b/i.test(part)
+          )
+            continue;
+          const classification = classify(part);
           const id = hash(root(j) + '|' + fold(part));
           if (seen.has(id)) continue;
           seen.add(id);
@@ -396,6 +456,7 @@ function create(dir, learning) {
               slot,
               agent: clean(agent) || 'Assistent',
               type: 'Resultaat',
+              ...classification,
               ...(intermediate ? { intermediate: true } : {}),
               model: clean(model),
               at: Number(at) || Number(j.created) || 0,
@@ -566,21 +627,23 @@ function create(dir, learning) {
       if (memory.value) reviews[row.source] = { value: memory.value, at: Date.now() };
       else delete reviews[row.source];
       commit({ ...state, reviews });
-    } else if (op === 'pinned' || op === 'hidden') {
+    } else if (op === 'pinned' || op === 'hidden'||(op==='shared'&&!row.photo&&row.type!=='Bron')) {
       flags[key] = { ...flags[key], [op]: !!memory.value };
-      if (flags[key].hidden) flags[key].pinned = false;
-      if (row.note && !flags[key].hidden && !flags[key].pinned) delete flags[key];
+      if (flags[key].hidden){flags[key].pinned = false;flags[key].shared=false;}
+      if (row.note && !flags[key].shared && !flags[key].hidden && !flags[key].pinned) delete flags[key];
       commit({ ...state, flags });
     } else throw Error('Onbekende geheugenactie.');
     return key;
   }
-  // No calls to a model for retrieval, no reading documents or other projects.
+  // Only explicitly shared points can cross the conversation boundary.
   function candidates(list, j, recent, compact, live = false) {
     if (error || !j.rootId || state.disabled.includes(j.rootId) || j.canva) return [];
+    const sharing=Object.values(state.flags).some(f=>f.shared);
     const records = index(
-      list.filter((t) => root(t) === j.rootId),
+      list.filter(t=>root(t)===j.rootId||(sharing&&!state.disabled.includes(root(t)))),
       false,
-    ).filter(
+    ).filter(r=>r.root===j.rootId||r.root==='@knowledge'||r.shared)
+    .map(r=>r.root===j.rootId||!r.shared?r:{...r,pinned:false}).filter(
       (r) =>
         !r.hidden &&
         (r.turn !== j.id || (live && r.type === 'Update')) &&
@@ -591,13 +654,239 @@ function create(dir, learning) {
         !r.text.includes('[sleutel verwijderd]') &&
         !r.text.includes('[privé]'),
     );
-    const query = followUp(j.task, recent),
-      limit = compact ? 2 : 4;
-    const best = relevant(
-      records.filter((r) => r.type !== 'Bron'),
-      query,
-      limit,
-    );
+    const project = list.find((t) => t.id === j.rootId) || null;
+    let query = followUp(j.task, recent);
+    const direct = terms(j.task);
+    if (
+      query === j.task &&
+      recent?.includes('\nAntwoord: ') &&
+      direct.length <= 4 &&
+      /^\s*(?:en\b|hoe zit het met\b|wat betreft\b|and\b|what about\b)/i.test(j.task)
+    ) {
+      const context = terms(recent.split('\nAntwoord: ').at(-1))
+        .filter((word) => word.length > 3 && !direct.includes(word))
+        .slice(0, 6);
+      if (context.length) query += ' ' + context.join(' ');
+    }
+    const projectWords = terms([project?.title, project?.task].join(' '))
+      .filter((word) => word.length > 3 && !direct.includes(word))
+      .slice(0, 8);
+    if (
+      projectWords.length &&
+      /\b(?:dit project|deze toepassing|projectafspraken|projectkeuzes|projectcontext|this project)\b/i.test(j.task)
+    )
+      query += ' ' + projectWords.join(' ');
+    const concepts = [...new Set(terms(query))];
+    // Lokale, ijle begripsvectoren voor de vier ontwikkel- en onderzoekstaken.
+    const intents = [
+      ['website', 'webpagina', 'webdesign', 'webontwikkeling', 'frontend', 'navigatiemenu', 'menubalk', 'navigatiebalk'],
+      ['applicatie', 'appontwikkeling', 'applicatieontwikkeling', 'softwareontwikkeling', 'gebruikersinterface', 'gebruikersscherm', 'interface', 'backend'],
+      ['probleemoplossing', 'foutopsporing', 'debuggen', 'debugging', 'troubleshooting', 'foutmelding', 'foutbericht', 'errormessage'],
+      ['literatuuronderzoek', 'bronnenonderzoek', 'literatuurstudie', 'bronnenstudie', 'broncontrole', 'bronverificatie', 'factchecking', 'bronnencontrole', 'onderzoek', 'research'],
+    ];
+    const words = new Set(concepts);
+    // Bouw lokale betekenisvectoren uit uitsluitend toegestane herinneringen.
+    const anchors = new Map();
+    intents.forEach((prototype, index) => {
+      for (const word of prototype) {
+        if (!anchors.has(word)) anchors.set(word, Array(intents.length).fill(0));
+        anchors.get(word)[index] = 1;
+      }
+    });
+    function normalize(vector) {
+      const length = Math.hypot(...vector);
+      return length ? vector.map((value) => value / length) : vector;
+    }
+    function embedding(features, index) {
+      const vector = Array(intents.length).fill(0);
+      for (const word of features) {
+        const component = index.get(word);
+        if (component) component.forEach((value, i) => { vector[i] += value; });
+      }
+      return normalize(vector);
+    }
+    const contexts = new Map(), indexed = [], seenTexts = new Set();
+    for (const row of records) {
+      if (row.type === 'Bron' || seenTexts.has(row.text)) continue;
+      seenTexts.add(row.text);
+      const features = new Set(terms(row.text));
+      indexed.push({ row, features });
+      const context = embedding(features, anchors);
+      if (!context.some(Boolean)) continue;
+      for (const word of features) {
+        if (word.length < 5 || anchors.has(word)) continue;
+        if (!contexts.has(word)) contexts.set(word, { count: 0, vector: Array(intents.length).fill(0) });
+        const entry = contexts.get(word);
+        entry.count++;
+        context.forEach((value, i) => { entry.vector[i] += value; });
+      }
+    }
+    const vocabulary = new Map(anchors);
+    for (const [word, entry] of contexts) {
+      if (entry.count < 2 || entry.count === indexed.length) continue;
+      const vector = normalize(entry.vector);
+      if (Math.max(...vector) >= 0.85) vocabulary.set(word, vector);
+    }
+    const intentScores = embedding(words, vocabulary);
+    const development = j.studio || intentScores.some((score) => score > 0) || /\b(?:programmeren|programmeeropdracht|implementeren|implementeer|refactor|architectuur|multiplayer|roblox|luau|remoteevents?|datastoreservice|serverscriptservice|spelontwikkeling|gameontwikkeling|typescript|javascript|python)\b/i.test(j.task);
+    const complex = concepts.length >= 8 || (development && concepts.length >= 4);
+    const limit = complex
+      ? Math.min(compact ? 16 : 24, Math.max(8, concepts.length * 2))
+      : Math.min(compact ? 4 : 6, Math.max(project && !compact ? 4 : 2, concepts.length + 1));
+    const memories = records.filter((r) => r.type !== 'Bron');
+    const best = relevant(memories, query, limit);
+    // Houd alleen de zoektermen bij die de geselecteerde resultaten al dekken.
+    function coveredTerms(rows) {
+      const covered = new Set();
+      for (const row of rows) for (const word of terms(row.text)) covered.add(word);
+      return covered;
+    }
+    function extend(pool, search, count) {
+      if (!count || !pool.length) return;
+      const selected = new Set(best.map((row) => row.key));
+      const texts = new Set(best.map((row) => row.text));
+      const remaining = pool.filter((row) => !selected.has(row.key) && !texts.has(row.text));
+      for (const hit of relevant(remaining, search, count)) {
+        if (best.length >= limit) break;
+        if (selected.has(hit.key) || texts.has(hit.text)) continue;
+        best.push(hit);
+        selected.add(hit.key);
+        texts.add(hit.text);
+      }
+    }
+    // Zoek afzonderlijk naar nog ontbrekende onderdelen van samengestelde opdrachten.
+    if (complex && best.length < limit) {
+      const covered = coveredTerms(best);
+      const missing = new Map();
+      for (const word of concepts)
+        if (word.length > 3 && !covered.has(word)) missing.set(word, []);
+      if (missing.size) {
+        // Doorzoek iedere herinnering eenmaal voor alle ontbrekende begrippen.
+        for (const row of memories) {
+          for (const word of terms(row.text)) {
+            const matches = missing.get(word);
+            if (matches && matches.at(-1) !== row) matches.push(row);
+          }
+        }
+        for (const [word, matches] of missing) {
+          if (best.length >= limit) break;
+          if (covered.has(word) || !matches.length) continue;
+          const before = best.length;
+          extend(matches, word, 1);
+          if (best.length > before)
+            for (const term of terms(best[before].text)) covered.add(term);
+        }
+      }
+    }
+    // Leer verwante begrippen uitsluitend uit de reeds toegestane projectherinneringen.
+    if (complex && best.length < limit && intentScores.some((score) => score > 0)) {
+      const vectors = new Map(), matches = new Set(), distinct = new Set();
+      for (const row of memories) {
+        if (distinct.has(row.text)) continue;
+        distinct.add(row.text);
+        const features = new Set(terms(row.text));
+        if ([...features].some((word) => words.has(word))) matches.add(row.key);
+        for (const word of features) {
+          if (word.length < 5 || words.has(word)) continue;
+          if (!vectors.has(word)) vectors.set(word, new Set());
+          vectors.get(word).add(row.key);
+        }
+      }
+      if (matches.size >= 2) {
+        const neighbours = [];
+        for (const [word, vector] of vectors) {
+          if (vector.size < 3 || vector.size === distinct.size) continue;
+          let overlap = 0;
+          for (const key of vector) if (matches.has(key)) overlap++;
+          if (overlap < 2 || overlap === vector.size) continue;
+          const cosine = overlap / Math.sqrt(vector.size * matches.size);
+          if (cosine >= 0.5) neighbours.push([word, cosine]);
+        }
+        neighbours.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'nl'));
+        const expansion = neighbours.slice(0, 6).map(([word]) => word);
+        if (expansion.length) {
+          const pool = memories.filter((row) => !matches.has(row.key) && expansion.some((word) => vectors.get(word).has(row.key)));
+          extend(pool, expansion.join(' '), Math.min(3, limit - best.length));
+        }
+      }
+    }
+    // Vergelijk genormaliseerde projectvectoren met de opdracht via cosinusgelijkenis.
+    if (best.length < limit && intentScores.some(Boolean)) {
+      const selected = new Set(best.map((row) => row.key));
+      const texts = new Set(best.map((row) => row.text));
+      const neighbours = [];
+      for (const { row, features } of indexed) {
+        if (selected.has(row.key) || texts.has(row.text)) continue;
+        const vector = embedding(features, vocabulary);
+        const cosine = vector.reduce((sum, value, i) => sum + value * intentScores[i], 0);
+        if (cosine >= 0.8) neighbours.push({ row, cosine });
+      }
+      neighbours.sort((a, b) => b.cosine - a.cosine);
+      let added = 0;
+      for (const { row } of neighbours) {
+        if (best.length >= limit || added >= 3) break;
+        if (selected.has(row.key) || texts.has(row.text)) continue;
+        best.push(row);
+        selected.add(row.key);
+        texts.add(row.text);
+        added++;
+      }
+    }
+    if (best.length < limit) {
+      const groups = [
+        ['website', 'webpagina', 'webdesign', 'webontwikkeling'],
+        ['navigatiemenu', 'menubalk', 'navigatiebalk'],
+        ['applicatie', 'appontwikkeling', 'applicatieontwikkeling', 'softwareontwikkeling'],
+        ['gebruikersinterface', 'gebruikersscherm', 'interface'],
+        ['probleemoplossing', 'foutopsporing', 'debuggen', 'debugging', 'troubleshooting'],
+        ['foutmelding', 'foutbericht', 'errormessage'],
+        ['literatuuronderzoek', 'bronnenonderzoek', 'literatuurstudie', 'bronnenstudie'],
+        ['broncontrole', 'bronverificatie', 'factchecking', 'bronnencontrole'],
+        ['authenticatie', 'inloggen', 'aanmelding', 'login', 'authentication'],
+        ['toegangsbeheer', 'autorisatie', 'machtigingen', 'permissies', 'permissions'],
+        ['gegevensbank', 'database', 'databank', 'gegevensopslag'],
+        ['foutafhandeling', 'exceptieafhandeling', 'errorhandling'],
+        ['spelontwikkeling', 'gameontwikkeling', 'gamedevelopment'],
+        ['botsingsdetectie', 'botsingscontrole', 'collisiondetection'],
+        ['gebruiksvriendelijkheid', 'bruikbaarheid', 'usability'],
+        ['zoekfunctie', 'zoekfunctionaliteit', 'zoekmechanisme'],
+        ['programmeren', 'programmering', 'softwareontwikkeling', 'programming'],
+        ['eenheidstest', 'eenheidstests', 'unittest', 'unittests'],
+        ['gelijktijdigheid', 'concurrency', 'raceconditie', 'racecondition'],
+        ['tussenopslag', 'cache', 'caching'],
+        ['gegevensvalidatie', 'invoervalidatie', 'inputvalidation'],
+        ['padvinding', 'pathfinding', 'pathfindingservice'],
+        ['gegevensopslag', 'datastore', 'datastores', 'datastoreservice'],
+        ['remoteevent', 'remoteevents', 'servervalidatie'],
+        ['replicatie', 'replication', 'replicatedstorage'],
+        ['animaties', 'animatie', 'animation', 'animations'],
+      ];
+      const words = new Set(concepts);
+      const related = new Set();
+      for (const group of groups) {
+        if (!group.some((word) => words.has(word))) continue;
+        for (const word of group) if (!words.has(word)) related.add(word);
+      }
+      if (related.size) {
+        const remaining = memories.filter((row) => terms(row.text).some((word) => related.has(word)));
+        extend(remaining, [...related].join(' '), limit - best.length);
+      }
+    }
+    // Zoek bij complexe opdrachten ook naar eerder goedgekeurde resultaten uit dezelfde beurt.
+    if (complex && best.length && best.length < limit) {
+      const turns = new Set(best.map((row) => row.turn).filter(Boolean));
+      const linked = memories.filter((row) => row.type === 'Resultaat' && row.review === 'good' && turns.has(row.turn));
+      const relatedWords = new Set(concepts);
+      for (const row of best) {
+        if (!row.turn || !turns.has(row.turn)) continue;
+        for (const word of tokens(row)) {
+          if (word.length > 4) relatedWords.add(word);
+          if (relatedWords.size >= concepts.length + 16) break;
+        }
+        if (relatedWords.size >= concepts.length + 16) break;
+      }
+      extend(linked, [...relatedWords].join(' '), limit - best.length);
+    }
     function withSource(hit) {
       const keep = best.slice();
       if (keep.length >= limit) {
@@ -608,7 +897,6 @@ function create(dir, learning) {
       return [...keep, hit];
     }
     library.check();
-    const project = list.find((t) => t.id === j.rootId);
     const reference = library.search?.(
       query,
       [project?.title, project?.task].join(' '),
@@ -635,10 +923,14 @@ function create(dir, learning) {
     }
     if (reference) return withSource(reference);
     if (best.length >= limit || !sources.length) return best;
-    const match = relevant(sources, query, 1)[0];
-    return match ? [...best, match] : best;
+    extend(sources, query, complex ? Math.min(3, limit - best.length) : 1);
+    return best;
   }
   function recall(list, j, recent, compact, live = false) {
+    if(!j.rootId){
+      if(!j.id || !list.some(t=>t.id===j.id && !t.rootId && !t.hidden))return '';
+      j={...j,rootId:j.id};
+    }
     const best = candidates(list, j, recent, compact, live);
     if (!best.length) return '';
     const key = hash(j.id),

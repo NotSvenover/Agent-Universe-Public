@@ -15,8 +15,24 @@ function pool(dir, now, worker, changed) {
     return { id, start, end, topics, active, current, phase, checked, added, failed, withoutCodex };
   };
   function state() {
-    const rounds = live().map(describe);
-    const main = (live()[0] || last).state();
+    const running = live();
+    const rounds = running.map(describe);
+    const main = (running[0] || last).state();
+    const states = running.map((s, i) => i === 0 ? main : s.state());
+    const distinct = (key) => {
+      const set = new Set();
+      for (let i = 0; i < states.length; i++) {
+        const arr = states[i][key];
+        if (Array.isArray(arr)) {
+          for (let j = 0; j < arr.length; j++) set.add(arr[j]);
+        }
+      }
+      return [...set];
+    };
+    const added = states.length
+      ? states.reduce((sum, s) => sum + (s.added || 0), 0)
+      : main.added || 0;
+    const baseline = main.totalStoredKnowledge - added;
     return {
       ...main,
       capacity: sessions.length,
@@ -27,12 +43,12 @@ function pool(dir, now, worker, changed) {
         limit,
         withoutCodex,
       })),
-      ...(rounds.length > 1
-        ? {
-            active: rounds.flatMap((s) => s.active),
-            current: rounds.flatMap((s) => s.current || []),
-          }
-        : {}),
+      active: rounds.flatMap((s) => s.active || []),
+      current: rounds.flatMap((s) => s.current || []),
+      activeAgents: distinct('activeAgents'),
+      activeAIProviders: distinct('activeAIProviders'),
+      currentResearchSubjects: distinct('currentResearchSubjects'),
+      knowledgeGrowthPercentage: baseline > 0 ? (added / baseline) * 100 : 0,
     };
   }
   function persist() {
@@ -52,7 +68,7 @@ function pool(dir, now, worker, changed) {
       limit: x.limit,
       auto: x.auto === true,
       design: x.design === true,
-      topics: parse(x.topics).join(', '),
+      topics: parse(x.topics ?? x.subjects).join(', '),
       withoutCodex: !!x.withoutCodex,
     };
   }
@@ -84,18 +100,17 @@ function pool(dir, now, worker, changed) {
       s.resume();
       if (s.state().id && (s.state().start || 0) > (last.state().start || 0)) last = s;
     }
-    if (fs.existsSync(file)) {
-      try {
-        const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-        if (!Array.isArray(data) || data.length > 24 || sessions[0].state().invalid) throw Error();
-        waiting = data.map((x) => {
-          if (!/^[a-f0-9-]{36}$/.test(x.ticket)) throw Error();
-          return { ...normalize(x), ticket: x.ticket };
-        });
-        drain();
-      } catch {
-        paused = true;
-      }
+    if (!fs.existsSync(file)) return;
+    try {
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!Array.isArray(data) || data.length > 24 || sessions[0].state().invalid) throw Error();
+      waiting = data.map((x) => {
+        if (!x || !/^[a-f0-9-]{36}$/.test(x.ticket)) throw Error();
+        return { ...normalize(x), ticket: x.ticket };
+      });
+      drain();
+    } catch {
+      paused = true;
     }
   }
   function action(x) {

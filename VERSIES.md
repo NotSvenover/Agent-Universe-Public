@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.27
+
+Universe begrenst herhaalde pogingen per onderdeel, herkent afgewezen voorstellen en bewaart de testkopie bij een blokkade. Ingeleverde reparaties doorlopen de gedragstests, een onafhankelijke beoordeling en de volledige regressietest.
+
+Je kunt kennis per punt delen met andere gesprekken. De bronselectie, opslag, herstel na een onderbroken update en controle van Studio-opdrachten zijn uitgebreid. De breinweergave toont welke specialist leest, schrijft of beoordeelt.
+
 ## v0.50.26
 
 Elke agent met een eigen kennisgebied krijgt in alle breinweergaven een icoon. De ruimte bepaalt hoeveel namen tegelijk verschijnen. Beweeg over een klein icoon om de naam te zien.

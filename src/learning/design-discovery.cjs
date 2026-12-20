@@ -100,7 +100,69 @@ function analyze(files) {
     ['gedeelde kleurwaarden', /colors\.|theme\.colors|var\(--/],
   ];
   const features = styles.filter(([, re]) => re.test(s)).map(([label]) => label);
-  if (!features.length) return null;
+  const principles = [];
+  const components = new Map();
+  for (const match of s.matchAll(/<([A-Z][A-Za-z0-9_]*)\b(?=[\s/>])/g)) {
+    const name = match[1];
+    if (!/^(?:View|Text|Image|ScrollView|Fragment|Pressable|SafeAreaView)$/.test(name))
+      components.set(name, (components.get(name) || 0) + 1);
+  }
+  const repeated = [...components.values()].filter((count) => count >= 2);
+  if (repeated.length)
+    principles.push('Componentarchitectuur: ' + repeated.length + ' herhaalde componenttypen. Bundel terugkerende onderdelen in herbruikbare componenten.');
+  const sizesFound = [...new Set(Array.from(
+    s.matchAll(/\b(?:fontSize\s*:\s*(\d{1,3})(?![\w.])|font-size\s*:\s*(\d{1,3})px\b)/gi),
+    (m) => Number(m[1] || m[2]),
+  ))].filter((n) => n >= 8 && n <= 160).sort((a, b) => a - b);
+  if (sizesFound.length >= 2 && sizesFound[sizesFound.length - 1] >= sizesFound[0] * 1.25)
+    principles.push('Visuele hiërarchie: lettergroottes van ' + sizesFound[0] + ' tot ' + sizesFound[sizesFound.length - 1] + '. Gebruik een duidelijk grootteverschil tussen koppen en lopende tekst.');
+  for (const file of files) {
+    const css = file.body.replace(/\/\*[\s\S]*?\*\//g, '');
+    const media = /@media\s*\(\s*(max|min)-width\s*:\s*(\d{2,4})px\s*\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/gi;
+    const base = css.replace(media, '');
+    const columns = (text) => {
+      const result = new Map();
+      for (const rule of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const count = /\bgrid-template-columns\s*:\s*repeat\(\s*([1-9]\d?)\s*,/i.exec(rule[2]);
+        if (count) result.set(rule[1].trim(), Number(count[1]));
+        else if (/\bgrid-template-columns\s*:\s*1fr\s*(?:;|$)/i.test(rule[2])) result.set(rule[1].trim(), 1);
+      }
+      return result;
+    };
+    const defaults = columns(base);
+    let difference = '';
+    for (const query of css.matchAll(media)) {
+      for (const [selector, count] of columns(query[3])) {
+        const original = defaults.get(selector);
+        if (!original || original === count) continue;
+        const mobile = query[1].toLowerCase() === 'max' ? count : original;
+        const desktop = query[1].toLowerCase() === 'max' ? original : count;
+        difference = 'Desktop en mobiel: ' + desktop + ' kolommen op brede schermen en ' + mobile + ' op smalle schermen bij een breekpunt van ' + query[2] + ' px. Pas het raster aan de beschikbare ruimte aan.';
+        break;
+      }
+      if (difference) break;
+    }
+    if (difference) {
+      principles.push(difference);
+      break;
+    }
+  }
+  const patterns = [
+    ['Indeling', /display\s*:\s*(?:grid|flex)\b|\bflexDirection\s*:/i, 'Groepeer inhoud in een flexibel raster.'],
+    ['Typografie', /\b(?:font-size|fontSize|fontFamily|font-family|line-height|lineHeight)\s*:/i, 'Stem lettergrootte en regelhoogte op elkaar af.'],
+    ['Kleurpalet', /#[0-9a-f]{6}\b|\btheme\.colors\b/i, 'Geef kleuren vaste functies.'],
+    ['Afstanden', /\b(?:gap|padding|margin|rowGap|columnGap)(?:-\w+)?\s*:/i, 'Gebruik een vaste ruimteschaal.'],
+    ['Navigatie', /<nav\b|\b(?:TabNavigator|BottomTab|TabBar|NavigationContainer)\b|role\s*=\s*['"]navigation['"]/i, 'Houd belangrijke routes herkenbaar.'],
+    ['Responsiviteit', /@(?:media|container)\b|\b(?:useWindowDimensions|Dimensions\.get)\b/i, 'Laat inhoud het breekpunt bepalen.'],
+    ['Interactie', /\b(?:onClick|onPress|onChange|onKeyDown)\s*=|<button\b/i, 'Geef acties directe feedback.'],
+    ['Animaties', /@keyframes\b|\b(?:animation|animation-name)\s*:|\b(?:useAnimatedStyle|withTiming)\s*\(|\.animate\s*\(/i, 'Gebruik beweging om aandacht te sturen.'],
+    ['Micro-interacties', /:(?:hover|active|focus-visible)\b|\b(?:onPressIn|onPressOut)\s*=/i, 'Maak bedieningsstatussen zichtbaar.'],
+    ['Overgangen', /\b(?:transition(?:-duration|-property)?|transitionDuration)\s*:/i, 'Beperk overgangen tot relevante eigenschappen.'],
+    ['Toegankelijkheid', /\baria-[\w-]+\s*=|\b(?:accessibilityLabel|accessibilityRole|alt)\s*=|:focus-visible\b|prefers-reduced-motion/i, 'Controleer labels, focus en bewegingsvoorkeuren.'],
+    ['Laadgedrag', /\bloading\s*=\s*['"]lazy['"]|\b(?:IntersectionObserver|Suspense|ActivityIndicator|Skeleton)\b|\baria-busy\s*=/i, 'Reserveer ruimte voor uitgestelde inhoud.'],
+  ];
+  const observations = patterns.filter(([, rule]) => rule.test(s));
+  if (!features.length && !principles.length && !observations.length) return null;
   const values = (prop) =>
     [
       ...new Set(
@@ -117,16 +179,23 @@ function analyze(files) {
   ]
     .map(([key, title]) => (values(key).length ? title + ' ' + values(key).join('/') : null))
     .filter(Boolean);
+  const palette = [...new Set(s.match(/#[0-9a-f]{6}\b/gi) || [])].slice(0, 5);
+  const parts = ['Stijlkenmerken in ' + files.length + ' openbare bronbestanden'];
+  if (observations.length) parts.push(observations.map(([label]) => label).join(', '));
+  const append = (value) => {
+    if (value && parts.join(' · ').length + value.length + 3 <= 849) parts.push(value);
+  };
+  for (const principle of principles) append(principle);
+  for (const size of sizes) append(size);
+  append(features.join(', '));
+  if (observations.length) {
+    append('Maak een eigen ontwerp met deze patronen.');
+    for (const [, , lesson] of observations) append(lesson);
+  }
   return {
-    text:
-      'Stijlkenmerken in ' +
-      files.length +
-      ' openbare bronbestanden · ' +
-      features.join(', ') +
-      '. ' +
-      sizes.join(' · '),
+    text: parts.join(' · '),
     files: files.map((f) => f.url),
-    palette: [...new Set(s.match(/#[0-9a-f]{6}\b/gi) || [])].slice(0, 5),
+    palette,
   };
 }
 async function app(src, signal) {

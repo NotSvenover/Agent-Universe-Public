@@ -31,6 +31,7 @@ function create(c, save, ask, local, codex) {
       name,
       model,
       state: 'Bezig',
+      activity: advice ? 'Leest' : name === 'Reviewer' ? 'Beoordeelt' : 'Schrijft',
       start: Date.now(),
       sources: advice ? [] : helpers.map((h) => h.model),
     };

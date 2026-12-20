@@ -23,7 +23,8 @@ function create({ fleet, meter, codexModel, checked, routing }) {
     offset = 0;
   const rotation = new Map(),
     jobs = new Map(),
-    controls = new Map();
+    controls = new Map(),
+    cache = new Map();
   function family(m) {
     if (codexModel(m)) return 'codex';
     if (pilot.idFor(m)) return 'pilot';
@@ -35,7 +36,8 @@ function create({ fleet, meter, codexModel, checked, routing }) {
   }
   function allowed(m, pref) {
     const pool = family(m);
-    if (!pool || pref.excluded.includes(m)) return false;
+    const excluded = pref?.excluded || [];
+    if (!pool || excluded.includes(m)) return false;
     if (pref.mode === 'offline') return pool === 'local' || pool === 'ollama';
     if (pref.mode !== 'one') return true;
     const chosen = pref.model || routing.mode;
@@ -96,10 +98,11 @@ function create({ fleet, meter, codexModel, checked, routing }) {
   async function review(batch, signal, stats) {
     signal.throwIfAborted();
     const j = current(stats.id);
+    stats.active = stats.active || [];
     const pref = fleet.prefs.read();
-    const all = await fleet
-      .status(false, pref.mode === 'offline', j, stats.withoutCodex === true)
-      .catch(() => ({ models: [] }));
+    const all = await (typeof fleet.status === 'function'
+      ? fleet.status(false, pref.mode === 'offline', j, stats.withoutCodex === true)
+      : fleet.listModels()).catch(() => ({ models: [] }));
     signal.throwIfAborted();
     const groups = new Map();
     for (const name of all.models) {
@@ -168,6 +171,14 @@ function create({ fleet, meter, codexModel, checked, routing }) {
                   : x.summary,
               })),
             );
+          const cacheKey = JSON.stringify([model, input]);
+          if (cache.has(cacheKey)) {
+            const votes = cache.get(cacheKey);
+            cache.delete(cacheKey);
+            cache.set(cacheKey, votes);
+            stats.reviews = (stats.reviews || 0) + 1;
+            return batch.map(({ src }, k) => ({ role, key: src.key, keep: votes.includes(k) }));
+          }
           const counts = (stats.attempts ??= {}),
             provider = family(model);
           counts[provider] = (counts[provider] || 0) + 1;
@@ -182,6 +193,8 @@ function create({ fleet, meter, codexModel, checked, routing }) {
             votes.some((v) => !Number.isInteger(v) || v < 0 || v >= batch.length)
           )
             return [];
+          cache.set(cacheKey, votes);
+          if (cache.size > 64) cache.delete(cache.keys().next().value);
           stats.reviews = (stats.reviews || 0) + 1;
           return batch.map(({ src }, k) => ({ role, key: src.key, keep: votes.includes(k) }));
         } catch {

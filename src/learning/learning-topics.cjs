@@ -3,6 +3,7 @@
 const { createHash } = require('node:crypto');
 const { scrub } = require('../core/vault.cjs');
 const hash = (s) => createHash('sha256').update(s).digest('hex');
+const guides = require('./guides.cjs');
 const raw = 'https://raw.githubusercontent.com/';
 const indexes = {
   Roblox: [
@@ -264,6 +265,7 @@ function source(area, url, title) {
     area === 'Wikipedia' && /^https:\/\/(nl|en)\.wikipedia\.org\/wiki\/[^/<>]+$/.test(url);
   if (
     !wiki &&
+    !guides.trusted(area, url) &&
     ((!spec && !Object.hasOwn(indexes, area)) ||
       !trusted ||
       !url.startsWith(trusted) ||
@@ -440,7 +442,7 @@ async function plan(terms, catalog, signal, get = request, recent = new Set()) {
   signal.throwIfAborted();
   const docs = [...catalog],
     ids = new Set(catalog.map((s) => s.key));
-  for (const item of extra.flat())
+  for (const item of [...extra.flat(), ...guides.discover(terms,new Set(),source)])
     if (!ids.has(item.key)) {
       ids.add(item.key);
       docs.push(item);
@@ -449,7 +451,8 @@ async function plan(terms, catalog, signal, get = request, recent = new Set()) {
     picks = [],
     missing = [];
   for (const term of terms) {
-    let items = rank(term, docs).filter((d) => suitable(term, d));
+    const exactGuides=docs.filter(d=>guides.trusted(d.area,d.url)&&normalize(d.area)===normalize(term));
+    let items = [...new Set([...exactGuides,...rank(term, docs).filter((d) => suitable(term, d))])];
     if (!items.length && !group(term) && !tokens(term).includes('coding'))
       items = (await wiki(term, signal, get)).filter((d) => suitable(term, d));
     if (!items.length) missing.push(term);
@@ -610,6 +613,7 @@ async function follow(terms, catalog, signal, recent, turn, get = request) {
         add(d);
       }
     }
+  for (const entry of guides.discover(terms, recent, source)) add(entry);
   if (pool.size < 4) {
     const words = variants[turn % variants.length];
     const idx = Math.floor(turn / variants.length);
@@ -642,4 +646,5 @@ async function follow(terms, catalog, signal, recent, turn, get = request) {
   return [...pool.values()];
 }
 
-module.exports = { suitable, follow, parse, plan, article, rank, source, valid, expand };
+const guidesFor = (terms, recent = new Set()) => guides.discover(terms, recent, source);
+module.exports = { guidesFor, suitable, follow, parse, plan, article, rank, source, valid, expand };

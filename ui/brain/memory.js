@@ -40,7 +40,8 @@
     const details = sources.length
       ? label(sources) + ' → ' + label(names)
       : [label(names), model].filter(Boolean).join(' · ');
-    return { active, names, waiting, phase, details };
+    const activity=agents.filter(a=>a.activity).map(a=>a.name+' · '+a.activity);
+    return { active, names, waiting, phase, details,activity };
   }
 
   const roundViewer = location.hash === '#live-verbeteren';
@@ -417,9 +418,20 @@
       b.onclick = () => open('sources', turn.dataset.turn);
     }
   }
+  function memoryPoints(records) {
+    const points = new Map();
+    for (const record of records) {
+      if (typeof record?.key !== 'string' || !record.key.trim() ||
+          typeof record.text !== 'string' || !record.text.trim()) continue;
+      const previous = points.get(record.key);
+      if (!previous || (record.at ?? 0) >= (previous.at ?? 0))
+        points.set(record.key, record);
+    }
+    return [...points.values()];
+  }
   function recentChanges(incoming) {
     const born = new Set();
-    for (const row of incoming) {
+    for (const row of memoryPoints(incoming)) {
       if (displayReady && !row.hidden && !seenPoints.has(row.key)) {
         born.add(row.key);
         newPoints.add(row.key);
@@ -461,7 +473,7 @@
     const heading = finished ? 'Antwoord klaar' : phase;
     const text = finished
       ? [...new Set(done.team.filter((a) => a.state === 'Klaar').map((a) => a.name))].join(' · ')
-      : details;
+      : signal.activity?.length ? signal.activity.join(' | '):details;
     liveBar.dataset.state = finished ? 'done' : waiting ? 'waiting' : 'busy';
     liveBar.dataset.motion = String(settings.motion);
     for (const [part, value] of [
@@ -485,13 +497,14 @@
   function update(born) {
     if (scope && !rootJob(scope)) scope = '';
     if (growing) stopGrowth();
-    rows = data.rows.filter(
+    const stored = memoryPoints(data.rows);
+    rows = stored.filter(
       (r) =>
         !r.hidden &&
         (!scope || r.root === scope || (r.type === 'Bron' && !data.disabled.includes(scope))),
     );
     rows = rows.map((r) => ({ ...r, agent: roleName(r.agent) }));
-    keys = new Map(data.rows.map((r) => [r.key, r]));
+    keys = new Map(stored.map((r) => [r.key, r]));
     const latest = new Map();
     const counts = new Map(),
       history = new Map();
@@ -648,19 +661,25 @@
         j.team.map((a) => [a.state, a.result?.length, a.end]),
       ]),
     ]);
-    if (!force && next === revision) {
+    if (!force && (next === revision || next === refresh.pending)) {
       decorate();
       return;
     }
     const v = ++version;
+    refresh.pending = next;
     try {
       const prior = data;
-      const res = await fetch(
-        url + '/atlas',
-        prior.libraryVersion ? { headers: { 'X-Library-Version': prior.libraryVersion } } : {},
-      );
-      if (!res.ok) throw Error('Start Universe opnieuw om het geheugen te laden.');
-      const d = await res.json();
+      let d;
+      try {
+        const res = await fetch(
+          url + '/atlas',
+          prior.libraryVersion ? { headers: { 'X-Library-Version': prior.libraryVersion } } : {},
+        );
+        if (!res.ok) throw Error('Start Universe opnieuw om het geheugen te laden.');
+        d = await res.json();
+      } finally {
+        if (v === version) refresh.pending = undefined;
+      }
       if (v !== version) return;
       if (d.libraryFlags) {
         const flags = new Map(
@@ -1010,7 +1029,7 @@
    ${
      r.hidden
        ? `<p>Uit het brein gehaald. De bron is behouden.</p>${button('hide', 'Terugzetten')}`
-       : `<div class="amRow">${button('pin', r.pinned ? 'Losmaken' : 'Vastzetten')}${button('ask', 'Vraag in chat')}${r.turn ? button('source', 'Open gesprek') : button('edit', 'Bewerken')}</div>
+       : `<div class="amRow">${button('pin', r.pinned ? 'Losmaken' : 'Vastzetten')}${button('ask', 'Vraag in chat')}${r.photo?'':button('share',r.shared?'Delen met andere chats stoppen':'Delen met AI’s in alle chats')}${r.turn ? button('source', 'Open gesprek') : button('edit', 'Bewerken')}</div>
      ${
        level
          ? `<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
@@ -1842,6 +1861,7 @@
     }
     if (!r) return;
     if (op === 'ask' || op === 'source') return goChat(r, op === 'ask');
+    if(op==='share')return mutate('shared',r,{value:!r.shared});
     if (op === 'pin') return mutate('pinned', r, { value: !r.pinned });
     if (op === 'hide') {
       await mutate('hidden', r, { value: !r.hidden });

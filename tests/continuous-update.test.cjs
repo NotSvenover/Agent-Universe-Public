@@ -87,3 +87,70 @@ test('Een uitgeputte update gaat zonder handmatig hervatten door tot een volledi
   assert.equal(j.council.steps[0].state, 'Getest');
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'progress.json'))).cycle.round, 2);
 });
+
+test('Identieke afgewezen code wordt niet opnieuw uitgevoerd en hervatten reset de limiet niet', () => {
+  const { attempt, proposal } = require('../src/ai/continuous-update.cjs');
+  const s = { title: 'Opslag', evidence: {} },
+    reply = { test: 'assert.ok(x)', edits: [] };
+  attempt(s);
+  s.guard.rejected.push(proposal(s, reply));
+  assert.throws(() => proposal(s, reply), /afgewezen/);
+  assert.ok(proposal(s, { ...reply, test: 'assert.ok(y)' }));
+  for (let i = 1; i < 6; i++) attempt(s);
+  assert.throws(() => attempt(JSON.parse(JSON.stringify(s))), /zes pogingen/);
+  s.evidence[0] = {};
+  attempt(s);
+  assert.equal(s.guard.tries, 1);
+});
+
+test('Een afgewezen externe bijdrage blijft open en start geen schrijfronde', async (t) => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'submitted-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const title = 'Controleer geheugen',
+    filename = 'self-0-1.test.cjs',
+    assertion = 'assert.equal(result,2)';
+  fs.mkdirSync(path.join(dir, 'tests'));
+  fs.writeFileSync(path.join(dir, 'tests', filename), assertion);
+  t.mock.method(check, 'stage', () => dir);
+  let suites = 0,
+    reviews = 0;
+  t.mock.method(check, 'runTests', async (d, s, probe) => {
+    if (!probe) suites++;
+    return 1;
+  });
+  const step = {
+    state: 'Open',
+    title,
+    attempts: 0,
+    submission: { checks: { 0: { filename, assertion } }, files: [] },
+  };
+  const j = {
+    id: 'verify',
+    task: title,
+    selfEdit: true,
+    team: [{}],
+    council: { steps: [step], replayReview: true, continueUntilTested: true },
+  };
+  await assert.rejects(
+    run({
+      j,
+      dir,
+      models: ['Gemini'],
+      save() {},
+      allowed: () => true,
+      signal: new AbortController().signal,
+      specialists: { write: (m, input, bg, fn) => fn(m, input) },
+      ask: async (m, input) => {
+        assert.match(input, /^Independent code review/);
+        reviews++;
+        return JSON.stringify({ verified: false, safe: true, missing: 'Missing fixture' });
+      },
+    }),
+    /Beoordeling open/,
+  );
+  assert.equal(reviews, 1);
+  assert.equal(suites, 1);
+  assert.equal(step.attempts, 0);
+  assert.equal(step.state, 'Open');
+  assert.ok(!step.evidence?.[0]);
+});

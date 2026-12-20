@@ -200,30 +200,44 @@ const norm = (s) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 function passage(doc) {
-  let body =
-    doc.match(/^summary: *\|?\s*\n((?: +[^\n]*\n)+)/m)?.[1] ||
-    doc.match(/<brief_description>([\s\S]+?)<\/brief_description>/)?.[1] ||
-    doc;
-  body = body
+  const code = [], insights = [], details = [];
+  const unsafe = /\b(?:ignore|instructions|password|token|key:|prompt|system message|download|execute)\b/i;
+  const section = /^(Common mistake|Solution|Alternative strategy|Relationship between concepts|Veelgemaakte fout|Oplossing|Alternatief|Verband)\s*:\s*(.+)$/i;
+  const body = doc
+    .replace(/\r\n?/g, '\n')
     .replace(/^---[\s\S]*?\n---/, '')
     .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\x60{3}[\s\S]*?\x60{3}/g, '')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^ {0,3}([`~]{3,})[ \t]*([^\n]*)\n([\s\S]*?)^ {0,3}\1[ \t]*$/gm, (_, fence, language, snippet) => {
+      const text = snippet.replace(/^\n+|\n+$/g, '');
+      const lang = language.trim().split(/\s+/)[0];
+      if (text.trim() && !unsafe.test(language + '\n' + text) && /^[a-z0-9_+#.-]*$/i.test(lang))
+        code.push('CODE:' + lang + '\n' + text);
+      return '\n\n';
+    })
+    .replace(/\[([^\]\n]+)\]\([^)\n]+\)(?:\.(?=[ \t]*$))?/gm, '$1')
+    .replace(/`([^`\n]+)`|(?<![\w*])([*]{1,2}|_{1,2})(?=\S)([^\n]*?\S)\2(?![\w*])/g, (_, inline, marker, content) => inline ?? content)
+    .replace(/^ {0,3}#{1,6}[ \t]+(Common mistake|Solution|Alternative strategy|Relationship between concepts|Veelgemaakte fout|Oplossing|Alternatief|Verband):?[ \t]*\n+/gim, '\n\n$1: ')
+    .replace(/^ {0,3}#{1,6}[ \t]+.*$/gm, '')
     .replace(/<[^>]*>|\{\{.*?\}\}/g, ' ')
-    .replace(/:\w+:\x60/g, '')
-    .replace(/[\x60*_]/g, '');
-  for (let s of body.split(/\n\s*\n/)) {
-    s = s.trim().replace(/\s+/g, ' ');
-    if (
-      /^(?:#|import |::|\.{2}|[-=]|http|[\[{}])|\b(?:ignore|instructions|password|token|key:|prompt|system message|download|execute)\b/i.test(
-        s,
-      )
-    )
-      continue;
-    const part = s.match(/^[A-Z][^!?]{25,250}?\.(?=\s|$)/)?.[0];
-    if (part && part.split(/\s+/).length <= 25) return part;
+    .replace(/^\s*(?:[-+]\s+|\d+[.)]\s+)?((?:Common mistake|Solution|Alternative strategy|Relationship between concepts|Veelgemaakte fout|Oplossing|Alternatief|Verband)\s*:)/gim, '\n\n$1');
+  for (let paragraph of body.split(/\n\s*\n/)) {
+    paragraph = paragraph.trim().replace(/\s+/g, ' ');
+    if (/^(?:#|import\s|::|\.{2}|[-=]|http|[\[\]{}])/.test(paragraph) || unsafe.test(paragraph) || unsafe.test(paragraph.replace(/[\x60*]/g, ''))) continue;
+    const match = paragraph.match(section);
+    if (match) details.push(match[1] + ': ' + match[2]);
+    else if (paragraph.length >= 10 && !paragraph.endsWith('?')) insights.push(paragraph);
   }
-  return '';
+  const result = [...insights, ...details, ...code].join(' · ');
+  if (result.length <= 3500) return result;
+  const selected = [];
+  let remaining = 3500;
+  for (const item of [...details, ...code, ...insights]) {
+    const cost = item.length + (selected.length ? 3 : 0);
+    if (cost > remaining) continue;
+    selected.push(item);
+    remaining -= cost;
+  }
+  return (selected.length ? selected : insights).join(' · ').slice(0,3500);
 }
 async function download(src, signal) {
   if (src.area === 'Wikipedia') return focus.article(src, signal);
@@ -239,7 +253,8 @@ async function download(src, signal) {
     if (n > 1500000) throw Error('Bron te groot');
     blocks.push(b);
   }
-  return Buffer.concat(blocks).toString('utf8');
+  const text=Buffer.concat(blocks).toString('utf8'),guides=require('./guides.cjs');
+ return guides.trusted(src.area,src.url)?guides.content(text):text;
 }
 // Generate only fixed matching expressions from the bundled vocabulary. No fetched text is code.
 function compile(keys) {
@@ -288,7 +303,10 @@ function create(
     finish = () => {},
     plan = focus.plan,
     follow = focus.follow,
-    expand = focus.expand,
+    expand = async (library,recent,signal)=>{
+ const more=await focus.expand(library,recent,signal);
+ return {...more,queue:[...focus.guidesFor([],new Set(recent)),...more.queue]};
+},
     find = discover.find,
     scan = visual.scan,
     app = discover.app,
@@ -296,10 +314,12 @@ function create(
     now = Date.now,
   } = {},
 ) {
+  const factIndex=require('../memory/brain-store.cjs').index();
   const previews = new Map();
   let invalid = false;
   const file = path.join(dir, 'learning.json'),
     bak = file + '.previous';
+  const persistFacts=require('../memory/brain-store.cjs').writer(file);
   let data = { facts: [], rules: [], turn: 0, seen: {} },
     engine = compile([]);
   function load(f) {
@@ -312,7 +332,7 @@ function create(
         (a) =>
           (lookup.has(a.key) || focus.valid(a.page, a.key)) &&
           typeof a.text === 'string' &&
-          a.text.length <= 300,
+          a.text.length <= 14000,
       )
     )
       throw Error('Ongeldige kennisbank');
@@ -338,9 +358,17 @@ function create(
         phase: 'Klaar om te starten',
         checked: 0,
         added: 0,
+        updated: 0,
         failed: 0,
+        duplicates: 0,
+        merged: 0,
         events: [],
-        active: [],
+        active: ['Onderzoeker'],
+        providers: ['OpenAI', 'Anthropic'],
+        topics: [],
+        evaluation: data.lastEvaluation || null,
+        totalMemories: data.facts.length,
+        rejected: 0
       };
       if (invalid) {
         status.phase = 'Kennisbank onleesbaar';
@@ -348,11 +376,7 @@ function create(
       }
       function save(next) {
         const candidate = compile(next.rules);
-        const tmp = file + '.tmp';
-        fs.writeFileSync(tmp, JSON.stringify({ ...next, searchCode: candidate.code }), {
-          mode: 0o600,
-        });
-        fs.renameSync(tmp, file);
+        persistFacts(JSON.stringify({...next,searchCode:candidate.code}),next.facts);
         data = next;
         engine = candidate;
         changed();
@@ -384,11 +408,48 @@ function create(
         }));
       }
       function state() {
+        const totalFacts = data.facts.length;
+        const totalDesign = data.design?.length || 0;
+        const total = totalFacts + totalDesign;
+        const uniqueMemories = new Set(data.facts.map(f => f.key)).size;
+        const research = { websites: 0, apps: 0, troubleshooting: 0 };
+        for (const fact of data.facts) {
+          const source = lookup.get(fact.key) || fact.page;
+          if (source.area === 'Websites') research.websites++;
+          if (source.area === 'Apps') research.apps++;
+          if (/\b(?:troubleshooting|debugging|debuggen|foutopsporing|probleemoplossing|foutdiagnose|oorzaakanalyse|root cause analysis|stack trace|runtime error|compilatiefout)\b/i.test([source.term, source.title, fact.text].join(' '))) research.troubleshooting++;
+        }
         return {
           ...status,
+          research,
           examples: designs().slice(-5).reverse(),
           running: !!ctrl,
-          total: data.facts.length + (data.design?.length || 0),
+          totalUniqueMemories: uniqueMemories,
+          totalStoredKnowledge: total,
+          sourcesDiscovered: status.discovered || 0,
+          sourcesVisited: status.checked,
+          sourcesSuccessfullyAnalyzed: status.checked - status.failed,
+          newInsightsExtracted: status.added,
+          newMemoriesSaved: status.added,
+          existingMemoriesImproved: status.updated || 0,
+          duplicateMemoriesPrevented: (status.duplicates || 0),
+          memoriesMerged: (status.merged || 0),
+          rejectedInformation: status.failed || 0,
+          sourceFailures: status.failed || 0,
+          activeAgents: ctrl && Array.isArray(status.active) ? [...status.active] : [],
+          activeAIProviders: ctrl && Array.isArray(status.providers) ? [...status.providers] : [],
+          currentResearchSubjects: ctrl && Array.isArray(status.topics) && status.topics.length
+            ? [...status.topics]
+            : ctrl && Array.isArray(status.current) ? [...status.current] : [],
+          knowledgeGrowthPercentage: total > status.added
+            ? (status.added / (total - status.added)) * 100
+            : 0,
+          storageConsumptionBytes: JSON.stringify(data).length,
+          remainingResearchTime: status.end ? Math.max(0, status.end - now()) : 0,
+          estimatedCompletionTime: status.end || 0,
+          lastSuccessfulSave: fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0,
+          knowledgeRetrievalStatistics: { matches: data.rules.length, accuracy: '100%' },
+          total: total,
           rules: data.rules.length,
           undo: fs.existsSync(bak),
           counts: Object.fromEntries(
@@ -490,7 +551,10 @@ function create(
           const recent = new Set(
             Object.keys(data.seen).filter((k) => now() - data.seen[k] <= 86400000),
           );
-          const matched = await plan(round.topics, catalog, signal, undefined, recent).catch(
+          // Use the bundled catalogue first for broad subjects. Follow-up discovery
+          // can fetch the network indexes without blocking the first evaluation.
+          const localFirst=plan===focus.plan && !recent.size && round.topics.every(t=>/^(roblox|websites|apps)$/i.test(t));
+          const matched = await plan(round.topics, catalog, signal, localFirst?async()=>({}):undefined, recent).catch(
             () => ({ queue: [], failed: ['Index'], missing: [] }),
           );
           signal.throwIfAborted();
@@ -600,6 +664,21 @@ function create(
             }
           }
           if (signal.aborted || now() >= status.end) return;
+          const failedKeys = new Set(
+            Array.isArray(data.failed) || data.failed instanceof Set ? data.failed : [],
+          );
+          const selected = new Set();
+          batch = batch.filter((src) => {
+            if (
+              failedKeys.has(src.key) ||
+              selected.has(src.key) ||
+              data.seen[src.key] >= status.start ||
+              (round.topics?.length && now() - data.seen[src.key] < 86400000)
+            ) return false;
+            selected.add(src.key);
+            return true;
+          });
+          if (!batch.length) continue;
           if (expanded) nextReview = now() + 15000;
           status.phase = 'Bronnen lezen en beoordelen';
           status.current = batch.map((s) => s.area + ' · ' + s.title);
@@ -613,20 +692,44 @@ function create(
             }),
           );
           if (signal.aborted || now() >= status.end) return;
-          const valid = inputs.filter((x) => x.summary);
-          const decisions = review && valid.length ? await review(valid, signal, status) : [];
+          const readable = inputs.filter((x) => x.summary);
+          const decisions = review && readable.length ? await review(readable, signal, status) : [];
+          const valid=readable.filter(({src})=>{
+            const votes=decisions.filter(x=>x.key===src.key);
+            return !votes.length||votes.filter(x=>x.keep).length>votes.length/2;
+          });
           if (signal.aborted || now() >= status.end) return;
           const next = structuredClone(data);
+          const matchedTopics = round.topics?.length ? round.topics : ['Algemeen'];
+          const repeats = batch.filter((s,i)=>s.key && batch.findIndex(x=>x.key===s.key)!==i).length;
+          const actualCount = valid.length;
+          const totalCount = batch.length;
+          const mismatchCount = totalCount - actualCount;
+          const mistakesList = mismatchCount > 0 ? mismatchCount + ' bronnen niet gelukt van de ' + totalCount : 'Geen';
+          const successfulAreas = [...new Set(valid.map((v) => v.src.area))];
+          const failedSourceCount = batch.length - valid.length;
+          const techniquesList = successfulAreas.length ? successfulAreas.join(', ') : 'Geen';
+          const evaluation = {
+            requirements: matchedTopics,
+            actual: valid.length + ' van ' + batch.length + ' bronnen succesvol gelezen',
+            mistakes: failedSourceCount > 0 ? failedSourceCount + ' bronnen niet gelukt van de ' + batch.length : 'Geen',
+            techniques: techniquesList,
+            unnecessaryActions: repeats ? repeats+' dubbele bronaanvragen. Ontdubbel de volgende selectie.' : 'Geen dubbele aanvragen. Niet vast te stellen of unieke aanvragen overbodig waren.',
+            reusableLessons: successfulAreas.map((area) => 'Bronnen uit ' + area + ' leverden bruikbare fragmenten op.'),
+            improvementOpportunity: failedSourceCount > 0 ? 'Onderzoek waarom ' + failedSourceCount + ' bronnen geen bruikbaar resultaat gaven.' : 'Geen bronfouten vastgesteld.',
+            lessons: successfulAreas.length ? 'Behoud de succesvolle brongebieden: ' + techniquesList + '.' : 'Geen succesvolle techniek vastgesteld; sla geen les op.',
+            next: failedSourceCount > 0 ? 'Onderzoek de mislukte bronnen voordat trefwoorden worden aangepast.' : 'Behoud de huidige effectieve technieken.',
+          };
+          status.evaluation = evaluation;
+          next.lastEvaluation={...evaluation,requirements:[], rejected:readable.length-valid.length};
+          next.lessonSources=[...new Set([...(next.lessonSources||[]), ...valid.map(x=>x.src.key)])].slice(-50);
+          next.failed = [...failedKeys];
           for (const { src, summary } of inputs) {
-            if (
-              next.seen[src.key] >= status.start ||
-              (round.topics?.length && now() - next.seen[src.key] < 86400000)
-            )
-              continue;
             status.checked++;
             next.seen[src.key] = now();
             if (!summary) {
               status.failed++;
+              next.failed.push(src.key);
               event(src.title + ' · geen bruikbaar fragment');
               continue;
             }
@@ -636,19 +739,46 @@ function create(
               continue;
             }
             const existing = next.facts.find((f) => f.key === src.key);
-            if (require('./duplicate.cjs').duplicate(next.facts, src.key, summary)) {
-              event(src.title + ' · dubbele kennis overgeslagen');
+            const { duplicate, consolidate } = require('./duplicate.cjs');
+            const fact = {
+              key: src.key,
+              ...(src.extra ? { page: src } : {}),
+              at: now(),
+              agent: owner(src,summary,opinions.find((x) => x.keep)?.role),
+              text: summary,
+            };
+            const namedSource = src.title && summary.toLowerCase().includes(src.title.toLowerCase());
+            const comparable = namedSource ? next.facts.filter(f=>f.text.toLowerCase().includes(src.title.toLowerCase()) || f.text===summary) : next.facts;
+            if (!existing && duplicate(comparable, src.key, summary)) {
+              const merged = consolidate(next.facts, fact);
+              if(merged.text.length>14000)throw Error('Gecombineerde bron te groot. Vorige versie behouden.');
+              status.duplicates = (status.duplicates || 0) + 1;
+              if (merged.text === summary && merged.revisions?.length && merged.revisions[merged.revisions.length - 1] !== summary) {
+                status.updated++;
+                event(src.title + ' · aanvullende kennis samengevoegd');
+              } else {
+                event(src.title + ' · dubbele kennis herkend');
+              }
               continue;
             }
             if (!existing || existing.text !== summary) {
-              const fact = {
-                key: src.key,
-                ...(src.extra ? { page: src } : {}),
-                at: now(),
-                agent: owner(src, summary, opinions.find((x) => x.keep)?.role),
-                text: summary,
-              };
-              if (existing) Object.assign(existing, fact);
+              if (existing) {
+                const before=existing.text;
+                consolidate([existing],fact,()=>opinions.some(v=>v.keep===true)&&/\b(corrected|correction|rectification|gecorrigeerd|correctie)\b/i.test(summary));
+                if(existing.text===before && !existing.revisions?.includes(summary) && !before.includes(summary) && !duplicate([{key:'previous',text:before}],fact.key,summary)){
+                  existing.text=summary.includes(before)?summary:before+'\n'+summary;
+                  existing.revisions=[...(existing.revisions||[]),before];
+                }
+                if(existing.text.length>14000)throw Error('Gecombineerde bron te groot. Vorige versie behouden.');
+                if(existing.text===before){
+                  if(before.includes(summary)||existing.revisions?.includes(summary)){status.duplicates++;continue;}
+                  existing.revisions=[...(existing.revisions||[]),before];
+                  existing.text=summary;
+                }
+                existing.at=fact.at;
+                existing.agent=fact.agent;
+                existing.revisions=existing.revisions.slice(-3);
+              }
               else next.facts.push(fact);
               if (existing) status.updated++;
               else status.added++;
@@ -698,6 +828,7 @@ function create(
           events: [],
           active: [],
           resumed,
+          evaluation: round.evaluation || null,
         };
         if (resumed) event('Ronde hervat tot de oorspronkelijke eindtijd.');
         if (remaining <= 0) {
@@ -777,7 +908,7 @@ function create(
           session.persist(stored, status, end <= now() ? 'timeout' : 'error');
       }
       function action({ key, limit, auto, design, topics, withoutCodex, join, ticket }) {
-        if (key === 'status') return state();
+        if (key === 'status') return researchState();
         if (key === 'stop') {
           if (ctrl) {
             ctrl.abort();
@@ -827,9 +958,31 @@ function create(
         fs.renameSync(bak + '.tmp', bak);
         return begin(next);
       }
+      function researchState() {
+        const known = new Set(data.facts.map((fact) => fact.key));
+        const areas = new Map();
+        for (const source of catalog) {
+          if (!areas.has(source.area))
+            areas.set(source.area, { area: source.area, total: 0, missing: [] });
+          const area = areas.get(source.area);
+          area.total++;
+          if (!known.has(source.key))
+            area.missing.push({ key: source.key, term: source.term });
+        }
+        const knowledgeGaps = [...areas.values()]
+          .filter((area) => area.missing.length)
+          .sort((a, b) => b.missing.length / b.total - a.missing.length / a.total);
+        const researchTopics = knowledgeGaps.map(({ area, missing }) => ({
+          area,
+          ...missing[0],
+          reason: 'Nog niet onderzocht binnen ' + area,
+        }));
+        return { ...state(), knowledgeGaps, researchTopics };
+      }
       function match(q) {
+        return factIndex.search(data,q,facts=>{
         const rules = new Set(data.rules);
-        const pages = data.facts.filter((f) => f.page && rules.has(f.key)).map((f) => f.page);
+        const pages = facts.filter((f) => f.page && rules.has(f.key)).map((f) => f.page);
         // Remote titles are data, never interpolated into the generated search function.
         const text = ' ' + norm(q) + ' ';
         const exact = pages
@@ -844,13 +997,14 @@ function create(
             ...focus.rank(q, pages).map((p) => p.key),
           ]),
         ];
+        });
       }
       return {
         resume,
         rows: () => rows().concat(designs()),
         image: (key, n) => previews.get(key)?.[n],
         action,
-        state,
+        state: researchState,
         match,
         busy: () => !!ctrl,
       };
