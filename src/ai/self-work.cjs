@@ -238,7 +238,7 @@ function chooseModel(choices, index, avoid) {
   const pool = others.length ? others : choices;
   return pool[index % pool.length];
 }
-async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
+async function run({ j, dir, models, signal, ask, save, allowed, recall, specialists }) {
   const plan = require('../projects/self-plan.cjs');
   const parts = plan.split(j.selfTask || j.task),
     c = j.council,
@@ -371,7 +371,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       step.lastInputChars = input.length;
       const started = Date.now();
       try {
-        return parse(await ask(m, input));
+        return parse(
+          await (specialists ? specialists.write(m, input, background, ask) : ask(m, input)),
+        );
       } finally {
         step.lastDurationMs = Date.now() - started;
       }
@@ -514,7 +516,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
         guard();
         persist();
       }
-      if (!eligible(step)) continue;
+      if (step.state === 'Getest' || (!eligible(step) && (!specialists || step.specialistPass)))
+        continue;
       if (step.requests?.length && step.attempts - step.requestAt >= 2) step.requests = [];
       let feedback = step.reason || '',
         requests = step.requests || [],
@@ -522,6 +525,27 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       const targets = requirements(part.goal);
       const ranked = plan.rank(part, files),
         prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
+      if (specialists) {
+        guard();
+        update(prefix + ' · Specialisten raadplegen');
+        const goal = focusGroups(targets, step)[0] || part.goal;
+        const code = context(files, ranked, { ...part, goal }, [], true).body;
+        const helped = await specialists.plan(
+          part.title,
+          goal,
+          feedback,
+          code,
+          candidates.filter((m) => !down.has(m)),
+          i,
+        );
+        guard();
+        if (exhausted(step) && helped && !step.specialistPass) {
+          step.specialistPass = true;
+          step.unproductive = 2;
+          persist();
+        }
+        if (!eligible(step)) continue;
+      }
       let refreshRepairs = false;
       while (eligible(step)) {
         if (refreshRepairs && step.repairs?.length) {
