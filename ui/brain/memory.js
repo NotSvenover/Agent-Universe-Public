@@ -453,6 +453,9 @@
       if (el.textContent !== value) el.textContent = value;
       el.hidden = !value;
     }
+    liveBar.querySelector('.updateMeter')?.remove();
+    if (active[0]?.updateProgress)
+      liveBar.querySelector('span').insertAdjacentHTML('beforeend', updateMeter(active[0]));
     liveBar.hidden = false;
     if (finished)
       fadeLive = setTimeout(() => {
@@ -601,6 +604,7 @@
       signal.active.map((j) => [
         j.id,
         j.council?.phase,
+        j.updateProgress,
         j.team.map((a) => [a.name, a.state, a.model, a.sources]),
       ]),
     ]);

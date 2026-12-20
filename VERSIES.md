@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.17
+
+De chat en de actieve weergave tonen het percentage bewezen testgroepen bij grote Universe-updates. De chat bewaart de teller ook bij pauze of fouten.
+
 ## v0.50.16
 
 Universe werkt per hoofdstuk door zolang de tests nieuwe eisen aantonen. Een tweede model helpt binnen hetzelfde hoofdstuk. Na vier pogingen zonder nieuw bewijs blijft het onderdeel open.

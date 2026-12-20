@@ -307,6 +307,7 @@ async function executeModel(
     });
   });
 }
+const updateProgress = require('../ai/update-progress.cjs');
 const council = require('../ai/council.cjs');
 const intake = require('../chat/interview.cjs');
 const codexModel = (m) => models.slice(0, models.indexOf('Claude')).includes(m);
@@ -977,9 +978,11 @@ const server = http
           standaloneReady: true,
           meterReady: true,
           parallelReady: true,
-          jobs: allJobs().map((j) =>
-            j.rootId ? j : { ...j, title: titles[j.id] || chat.name(j) },
-          ),
+          jobs: allJobs().map((j) => {
+            const item = j.rootId ? j : { ...j, title: titles[j.id] || chat.name(j) };
+            const progress = updateProgress(j);
+            return progress ? { ...item, updateProgress: progress } : item;
+          }),
           roles,
           models,
           busy: [...running.keys()],
