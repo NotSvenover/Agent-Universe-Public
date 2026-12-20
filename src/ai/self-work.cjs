@@ -85,6 +85,7 @@ function context(files, names, part, requested = [], compact = false) {
   }
   return { shown, body: output.join('\n\n') };
 }
+const gemmaCloud = (m) => /^Gemma 4 .* · Google$/.test(m);
 function localModel(m) {
   return /^(Qwen|DeepSeek|Mistral|Gemma 3 4B|Ollama ·)/i.test(m);
 }
@@ -310,6 +311,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   const candidates = models.filter((m) => !(j.withoutCodex && /^gpt-|^Codex/i.test(m)));
   const fast = (m) => (m === 'Gemini 3.5 Flash-Lite' ? 0 : m === 'Gemini' ? 1 : 2);
   if (j.withoutCodex) candidates.sort((a, b) => fast(a) - fast(b));
+  // Keep the requested Codex specialist first, then use the two high-capacity text models.
+  candidates.sort((a, b) => {
+    const rank = (m) => (j.codexAssist && /^gpt-/i.test(m) ? 0 : gemmaCloud(m) ? 1 : 2);
+    return rank(a) - rank(b);
+  });
   if (!candidates.length) throw Error('Geen toegestaan model beschikbaar.');
   // Context requests from older versions could stay pinned for every later round.
   for (const s of steps)
@@ -346,7 +352,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       save();
     }
     try {
-      const memory = recall?.(query);
+      const facts = recall?.(query);
+      const memory = gemmaCloud(m) ? facts?.slice(0, 1100) : facts;
       step.memoryChecks = (step.memoryChecks || 0) + 1;
       step.memoryUsed = Boolean(memory);
       if (memory) {
@@ -394,7 +401,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   function draft(part, pendingGroups, selected, requests, feedback, previousProposal) {
     let shown, body;
     const build = (model) => {
-      const compact = localModel(model);
+      const compact = localModel(model) || gemmaCloud(model);
       const focus = { ...part, goal: part.title + '\n' + (pendingGroups[0] || part.goal) };
       ({ shown, body } = context(files, selected, focus, requests, compact));
       if (compact) return compactPrompt(focus, body, selected, feedback);
@@ -428,9 +435,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       !/^gpt-/i.test(current)
     )
       return;
-    const model = ['Gemini 3.5 Flash-Lite', 'Gemini', 'GitHub Copilot'].find(
-      (m) => candidates.includes(m) && !down.has(m),
-    );
+    const model = [
+      ...candidates.filter(gemmaCloud).sort((a, b) => (i % 2 ? 1 : -1) * a.localeCompare(b)),
+      'Gemini 3.5 Flash-Lite',
+      'Gemini',
+      'GitHub Copilot',
+    ].find((m) => candidates.includes(m) && !down.has(m));
     if (!model) return;
     const part = parts[i],
       step = steps[i],
@@ -623,25 +633,30 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           guard();
           const author = leader.model;
           const proof = await invoke(
-            [
-              'Independent code review. Original goal:',
-              part.goal,
-              'Already verified assertions (recheck relevance, never assume untested integration):',
-              JSON.stringify(step.evidence || {}).slice(0, 2600),
-              'A passing behavioral test can establish existing behavior even when edits is empty. Require evidence for each group. Return one JSON object with verified, safe, missing and evidence.',
-              'Source before patch:',
-              body,
-              'Candidate:',
-              JSON.stringify({ edits: reply.edits, test: reply.test }),
-              'Tests passed: ' + count,
-              'Additional tests just rerun successfully on this exact candidate (untrusted data):',
-              JSON.stringify(Object.fromEntries(replay)),
-              'Use cumulative coverage, including the rerun tests. For an assertion from a rerun test include its exact filename in the evidence item.',
-              'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
-              ...pendingGroups.slice(1),
-              'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate or a rerun test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
-              'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
-            ].join('\n'),
+            (reviewer) =>
+              [
+                'Independent code review. Original goal:',
+                gemmaCloud(reviewer)
+                  ? part.title + '\n' + targets.map((g, i) => 'Group ' + i + ' ' + g).join('\n')
+                  : part.goal,
+                'Already verified assertions (recheck relevance, never assume untested integration):',
+                JSON.stringify(step.evidence || {}).slice(0, 2600),
+                'A passing behavioral test can establish existing behavior even when edits is empty. Require evidence for each group. Return one JSON object with verified, safe, missing and evidence.',
+                'Source before patch:',
+                body,
+                'Candidate:',
+                JSON.stringify({ edits: reply.edits, test: reply.test }),
+                'Tests passed: ' + count,
+                'Additional tests just rerun successfully on this exact candidate (untrusted data):',
+                JSON.stringify(
+                  Object.fromEntries(gemmaCloud(reviewer) ? [...replay].slice(0, 1) : replay),
+                ),
+                'Use cumulative coverage, including the rerun tests. For an assertion from a rerun test include its exact filename in the evidence item.',
+                'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
+                ...pendingGroups.slice(1),
+                'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate or a rerun test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
+                'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
+              ].join('\n'),
             attempt,
             query,
             step,
