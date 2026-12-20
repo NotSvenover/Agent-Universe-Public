@@ -692,6 +692,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           }
           const count = await check.runTests(dest, signal, reply.test);
           guard();
+          await require('./affected-tests.cjs').verify(
+            dest,
+            edits,
+            signal,
+            check.runTests,
+            fix?.test,
+          );
+          guard();
           const replay = step.tests
             ? await previousTests(dest, i, signal, pendingGroups[0] || part.title)
             : new Map();
