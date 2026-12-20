@@ -23,6 +23,19 @@ module.exports = (win, app, stop) => {
  return {scheme:location.protocol,chat:true,composer:!!document.querySelector('#composer'),node:typeof require,
  jobs:state.jobs.map(j=>j.id),rows:atlas.rows.map(r=>[r.key,r.text]),crew:state.crew};
  }
+ const button=document.querySelector('#programButton');
+ const wasCompact=document.body.classList.contains('uvCompact');
+ for(const compact of [false,true]){
+   document.body.classList.toggle('uvCompact',compact);
+   if ((getComputedStyle(button.querySelector('span')).display==='none')!==compact ||
+       button.scrollWidth>button.clientWidth+1) throw Error('Updates menu '+compact);
+ }
+ document.body.classList.toggle('uvCompact',wasCompact);
+ const splash=document.querySelector('#uvLaunchTemplate').content.cloneNode(true);
+ document.body.append(splash);
+ const view=document.querySelector('#uvLaunch');
+ if (!view.querySelector('[data-status]').innerText || view.scrollWidth>innerWidth) throw Error('Launch layout');
+ view.remove();
  for(const eco of ['on','off','auto']){
  const prefs=await api('action',{op:'strategy',id:'default',items:{eco}});
  if(prefs.mode!=='auto'||prefs.eco!==eco)throw Error('Eco preference '+eco);

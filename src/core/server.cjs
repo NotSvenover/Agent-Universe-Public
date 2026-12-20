@@ -336,6 +336,7 @@ async function executeModel(
   });
 }
 const updateProgress = require('../ai/update-progress.cjs');
+if (embedded && !rehearsal) process.send({ startup: 'team' });
 const council = require('../ai/council.cjs');
 const intake = require('../chat/interview.cjs');
 const codexModel = (m) => models.slice(0, models.indexOf('Claude')).includes(m);

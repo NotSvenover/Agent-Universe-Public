@@ -109,7 +109,19 @@
   outline: 2px solid #edfffa;
   outline-offset: 3px;
 }
-@media (max-width: 1260px) {
+#atlasRail #programButton svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+body.uvCompact #atlasRail #programButton {
+  min-width: 0;
+  justify-content: center;
+}
+body.uvCompact #atlasRail #programButton span {
+  display: none;
+}
+@media (max-width: 560px) {
   #atlasRail #programButton {
     justify-content: center;
   }
