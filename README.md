@@ -4,9 +4,15 @@
 
 Agent Universe is een Windows-app waarin je losse gesprekken of projectchats voert, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. De app draait in een eigen venster op je Windows-pc.
 
-**[Download de nieuwste versie voor Windows (ZIP)](https://github.com/NotSvenover/Agent-Universe-Public/archive/refs/heads/main.zip)** · [Bestaande installatie bijwerken](#bijwerken-op-windows) · [Hulp bij problemen](#hulp-bij-problemen)
+**[Download Agent Universe voor Windows 64-bit (.exe)](https://github.com/NotSvenover/Agent-Universe-Public/releases/latest/download/Agent-Universe-Setup.exe)**
 
-## Eerste installatie op Windows
+Nieuwe gebruiker? Open **Agent-Universe-Setup.exe** en kies **Installeren**. Start daarna **Agent Universe** via het bureaublad of het startmenu. Node.js en de desktopsoftware zijn inbegrepen. Je kiest zelf welke modellen je wilt downloaden. De installer is niet digitaal ondertekend.
+
+Gebruik je Universe al? Kies **Updates** in je bestaande installatie. Laat voor de eerste overdracht je browsertabblad open. De [oude browserstarters · niet actueel](https://github.com/NotSvenover/Agent-Universe-Public/tree/codex/localhost-archive/Localhost%20-%20Niet%20actueel) staan apart.
+
+[Broncode (ZIP)](https://github.com/NotSvenover/Agent-Universe-Public/archive/refs/heads/main.zip) · [Bestaande installatie bijwerken](#bijwerken-op-windows) · [Hulp bij problemen](#hulp-bij-problemen)
+
+## Handmatige installatie vanuit de broncode op Windows
 
 ### 1. Installeer Node.js
 

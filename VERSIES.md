@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.51.4
+
+Nieuwe gebruikers kunnen de [Windows-installer](https://github.com/NotSvenover/Agent-Universe-Public/releases/download/v0.51.4/Agent-Universe-Setup.exe) direct downloaden. Bestaande gebruikers kiezen Updates. De oude browserstarters staan apart in Localhost - Niet actueel.
+
 ## v0.51.3
 
 Bij Brein → Verbeteren kun je **Leren tot ik stop** kiezen. Deze ronde heeft geen eindtijd en hervat bij opnieuw openen. De limieten blijven gelden. Stop doorlopende rondes voor een programma-update.
