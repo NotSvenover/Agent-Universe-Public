@@ -56,6 +56,7 @@ test('Eindfout leidt automatisch tot herstel, origineel opnieuw testen en volled
   const seen = [];
   t.mock.method(check, 'runTests', async (_, signal, probe) => {
     seen.push(probe || 'suite');
+    if (seen.length === 2) throw Error('still broken');
     if (seen.length === 1)
       throw Object.assign(Error('regression'), {
         regressions: [{ file, message: 'wrong result' }],
@@ -100,7 +101,80 @@ test('Eindfout leidt automatisch tot herstel, origineel opnieuw testen en volled
     /Geen nieuwe bronwijzigingen/,
   );
   assert.match(prompts[0], /original regression test/);
-  assert.deepEqual(seen, ['suite', original, assertion, 'suite']);
+  assert.deepEqual(seen, ['suite', original, original, assertion, 'suite']);
   assert.equal(j.council.steps[0].state, 'Getest');
   assert.equal(fs.readFileSync(path.join(dir, 'tests', file), 'utf8'), original);
+});
+
+test('Een al herstelde test vraagt geen nieuw voorstel en telt alleen aanwezige bewijzen', async (t) => {
+  const dir = temp(t),
+    file = 'self-0-4.test.cjs',
+    assertion = 'assert.equal(x, 12)';
+  fs.writeFileSync(path.join(dir, 'tests', file), assertion);
+  const step = {
+    state: 'Open',
+    evidence: { 0: { filename: file, assertion }, 1: { filename: file, assertion: 'obsolete' } },
+  };
+  repair.schedule([step], [{ file, message: 'test' }]);
+  await repair.refresh(dir, step, 0, new Map(), new AbortController().signal, async () => 1);
+  assert.deepEqual(Object.keys(step.evidence), ['0']);
+  assert.equal(step.repairs.length, 0);
+});
+test('Een lange test en foutmelding behouden de exacte falende regel en bron', (t) => {
+  const dir = temp(t),
+    file = 'self-0-2.test.cjs';
+  const msg = check.diagnostic(
+    'failing tests: failure expected 9 ' +
+      'X'.repeat(5000) +
+      ' at (tests/standalone-check.cjs:102:10)',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'tests', file),
+    "require('../src/sample.cjs')\n" +
+      '// source data line...........\n'.repeat(100) +
+      'assert.equal(actual,9);',
+  );
+  const result = repair.target(
+    dir,
+    { repairs: [{ file, message: msg }] },
+    0,
+    new Map([['src/sample.cjs', true]]),
+  );
+  assert.match(result.goal.slice(0, 850), /assert.equal\(actual,9\)/);
+  assert.deepEqual(result.paths, ['src/sample.cjs']);
+});
+
+test('Een geblokkeerde test houdt later herstelde tests in hetzelfde hoofdstuk niet tegen', async (t) => {
+  const dir = temp(t);
+  const step = {
+    repairs: [1, 2].map((n) => ({ file: 'self-0-' + n + '.test.cjs', message: 'old' })),
+  };
+  for (const item of step.repairs) fs.writeFileSync(path.join(dir, 'tests', item.file), item.file);
+  await repair.refresh(
+    dir,
+    step,
+    0,
+    new Map(),
+    new AbortController().signal,
+    async (_, signal, probe) => {
+      if (probe === 'self-0-1.test.cjs') throw Error('still failing');
+      return 1;
+    },
+  );
+  assert.deepEqual(step.repairs, [{ file: 'self-0-1.test.cjs', message: 'still failing' }]);
+});
+
+test('Een laatste contextvraag krijgt precies een antwoordpoging, ook na hervatten', () => {
+  const s = {
+    state: 'Open',
+    attempts: 48,
+    requestAt: 48,
+    requests: [{ path: 'src/x.cjs', line: 15 }],
+    unproductive: 4,
+    reason: 'Missing context added.',
+  };
+  assert.equal(repair.finishRead({ ...s, reason: 'Invalid syntax' }), false);
+  assert.equal(repair.finishRead(s), true);
+  assert.equal(s.unproductive, 3);
+  assert.equal(repair.finishRead({ ...s, unproductive: 4, requestAt: 49, attempts: 49 }), false);
 });

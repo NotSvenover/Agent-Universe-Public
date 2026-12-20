@@ -493,6 +493,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       step.lastAuthor = step.model || candidates[0];
     }
     step.chapterFirst = true;
+    repair.finishRead(step);
   }
   persist();
   for (;;) {
@@ -506,6 +507,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     for (const i of order) {
       const part = parts[i],
         step = steps[i];
+      if (step.repairs?.length) {
+        guard();
+        update(i + 1 + '/' + parts.length + ' · Hersteltests controleren');
+        await repair.refresh(dest, step, i, files, signal, check.runTests);
+        guard();
+        persist();
+      }
       if (!eligible(step)) continue;
       if (step.requests?.length && step.attempts - step.requestAt >= 2) step.requests = [];
       let feedback = step.reason || '',
@@ -514,7 +522,16 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       const targets = requirements(part.goal);
       const ranked = plan.rank(part, files),
         prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
+      let refreshRepairs = false;
       while (eligible(step)) {
+        if (refreshRepairs && step.repairs?.length) {
+          await repair.refresh(dest, step, i, files, signal, check.runTests);
+          guard();
+          persist();
+          requests = step.requests || [];
+          feedback = step.reason || '';
+        }
+        refreshRepairs = false;
         const attempt = step.unproductive || 0;
         guard();
         const fix = repair.target(dest, step, i, files);
@@ -600,6 +617,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
             previousProposal = '';
             feedback =
               'Work from the requested additional context. Supply the actual change and test now.';
+            step.reason = feedback;
+            repair.finishRead(step);
+            persist();
             continue;
           }
           if (typeof reply.test !== 'string' || typeof reply.remaining !== 'string')
@@ -699,7 +719,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           const gained = Object.keys(evidence).length > Object.keys(step.evidence || {}).length;
           if (reason && !edits.length && !gained) throw Error(reason);
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
-          if (fix) step.repairs.shift();
+          if (fix) {
+            step.repairs.shift();
+            refreshRepairs = true;
+          }
           if (gained || fix) step.unproductive = 0;
           step.evidence = evidence;
           for (const f of edits) files.set(f.name, f);
@@ -722,7 +745,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           for (const f of rollback) put(f.name, f.text);
           guard();
           feedback = String(e.message).replaceAll(dest, '[test]').slice(0, 1200);
+          if (fix && step.repairs.length > 1 && !step.requests?.length) {
+            step.repairs.push(step.repairs.shift());
+            requests = step.requests = [];
+            previousProposal = '';
+            feedback = step.repairs[0].message;
+          }
           step.reason = feedback.slice(0, 280);
+          repair.finishRead(step);
           step.state = 'Open';
           persist();
           if (down.size === candidates.length && [...down.values()].every((t) => t === Infinity))
