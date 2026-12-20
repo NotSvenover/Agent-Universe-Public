@@ -15,7 +15,7 @@ const guarded = new Set(
     ' ',
   ),
 );
-const strictNames = new Set(['stencil', 'recoil', 'loopback', 'oak', 'fresh', 'turbo', 'a-frame']);
+const strictNames = new Set(['stencil', 'loopback', 'oak', 'fresh', 'turbo', 'a-frame']);
 const rx = new RegExp(
   '(?<![\\p{L}\\p{N}_])(' +
     [...aliases.keys()]
@@ -50,6 +50,16 @@ function find(raw, explicit = false) {
     const before = text.slice(Math.max(0, m.index - 70), m.index),
       after = text.slice(m.index + m[0].length, m.index + m[0].length + 70);
     if (/(?:https?:\/\/|www\.)[^/\s]*$/i.test(before) && !key.includes('.')) continue;
+    if (
+      key === 'recoil' &&
+      !/\b(?:react|recoiljs|recoilroot|useRecoilState|npm|recoil library)\b/i.test(text)
+    )
+      continue;
+    if (
+      key === 'spring' &&
+      !/\b(?:java|kotlin|jvm|maven|gradle|springframework|springboot)\b/i.test(text)
+    )
+      continue;
     if (guarded.has(key)) {
       const technical =
         /\b(?:framework|import|require|npm|package|from|developer|library|pip|install|deno)\b/i.test(
