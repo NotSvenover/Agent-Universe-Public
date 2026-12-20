@@ -330,7 +330,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     if (!available.length) {
       if (background || tried.size) throw Error('Geen ander beschikbaar model.');
       const wait = Math.min(...down.values()) - Date.now();
-      if (!Number.isFinite(wait)) throw Error('Geen model meer beschikbaar.');
+      if (!Number.isFinite(wait) || wait > 66000) throw Error('Geen model meer beschikbaar.');
       update('Tijdelijke modelgrens · automatisch verder binnen 65 seconden');
       await require('node:timers/promises').setTimeout(Math.max(1, wait), undefined, { signal });
       return invoke(input, index, query, step, avoid);
@@ -349,6 +349,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     }
     if (background && !choices.includes(background)) throw Error('Model niet beschikbaar');
     if (typeof input === 'function') input = input(m);
+    if (/daily-budget\.cjs|day budget|daily (?:limit|budget)|daglimiet|dagbudget/i.test(input)) {
+      const at = input.indexOf('\n') + 1;
+      input =
+        input.slice(0, at) +
+        'Current budget policy overrides older task details: divide remaining weekly percentage at day start by remaining local calendar dates including partial days. Recompute at midnight and weekly reset. No fixed 14 points, no double deduction or carry. Keep account limits and reserve.\n' +
+        input.slice(at);
+    }
     if (!background) {
       leader.model = m;
       save();
@@ -392,6 +399,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         reason,
       );
       down.set(m, permanent ? Infinity : Date.now() + (timeout ? 60000 : 65000));
+      if (/^gpt-/i.test(m) && /dagbudget|codex-reserve voor vandaag/i.test(reason)) {
+        c.daySkipped = true;
+        const reset = require('../usage/daily-budget.cjs').bounds(Date.now()).reset;
+        for (const other of candidates) if (/^gpt-/i.test(other)) down.set(other, reset);
+      }
       tried.add(m);
       // A transport failure isn't a rejected proposal. Rebuild the prompt for
       // the replacement (including compact local context) without stacking memory.
@@ -512,9 +524,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       if (step.repairs?.length) {
         guard();
         update(i + 1 + '/' + parts.length + ' · Hersteltests controleren');
+        const systemRepair = step.repairs.some((r) => r.system);
         await repair.refresh(dest, step, i, files, signal, check.runTests);
         guard();
-        if (!step.repairs.length) repair.resumeAfterRepair(steps);
+        if (!step.repairs.length) repair.resumeAfterRepair(steps, systemRepair);
         persist();
       }
       if (step.state === 'Getest' || (!eligible(step) && (!specialists || step.specialistPass)))
@@ -688,7 +701,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           update(prefix + ' · Gedrag testen');
           if (fix) {
             update(prefix + ' · Oorspronkelijke test opnieuw uitvoeren');
-            await check.runTests(dest, signal, fix.test);
+            await check.runTests(
+              dest,
+              signal,
+              fix.system ? undefined : fix.test,
+              fix.system ? [fix.system] : undefined,
+            );
             guard();
           }
           const count = await check.runTests(dest, signal, reply.test);
@@ -754,7 +772,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
           if (fix) {
             step.repairs.shift();
-            if (!step.repairs.length) repair.resumeAfterRepair(steps);
+            if (!step.repairs.length) repair.resumeAfterRepair(steps, !!fix.system);
             refreshRepairs = true;
           }
           if (gained || fix) step.unproductive = 0;
@@ -812,13 +830,21 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       break;
     } catch (error) {
       guard();
-      const retry = repair.schedule(steps, error.regressions);
+      const retry = repair.schedule(steps, error.regressions, (paths) =>
+        steps.find((s, i) =>
+          plan
+            .rank(parts[i], files)
+            .slice(0, 3)
+            .some((n) => paths.includes(n)),
+        ),
+      );
+      if (retry) resumeAt = steps.findIndex((s) => s.repairs?.length && eligible(s));
       if (error.regressions) {
         delete c.passed;
         persist();
       }
       if (!retry) throw error;
-      update('Automatisch herstel · ' + error.regressions.length + ' mislukte gedragstests');
+      update('Automatisch herstel · ' + error.regressions.length + ' mislukte tests');
     }
   }
   guard();

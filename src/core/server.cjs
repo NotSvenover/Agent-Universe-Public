@@ -1530,7 +1530,7 @@ const server = http
           if (budget.hold) throw Error(budget.reason);
           j.withoutCodex = j.council.withoutCodex = false;
           j.codexAssist = true;
-        } else meter.permit(j, codexOnce);
+        } else meter.permit(j, codexOnce, items?.allowUpdateToday === true);
         if (
           !j.council &&
           (j.team.some((a) => codexModel(a.model)) || codexModel(model)) &&
