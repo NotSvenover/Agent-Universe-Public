@@ -2,6 +2,7 @@ module.exports = (win, app, stop) => {
   const log = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
   function finish(code) {
     stop();
+    if (!win.isDestroyed()) win.destroy();
     app.exit(code);
   }
   setTimeout(() => {
@@ -20,6 +21,18 @@ module.exports = (win, app, stop) => {
  if(!res.ok)throw Error(path+' '+res.status+' '+(await res.text()).slice(0,140));return res.json()};
  if(${process.argv.includes('--check-profile')}){
  const state=await api('state'),atlas=await api('atlas');
+ if(atlas.scores?.length){
+   document.querySelector('[data-am="levels"]').click();
+   for(let wait=0;wait<50&&!document.querySelector('[data-xp]');wait++)
+     await new Promise(resolve=>setTimeout(resolve,100));
+   const cards=[...document.querySelectorAll('[data-xp]')];
+   if(!atlas.scores.every(s=>cards.some(b=>decodeURIComponent(b.dataset.xp)===s.id &&
+      b.textContent.includes('Level '+s.level)))) throw Error('Levels missing');
+   cards[0].click();
+   if(!document.querySelector('#amCard [role="progressbar"]') ||
+       !document.querySelector('#amCard').textContent.includes('Herstelde fouten'))throw Error('XP detail');
+   await new Promise(resolve=>setTimeout(resolve,500));
+ }
  return {scheme:location.protocol,chat:true,composer:!!document.querySelector('#composer'),node:typeof require,
  jobs:state.jobs.map(j=>j.id),rows:atlas.rows.map(r=>[r.key,r.text]),crew:state.crew};
  }

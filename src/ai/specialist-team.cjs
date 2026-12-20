@@ -22,7 +22,7 @@ const duties = {
   'AI-ontwikkeling': 'Check model selection and failure handling. Suggest a concrete fix.',
   Gegevensbeheer: 'Check data integrity and propose a storage or retrieval fix.',
 };
-function create(c, save, ask, local, codex) {
+function create(c, save, ask, local, codex, scores) {
   let author,
     helpers = [];
   c.workers = [];
@@ -56,7 +56,7 @@ function create(c, save, ask, local, codex) {
     },
     async plan(title, goal, reason, code, models, index) {
       const lang=require('./languages.cjs');
-      const experts=lang.team(title+' '+goal);
+      const experts=require('../memory/experience.cjs').prefer(lang.team(title+' '+goal), scores);
       author = lead(title);
       if(author==='Backend' && experts.length) author=experts[0][0];
       helpers = [];

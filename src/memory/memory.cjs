@@ -393,7 +393,7 @@ function create(dir, learning) {
     }
     return knowledgeType ? { knowledgeType } : {};
   }
-  function index(list, includeLibrary = true) {
+  function index(list, includeLibrary = true, owners) {
     if (includeLibrary) library.check();
     const roots = visible(list),
       rows = [],
@@ -493,12 +493,22 @@ function create(dir, learning) {
       if (roots.has(note.root)) push({ ...note, photo: !!photo });
     for (const entry of learning?.rows() || []) push(entry);
     if (includeLibrary) for (const entry of library.rows) push(entry);
-    for (const entry of lessons(list, rows, roots)) push(entry);
+    for (const entry of lessons(list, rows, roots, owners)) push(entry);
     return rows.sort((a, b) => a.at - b.at);
   }
+  let lastScores, lastKey;
+  function scoreKey(list) {
+    return revision + '|' + list.map(j => j.id + ':' + j.state + ':' + (j.team?.at(-1)?.end || 0)).join('|');
+  }
+  function experience(list) {
+    library.check();
+    if (!lastScores || lastKey !== scoreKey(list)) view(list);
+    return lastScores;
+  }
   function view(list, version) {
+    const owners = new Map();
     const roots = visible(list),
-      rows = index(list),
+      rows = index(list, true, owners),
       keys = new Set(rows.filter((r) => !r.hidden).map((r) => r.key));
     const links = [];
     for (const j of list) {
@@ -507,6 +517,9 @@ function create(dir, learning) {
       const from = use.keys.filter((k) => keys.has(k));
       if (from.length) links.push({ turn: j.id, root: use.root, from });
     }
+    const scores = require('./experience.cjs').calculate(rows, list, links, owners);
+    lastScores = new Map(scores.map(s => [s.id, s.xp]));
+    lastKey = scoreKey(list);
     // Keep the 1,000+ immutable reference texts in the tab. Send only changed
     // flags on ordinary point updates, and refresh the full collection on import.
     const reuse = version && version === library.version;
@@ -516,6 +529,7 @@ function create(dir, learning) {
           .map((r) => [r.key, r.hidden, r.pinned, r.used])
       : undefined;
     return {
+      scores,
       rows: reuse ? rows.filter((r) => !r.library) : rows,
       links,
       libraryFlags: flags,
@@ -968,6 +982,7 @@ function create(dir, learning) {
       revision++;
     },
     view,
+    experience,
     image,
     action,
     recall,
