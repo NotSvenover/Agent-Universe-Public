@@ -95,7 +95,7 @@ function locate(root, name) {
   }
   return dest;
 }
-function list(root) {
+function list(root, includeRoot = () => true) {
   const out = [];
   function scan(parent, depth) {
     if (depth >= 14 || out.length >= 2200) return;
@@ -107,7 +107,8 @@ function list(root) {
     }
     for (const entry of entries) {
       if (out.length >= 2200) return;
-      if (entry.isSymbolicLink()) continue;
+      if (entry.isSymbolicLink() || (!depth && !includeRoot(entry.name, entry.isDirectory())))
+        continue;
       const dest = path.join(parent, entry.name);
       if (entry.isDirectory() && folder(entry.name)) scan(dest, depth + 1);
       else if (entry.isFile() && allowed(entry.name)) {

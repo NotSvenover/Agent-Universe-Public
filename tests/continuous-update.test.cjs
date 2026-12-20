@@ -87,3 +87,18 @@ test('Een uitgeputte update gaat zonder handmatig hervatten door tot een volledi
   assert.equal(j.council.steps[0].state, 'Getest');
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'progress.json'))).cycle.round, 2);
 });
+
+test('Identieke afgewezen code wordt niet opnieuw uitgevoerd en hervatten reset de limiet niet', () => {
+  const { attempt, proposal } = require('../src/ai/continuous-update.cjs');
+  const s = { title: 'Opslag', evidence: {} },
+    reply = { test: 'assert.ok(x)', edits: [] };
+  attempt(s);
+  s.guard.rejected.push(proposal(s, reply));
+  assert.throws(() => proposal(s, reply), /afgewezen/);
+  assert.ok(proposal(s, { ...reply, test: 'assert.ok(y)' }));
+  for (let i = 1; i < 6; i++) attempt(s);
+  assert.throws(() => attempt(JSON.parse(JSON.stringify(s))), /zes pogingen/);
+  s.evidence[0] = {};
+  attempt(s);
+  assert.equal(s.guard.tries, 1);
+});
