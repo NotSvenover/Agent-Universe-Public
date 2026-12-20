@@ -54,9 +54,9 @@ Ga naar **AI-netwerk → Koppelingen** en klik bij **GitHub Copilot** op **Insta
 
 ### Vanuit de app
 
-1. Klik links op **Updates** en kies **Controleren**. Universe controleert ook af en toe op de achtergrond of er een nieuwe versie is.
+1. Klik links op **Updates** om de nieuwste versie te zoeken en meteen te installeren. Als er al een versie klaarstaat, heet de knop **Bijwerken**. De knop plant de installatie automatisch zodra je werk klaar is. In oudere versies kies je in het venster nog **Bijwerken en herstarten**.
 2. Bij **Update wacht** kun je zien welk werk nog loopt. Laat de leerronde, opdrachten en synchronisatie afronden. Bewaar je conceptbericht of verstuur het eerst.
-3. Kies **Bijwerken en herstarten** om de aangeboden versie op te halen. Staat de versie al op je pc, kies dan **Nieuwe versie laden**. Bij de overstap naar de desktopapp blijft het tabblad even open om concepten en voorkeuren over te dragen. Houd het open tot je de gegevens in de app ziet. Bewaar vóór deze eerste update niet-verzonden bestanden apart, want de oude versie ververst het tabblad. Gebruik dezelfde installatiemap en hetzelfde Windows-account. [Overstappen en teruggaan](docs/DESKTOP-PREVIEW.md).
+3. Je kunt een geplande update annuleren via **Geplande update annuleren**. Bij de overstap naar de desktopapp blijft het tabblad even open om concepten en voorkeuren over te dragen. Houd het open tot je de gegevens in de app ziet. Bewaar vóór deze eerste update niet-verzonden bestanden apart, want de oude versie ververst het tabblad. Gebruik dezelfde installatiemap en hetzelfde Windows-account. [Overstappen en teruggaan](docs/DESKTOP-PREVIEW.md).
 
 ### Met Bijwerken.cmd
 

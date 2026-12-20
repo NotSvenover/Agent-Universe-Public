@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.51.1
+
+Laadscherm bij openen en overzetten. De updateknop downloadt de software en wacht zo nodig tot het werk is afgerond.
+
 ## v0.51.0
 
 Windows-app met eigen venster, lokale overdracht vanuit de browserversie en Eco in AI-netwerk → Team. Behoud de bestaande installatiemap voor je projecten en modellen. [Overstappen](docs/DESKTOP-PREVIEW.md).

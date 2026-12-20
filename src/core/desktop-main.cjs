@@ -44,7 +44,28 @@ function request(input) {
     });
   });
 }
+let starting = false;
 async function route(req) {
+  if (starting && req.url === home && req.method === 'GET') {
+    const view = fs.readFileSync(path.join(app.getAppPath(), 'ui/updates/launch.html'), 'utf8');
+    const moving =
+      live &&
+      fs.existsSync(path.join(process.env.LOCALAPPDATA, 'AgentUniverse', 'desktop-browser.json'));
+    return new Response(
+      '<!doctype html><html lang="nl"><meta charset="utf-8"><title>Agent Universe</title><body>' +
+        (moving
+          ? view.replace('Je werkruimte openen…', 'Je gegevens controleren en de app openen…')
+          : view) +
+        '</body></html>',
+      {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+        },
+      },
+    );
+  }
   const u = new URL(req.url);
   if (
     u.protocol !== 'universe:' ||
@@ -237,6 +258,11 @@ else {
         closing = true;
         if (worker?.connected) worker.disconnect();
       });
+    if (!smoke) {
+      starting = true;
+      await win.loadURL(home);
+      starting = false;
+    }
     start();
   });
   app.on('before-quit', () => {

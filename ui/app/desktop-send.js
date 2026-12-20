@@ -1,8 +1,22 @@
 // Runs in the original tab only during a browser-to-desktop handover.
 (async () => {
   const notice = document.createElement('dialog');
-  notice.textContent =
-    'Universe zet je gegevens lokaal over naar de desktopapp. Houd dit tabblad open.';
+  const template = document.getElementById?.('uvLaunchTemplate');
+  if (template) notice.append(template.content.cloneNode(true));
+  const progress = (message, done = false) => {
+    const view = notice.querySelector?.('#uvLaunch');
+    if (!view) {
+      notice.textContent = message;
+      return;
+    }
+    view.querySelector('[data-stage]').textContent = 'Overstap naar de app';
+    view.querySelector('[data-status]').textContent = message;
+    view.querySelector('[data-note]').textContent = done
+      ? 'Controleer je gegevens in het nieuwe venster.'
+      : 'Laat dit tabblad open. Je gegevens blijven op deze pc.';
+    if (done) view.dataset.done = 'true';
+  };
+  progress('Concepten en voorkeuren verzamelen…');
   document.body.append(notice);
   notice.showModal();
   async function post(name, body) {
@@ -31,6 +45,7 @@
     if (preparing.size) throw Error('Er wordt nog een bestand verwerkt.');
     for (const [owner, list] of pendingMedia) {
       for (const f of list) {
+        progress('Bijlage ' + (payload.files.length + 1) + ' overzetten…');
         const id = await post('transfer-file', f);
         payload.files.push({
           owner,
@@ -42,9 +57,9 @@
         });
       }
     }
+    progress('Desktopsoftware controleren en zo nodig downloaden…');
     await post('transfer', JSON.stringify(payload));
-    notice.textContent =
-      'De desktopapp wordt geopend. Laat dit tabblad staan tot je de gegevens in de app ziet.';
+    progress('De desktopapp wordt geopend.', true);
   } catch (e) {
     notice.textContent = 'Overstap gepauzeerd. ' + e.message;
     const button = document.createElement('button');
