@@ -253,11 +253,16 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     files = plan.inventory(),
     original = new Map(files);
   const record = path.join(dest, 'progress.json');
+  const continuous = j.selfEdit && c.continueUntilTested === true && !!specialists;
+  const continuation = require('./continuous-update.cjs');
+  const goals = parts.map((p) => requirements(p.goal));
+  const cycle = {};
   const persist = () => {
     fs.writeFileSync(
       record + '.tmp',
       JSON.stringify({
         steps,
+        cycle,
         edits: [...files]
           .filter(([n, f]) => f.text !== original.get(n).text)
           .map(([name, f]) => ({ name, text: f.text, hash: original.get(name).hash })),
@@ -279,6 +284,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   }
   if (fs.existsSync(record)) {
     const previous = JSON.parse(fs.readFileSync(record, 'utf8'));
+    Object.assign(cycle, previous.cycle);
     for (const f of previous.edits) {
       if (files.get(f.name)?.hash !== f.hash)
         throw Error('De basis van de testkopie is gewijzigd.');
@@ -512,8 +518,22 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     step.chapterFirst = true;
     repair.finishRead(step);
   }
+  function nextPass() {
+    if (!continuous || !continuation.prepare(steps, goals, cycle)) return false;
+    c.recoveryRound = cycle.round;
+    persist();
+    return true;
+  }
+  if (continuous && !cycle.round && steps.every((s) => s.state === 'Getest' || exhausted(s)))
+    nextPass();
   persist();
   for (;;) {
+    if (continuous) {
+      guard();
+      await continuation.wait(cycle, signal, update);
+      guard();
+      for (const [m, until] of down) if (until <= Date.now()) down.delete(m);
+    }
     const order = steps.map((_, i) => i);
     const first = resumeAt;
     if (first >= 0) {
@@ -877,8 +897,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           repair.finishRead(step);
           step.state = 'Open';
           persist();
-          if (down.size === candidates.length && [...down.values()].every((t) => t === Infinity))
-            throw Error('Geen model meer beschikbaar. Hervat later.');
+          if (down.size === candidates.length && [...down.values()].every((t) => t === Infinity)) {
+            if (!continuous) throw Error('Geen model meer beschikbaar. Hervat later.');
+            update('Geen model beschikbaar · nieuwe controle over 15 minuten');
+            await require('node:timers/promises').setTimeout(900000, undefined, { signal });
+            guard();
+            down.clear();
+          }
         }
       }
       if (queued?.i === i) {
@@ -905,7 +930,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     update('Volledige regressietest in testkopie');
     try {
       c.passed = await check.runTests(dest, signal);
-      if (steps.some(eligible)) continue;
+      if (steps.some(eligible) || nextPass()) continue;
       break;
     } catch (error) {
       guard();
@@ -921,6 +946,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       if (error.regressions) {
         delete c.passed;
         persist();
+      }
+      if (!retry && continuous && error.regressions?.length) {
+        const copies = steps.map((s) => ({ ...s, repairCounts: {}, repairRounds: 0 }));
+        if (repair.schedule(copies, error.regressions)) {
+          for (const [k, s] of copies.entries())
+            if (s.repairs?.length && s.repairRounds) Object.assign(steps[k], s);
+          if (nextPass()) continue;
+        }
       }
       if (!retry) throw error;
       update('Automatisch herstel · ' + error.regressions.length + ' mislukte tests');

@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.24
+
+Doorlopende updates wisselen automatisch tussen open eisen en bewaren hun voortgang. De wachttijd neemt toe als een ronde geen nieuw bewijs oplevert. Pauzeren blijft mogelijk.
+
 ## v0.50.23
 
 Vastgelopen hoofdstukken krijgen gerichte hulp per ontbrekende eis. Bij volledig bewijs doorloopt Universe eerst de opgeslagen tests en een afzonderlijke eindbeoordeling.
