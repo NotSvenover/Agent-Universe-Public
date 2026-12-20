@@ -163,7 +163,7 @@ async function previousTests(dest, i, signal, focus, runTest = check.runTests) {
     .map((name) => {
       const full = path.join(folder, name),
         stat = fs.lstatSync(full);
-      if (!stat.isFile() || stat.size > 5000) return;
+      if (!stat.isFile() || stat.size > 12000) return;
       const body = fs.readFileSync(full, 'utf8');
       if (source.privateText(body)) return;
       const score = [...terms].filter((t) => body.toLowerCase().includes(t)).length;
@@ -588,10 +588,21 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         previousProposal = '';
       const targets = requirements(part.goal);
       const focus = recovery.current(step, targets);
-      const ranked = plan.rank(
-          focus ? { title: part.title + ' ' + focus, goal: focus } : part,
-          files,
-        ),
+      const initialRank = plan.rank(
+        focus ? { title: part.title + ' ' + focus, goal: focus } : part,
+        files,
+      );
+      const hints =
+        step.focusRound && focus && !step.repairs?.length
+          ? require('./evidence-context.cjs').guide(
+              focus,
+              await previousTests(dest, i, signal, focus),
+              initialRank,
+              step.focusRound,
+            )
+          : null;
+      guard();
+      const ranked = hints?.paths || initialRank,
         prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
       if (specialists) {
         guard();
@@ -695,7 +706,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               pendingGroups,
               selected,
               requests,
-              feedback,
+              hints && goalNow === focus ? feedback.slice(0, 360) + '\n' + hints.message : feedback,
               previousProposal,
             );
             if (!attempt && !fix) prepare(i, candidates[0]);
@@ -798,7 +809,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             (reviewer) =>
               [
                 'Independent code review. Original goal:',
-                gemmaCloud(reviewer)
+                gemmaCloud(reviewer) || step.focusRound
                   ? part.title + '\n' + targets.map((g, i) => 'Group ' + i + ' ' + g).join('\n')
                   : part.goal,
                 'Already verified assertions (recheck relevance, never assume untested integration):',
