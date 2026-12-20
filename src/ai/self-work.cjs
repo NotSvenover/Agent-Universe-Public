@@ -340,6 +340,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     const alternate =
       /^Gemini/.test(last) && choices.find((name) => /^Gemini/.test(name) && name !== avoid);
     const m = background || alternate || chooseModel(choices, index, avoid);
+
     if (!background && queued?.model === m) {
       await queued.result;
       guard();
@@ -484,11 +485,17 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
   // Legacy attempts do not distinguish successful reviews from rejections.
   const exhausted = (s) => (s.unproductive || 0) >= 4;
   const eligible = (s) => s.state !== 'Getest' && !exhausted(s);
-  let improved = false;
-  for (;;) {
-    improved = false;
-    const beforeCount = steps.filter((s) => s.state === 'Getest').length;
-    const order = steps.map((_, i) => i).sort((a, b) => steps[a].attempts - steps[b].attempts);
+  // One migration handoff for old stalled chapters. Never replenish on resume.
+  for (const step of steps) {
+    if (!step.chapterFirst && exhausted(step) && step.state !== 'Getest' && candidates.length > 1) {
+      step.unproductive = 3;
+      step.lastAuthor = step.model || candidates[0];
+    }
+    step.chapterFirst = true;
+  }
+  persist();
+  {
+    const order = steps.map((_, i) => i);
     const first = resumeAt;
     if (first >= 0) {
       order.splice(order.indexOf(first), 1);
@@ -506,9 +513,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       const targets = requirements(part.goal);
       const ranked = plan.rank(part, files),
         prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
-      for (let attempt = i === first ? step.attempts % 4 : 0; attempt < 4; attempt++) {
+      while (eligible(step)) {
+        const attempt = step.unproductive || 0;
         guard();
-        if (exhausted(step)) break;
+        const avoidAuthor = attempt ? step.lastAuthor : undefined;
         step.state = 'Bezig';
         persist();
         step.attempts++;
@@ -534,6 +542,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
             if (
               source.shown &&
               [...source.shown.keys()].every((n) => files.get(n) === saved.snapshot.get(n)) &&
+              saved.model !== avoidAuthor &&
               saved.query === query &&
               recall?.(query) === saved.memory
             ) {
@@ -542,7 +551,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
               if (value && recall?.(query) === saved.memory) {
                 reply = value.reply;
                 ({ shown, body } = source);
-                leader.model = saved.model;
+                leader.model = step.lastAuthor = saved.model;
                 step.prepared = (step.prepared || 0) + 1;
                 step.preparedBy = saved.model;
                 Object.assign(step, {
@@ -557,12 +566,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           }
           if (!reply) {
             const job = draft(part, pendingGroups, selected, requests, feedback, previousProposal);
-            if (attempt % candidates.length === 0)
-              prepare(
-                order.slice(order.indexOf(i) + 1).find((n) => eligible(steps[n])),
-                candidates[0],
-              );
-            reply = await invoke(job.build, attempt, query, step);
+            if (!attempt) prepare(i, candidates[0]);
+            try {
+              reply = await invoke(job.build, Math.max(0, attempt - 1), query, step, avoidAuthor);
+            } finally {
+              step.lastAuthor = leader.model;
+            }
             ({ shown, body } = job.source());
           }
           previousProposal =
@@ -678,14 +687,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           const gained = Object.keys(evidence).length > Object.keys(step.evidence || {}).length;
           if (reason && !edits.length && !gained) throw Error(reason);
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
-          if (gained) {
-            improved = true;
-            step.unproductive = 0;
-          }
+          if (gained) step.unproductive = 0;
           step.evidence = evidence;
           for (const f of edits) files.set(f.name, f);
           rollback.length = 0;
-          if (edits.length && !step.tests) improved = true;
+
           previousProposal = '';
           step.tests = (step.tests || 0) + count;
           step.files = [...new Set([...(step.files || []), ...edits.map((f) => f.name)])];
@@ -710,16 +716,17 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
             throw Error('Geen model meer beschikbaar. Hervat later.');
         }
       }
+      if (queued?.i === i) {
+        await queued.result;
+        queued = undefined;
+        guard();
+      }
       if (step.state !== 'Getest') {
         step.state = 'Open';
         step.reason ||= 'Meer context nodig';
         persist();
       }
     }
-    if (!steps.some(eligible)) break;
-    const done = steps.filter((s) => s.state === 'Getest').length;
-    c.stalled = done > beforeCount || improved ? 0 : (c.stalled || 0) + 1;
-    if (c.stalled >= 2) break;
   }
   guard();
   update('Volledige regressietest in testkopie');

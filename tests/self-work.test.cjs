@@ -96,7 +96,7 @@ test('Hervatten haalt nieuw geheugen op voor iedere poging en beoordeling zonder
     council: {
       steps: [
         { title: 'MEMORY SEARCH', state: 'Open', attempts: 0 },
-        { title: 'UI DESIGN', state: 'Bezig', attempts: 3 },
+        { title: 'UI DESIGN', state: 'Bezig', attempts: 3, unproductive: 3 },
       ],
     },
     team: [{}],
@@ -217,6 +217,6 @@ for (const provider of ['Gemini', 'GitHub Copilot'])
       /0\/2/,
     );
     assert.equal(peak, 2);
-    assert.ok(j.council.steps[1].prepared > 0);
-    assert.equal(j.council.steps[1].preparedBy, provider);
+    assert.ok(j.council.steps[0].prepared > 0);
+    assert.equal(j.council.steps[0].preparedBy, provider);
   });
