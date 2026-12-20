@@ -1296,13 +1296,19 @@ const handleRequest = async (req, res) => {
       }
       if (op === 'chat') {
         await meter.check(1500);
-        const next = chat.follow(allJobs(), id, task, build === true, base);
+        const current = allJobs().find((t) => t.id === id);
+        const workspace = build === true && approved === true && !scope &&
+          (intent === 'edit' || intent === 'auto') && items?.studio === undefined &&
+          current?.standalone && !studioChat.has(chat.rootId(current)) &&
+          fleet.prefs.read(chat.rootId(current)).access !== 'read';
+        const next = chat.follow(allJobs(), id, task, build === true, base, workspace);
+        next.withoutCodex = items?.withoutCodex === true || /\b(?:zonder codex|without codex)\b/i.test(task);
         meter.permit(next, codexOnce);
         const q = meter.get(next);
         const mode = routing.modeFor(next);
         next.approved = approved === true;
         next.interviewRequested = interview === true;
-        next.explicitAsk = next.standalone || intent === 'ask';
+        next.explicitAsk = (next.standalone && !next.edit) || intent === 'ask';
         if (
           studioChat.has(next.rootId) ||
           items?.studio !== undefined ||
@@ -1321,13 +1327,13 @@ const handleRequest = async (req, res) => {
         if (selfTask) {
           next.selfTask = selfTask;
           next.withoutCodex =
-            items?.withoutCodex === true ||
+            next.withoutCodex ||
             /\b(?:zonder codex|without codex)\b/i.test(selfTask.split('\n')[0]);
           if (attachments?.length) throw Error('Stuur een Universe-wijziging zonder bijlagen.');
           next.selfEdit = next.edit = true;
           next.explicitAsk = false;
         }
-        if (next.standalone && (selection?.length || scope))
+        if (next.standalone && (scope || (!next.project && selection?.length)))
           throw Error(
             'Kies in een losse chat alleen bijlagen. Projectbestanden horen bij een project.',
           );

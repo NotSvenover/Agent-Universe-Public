@@ -23,7 +23,7 @@ function validate(j, base) {
   )
     throw Error('De oorspronkelijke projectmap is niet beschikbaar.');
 }
-function follow(all, id, task, edit, base) {
+function follow(all, id, task, edit, base, allowWorkspace = false) {
   const prior = all.find((j) => j.id === id);
   if (!prior || typeof task !== 'string' || !task.trim() || task.length > 60000)
     throw Error('Controleer je bericht en project.');
@@ -37,6 +37,16 @@ function follow(all, id, task, edit, base) {
     !(latest.legacy && latest.state === 'Gepauzeerd')
   )
     throw Error('Wacht op de reactie of stop eerst de lopende stap.');
+  if (edit && !root.project && root.standalone && allowWorkspace) {
+    if (!/^[a-f0-9-]{36}$/.test(root.id)) throw Error('Onbekende chat.');
+    const parent = p.join(base, 'Projecten');
+    fs.mkdirSync(parent, { recursive: true });
+    if (fs.lstatSync(parent).isSymbolicLink()) throw Error('Ongeldige werkmap.');
+    const project = p.join(parent, root.id);
+    fs.mkdirSync(project);
+    validate({ ...root, project }, base);
+    root.project = project;
+  }
   if (edit && !root.project) throw Error('Deze advieschat heeft geen projectmap.');
   const role = edit
     ? 'Werk de bestaande bestanden bij volgens de laatste vraag. Controleer het resultaat en noem je wijzigingen.'

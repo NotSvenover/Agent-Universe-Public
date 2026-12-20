@@ -529,3 +529,30 @@ test(
     assert.fail('Studio task stalled');
   },
 );
+
+test(
+  'Bewerken in een losse chat maakt alleen de eigen werkmap en sluit Codex uit',
+  { timeout: 15000 },
+  async (t) => {
+    const { action, get, dir } = await fixture(t);
+    const id = await action({ op: 'newChat' });
+    const next = await action({
+      op: 'chat',
+      id,
+      task: 'Maak score.py met score 7 zonder Codex',
+      build: true,
+      intent: 'edit',
+      approved: true,
+    });
+    for (let i = 0; i < 200 && (await get('state')).busy.length; i++)
+      await new Promise((r) => setTimeout(r, 25));
+    const job = (await get('state')).jobs.find((j) => j.id === next);
+    assert.equal(job.withoutCodex, true);
+    assert.equal(job.state, 'Klaar', job.team.at(-1)?.error);
+    assert.ok(job.team.every((a) => !a.model.startsWith('gpt-')));
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'Projecten', id, 'score.py'), 'utf8').trim(),
+      'score = 7',
+    );
+  },
+);
