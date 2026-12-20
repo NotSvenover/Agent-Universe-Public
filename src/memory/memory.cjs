@@ -404,8 +404,13 @@ function create(dir, learning) {
       for (const k of u.keys) uses.set(k, 1 + (uses.get(k) || 0));
     }
     function push(data, flags = state.flags[data.key] || {}) {
+      // Keep identity, provenance, usage and sharing attached to the original key.
+      const owner=data.photo||data.agent==='Jij'||data.agent?.endsWith(' Developer')?data.agent:
+        require('../ai/languages.cjs').assign(data.page||data,data.text,data.agent);
       rows.push({
         ...data,
+        agent:owner,
+        ...(owner!==data.agent?{originalAgent:data.agent}:{}),
         shared:!!flags.shared,
         pinned: !!flags.pinned,
         hidden: !!flags.hidden,
