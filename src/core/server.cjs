@@ -241,15 +241,17 @@ async function executeModel(
     env.PIP_CACHE_DIR = p.join(project, '.pip-cache');
   }
   if (model.startsWith('Ollama · ')) {
+    return localAI.ollama(model,signal,async keep_alive=>{
     let r = await fetch(local + 'generate', {
       method: 'POST',
       signal,
-      body: JSON.stringify({ model: model.slice(9), prompt: input, stream: false }),
+      body: JSON.stringify({ model: model.slice(9), prompt: input, stream: false, keep_alive }),
     });
     let d = await r.json();
     counters.tokens(model, (d.prompt_eval_count || 0) + (d.eval_count || 0));
     if (!d.response) throw Error(d.error || 'Geen antwoord');
     return d.response;
+    });
   }
   const pilot = copilotOptions.idFor(model);
   if (!pilot && !codexModel(model)) throw Error('Geen uitvoerder voor dit model.');

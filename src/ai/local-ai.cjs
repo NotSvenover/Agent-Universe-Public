@@ -1,7 +1,6 @@
 const APP_ROOT = require('../core/root.cjs');
 const fs = require('fs'),
-  p = require('path'),
-  cp = require('child_process');
+  p = require('path');
 const files = {
   'Qwen 3 4B': 'qwen',
   'Gemma 3 4B': 'gemma',
@@ -11,47 +10,13 @@ const files = {
   'DeepSeek R1 7B': 'deepseek',
 };
 const ready = (name) => fs.existsSync(p.join(APP_ROOT, 'providers/models', files[name] + '.gguf'));
-const pool = require('./worker-pool.cjs').create();
-function generate(name, input, signal, plan = false, report = () => {}) {
+const pool = require('./local-runtime.cjs').create();
+async function generate(name, input, signal, plan = false, report = () => {}) {
   const key = files[name];
-  if (!ready(name)) throw Error('Model nog niet beschikbaar');
-  function invoke(cpu) {
-    signal.throwIfAborted();
-    return new Promise((ok, no) => {
-      const child = cp.spawn(
-        process.execPath,
-        [p.join(APP_ROOT, 'providers/local.mjs'), ...(cpu ? ['--cpu'] : [])],
-        { signal, windowsHide: true },
-      );
-      let out = '',
-        err = '';
-      child.on('error', no);
-      child.stdout.setEncoding('utf8').on('data', (v) => (out += v));
-      child.stderr.setEncoding('utf8').on('data', (v) => (err = (err + v).slice(-600)));
-      child.stdin.on('error', () => {});
-      child.stdin.end(JSON.stringify({ input, key, plan }));
-      child.on('close', (code) => {
-        try {
-          if (code) throw Error(err || 'Model gestopt');
-          const d = JSON.parse(out.trim().split('\n').at(-1));
-          if (!d.output) throw Error('Leeg antwoord');
-          report(name, d.tokens);
-          ok(d.output);
-        } catch (e) {
-          no(e);
-        }
-      });
-    });
-  }
-  return pool.submit(async (lane) => {
-    if (lane === 1) return invoke(true);
-    try {
-      return await invoke(false);
-    } catch (e) {
-      signal.throwIfAborted();
-      return invoke(true);
-    }
-  }, signal);
+  if (!key || !ready(name)) throw Error('Model nog niet beschikbaar');
+  const data = await pool.generate({ key, input, plan }, signal);
+  report(name, data.tokens);
+  return data.output;
 }
 const counters = (dir, connected) =>
   require('../usage/telemetry.cjs')(dir, files, ready, connected);
@@ -93,4 +58,13 @@ async function converse(task, history, counters, signal) {
   }
   throw Error('Geen lokaal model beschikbaar. Probeer het later opnieuw.');
 }
-module.exports = { stats: pool.stats, options, converse, generate, counters, files, ready };
+module.exports = {
+  stats: pool.stats,
+  ollama: pool.ollama,
+  options,
+  converse,
+  generate,
+  counters,
+  files,
+  ready,
+};

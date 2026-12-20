@@ -7,19 +7,34 @@ function lanes() {
     ? 2
     : 1;
 }
-function create(capacity = lanes) {
+function create(capacity = lanes, warm = () => null) {
   const queue = [],
-    used = new Set();
+    used = new Map();
+  let streak = 0;
   function pump() {
     while (queue.length && used.size < capacity()) {
-      const lane = used.has(0) ? 1 : 0,
-        item = queue.shift();
+      const free = [0, 1].filter((n) => !used.has(n));
+      const first = queue.findIndex((item) => !item.key || ![...used.values()].includes(item.key));
+      if (first < 0) return;
+      const hit =
+        streak >= 2
+          ? -1
+          : queue.findIndex(
+              (item) =>
+                item.key &&
+                ![...used.values()].includes(item.key) &&
+                free.some((n) => warm(n) === item.key),
+            );
+      const index = hit < 0 ? first : hit;
+      streak = index === first ? 0 : streak + 1;
+      const item = queue.splice(index, 1)[0];
+      const lane = free.find((n) => item.key && warm(n) === item.key) ?? free[0];
       item.signal.removeEventListener('abort', item.cancel);
       if (item.signal.aborted) {
         item.reject(item.signal.reason);
         continue;
       }
-      used.add(lane);
+      used.set(lane, item.key);
       Promise.resolve()
         .then(() => item.run(lane))
         .then(item.resolve, item.reject)
@@ -29,10 +44,10 @@ function create(capacity = lanes) {
         });
     }
   }
-  function submit(run, signal) {
+  function submit(run, signal, key) {
     return new Promise((resolve, reject) => {
       signal.throwIfAborted();
-      const item = { run, resolve, reject, signal };
+      const item = { run, resolve, reject, signal, key };
       item.cancel = () => {
         const pos = queue.indexOf(item);
         if (pos >= 0) queue.splice(pos, 1);
