@@ -1007,7 +1007,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       return;
     }
   }
-  function agent(g, regions) {
+  function agent(g, regions, named) {
     let x = g.x,
       y = g.y;
     if (x < -45 || x > width + 45 || y < -45 || y > height + 45) return;
@@ -1016,7 +1016,13 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     const dim =
       !g.busy && !!((role && role !== g.id) || (matching && !g.hits) || (g.count && !g.shown));
     const r =
-      min(width < 600 ? 8 : 10.4, clamp(scale * 0.13, 5.5, 10.4)) + (hi ? 2 : 0) + g.z * 1.35;
+      (named
+        ? min(width < 600 ? 8 : 10.4, clamp(scale * 0.13, 5.5, 10.4))
+        : width < 600
+          ? 5
+          : 7.5) +
+      (hi ? 2 : 0) +
+      g.z * 1.35;
     ctx.globalCompositeOperation = 'lighter';
     if (hi) glow(x, y, 34, g.color, dim ? 0.1 : 0.34 + 0.07 * sin(time * 1.6 + g.i));
     glow(x, y, 16, g.color, dim ? 0.08 : 0.23);
@@ -1053,7 +1059,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     ctx.stroke(g.icon);
     ctx.restore();
     pins.push(g);
-    tag(g, regions, dim && !hi);
+    if (named) tag(g, regions, dim && !hi);
   }
   function iconPriority(g, selected, senders, now) {
     if (g.id === selected) return 1000;
@@ -1068,6 +1074,19 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       Math.min(30, Math.log2(1 + (g.work?.length || 0)) * 4) +
       Math.min(20, Math.log2(1 + g.count) * 2)
     );
+  }
+  // Limit text, never the number of territories with an icon.
+  function agentLayer(agents, placed, score, capacity, selected, hover, senders) {
+    const visible = agents.filter(placed).sort((a, b) => score(b) - score(a));
+    const named = new Set(
+      visible.filter((g) => g.busy || senders.has(g.id) || selected === g.id || g === hover),
+    );
+    for (const g of visible) {
+      if (named.size >= capacity) break;
+      if (!named.has(g) && ![...named].some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38))
+        named.add(g);
+    }
+    return { visible, named };
   }
   function renderItems(now) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -1105,22 +1124,10 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       g.z = 0;
     }
     const placed = (g) => current === 'picture' || g.placed || g.busy || senders.has(g.id);
-    const participants = agents.filter((g) => g.busy || senders.has(g.id));
-    const visible = agents
-      .filter(placed)
-      .filter(
-        (g) =>
-          g.busy ||
-          senders.has(g.id) ||
-          role === g.id ||
-          !participants.some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38),
-      )
-      .sort((a, b) => score(b) - score(a))
-      .filter(
-        (g, i) => i < capacity || g === hover || senders.has(g.id) || g.busy || role === g.id,
-      );
-    for (const { x, y, busy } of visible) {
-      const gap = busy ? 20 : 13;
+    const { visible, named } = agentLayer(agents, placed, score, capacity, role, hover, senders);
+    for (const g of visible) {
+      const { x, y, busy } = g;
+      const gap = busy ? 20 : named.has(g) ? 13 : 8;
       regions.push({ left: x - gap, top: y - gap, right: x + gap, bottom: y + gap });
     }
     ctx.globalCompositeOperation = 'lighter';
@@ -1264,7 +1271,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     }
     for (const g of visible)
       if (senders.has(g.id) && !g.busy) circle(g.x, g.y, 16, 'transparent', 0.82, g.color);
-    for (const g of visible) if (!growth || g.shown || g.busy) agent(g, regions);
+    for (const g of visible) if (!named.has(g) && (!growth || g.shown)) agent(g, regions, false);
+    for (const g of named)
+      if (!growth || g.shown || g.busy || senders.has(g.id)) agent(g, regions, true);
     if (opt.labels && (show > 0 || matching || main)) {
       const openWidth = rightEdge - leftEdge,
         maxLabels = min(16, Math.round((openWidth * height) / 81000) + 2),
