@@ -6,7 +6,7 @@ De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de
 
 ## v0.51.4
 
-Nieuwe gebruikers kunnen de [Windows-installer](https://github.com/NotSvenover/Agent-Universe-Public/releases/download/v0.51.4/Agent-Universe-Setup.exe) direct downloaden. Bestaande gebruikers kiezen Updates. De oude browserstarters staan apart in Localhost - Niet actueel.
+Nieuwe gebruikers kunnen de [Windows-installer](https://github.com/NotSvenover/Agent-Universe-Public/releases/download/v0.51.4/Agent-Universe-Setup.exe) direct downloaden. Bestaande gebruikers kiezen Updates. De oude browserstarters staan apart in Localhost - Niet actueel. Bij een bevestiging van dezelfde map kan Universe de vorige mislukte bewerking opnieuw oppakken. Interne instructies over het bestandsformaat blijven bij het model.
 
 ## v0.51.3
 

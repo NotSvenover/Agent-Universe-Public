@@ -1918,6 +1918,8 @@ function selfRequest(text) {
 function wantsChanges(text) {
   const mode = $('#chatIntent').value;
   if (mode === 'ask') return false;
+  if (job()?.project && window.projectEdit.folderConfirmation(text))
+    return !!window.projectEdit.retry(text, job(), projectDesk.selected(rootOf(job())).scope);
   if (job()?.standalone && !job().project)
     return mode === 'edit' || (window.projectEdit(text) && /(?:\.[a-z0-9]{1,6}|\b(?:website|webapp|app|script|programma|webpagina|game|bestand))\b/i.test(text));
   if (!job()?.project) return false;

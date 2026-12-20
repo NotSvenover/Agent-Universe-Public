@@ -486,3 +486,36 @@ test('Geen tests, annulering en verwijderde testdekking worden niet als geslaagd
   ctrl.abort();
   await assert.rejects(verify(project, patch, ctrl.signal), /abort/i);
 });
+
+test('Mapbevestiging hergebruikt alleen de mislukte opdracht voor exact dezelfde map', () => {
+  const edit = require('../src/chat/project-edit.cjs');
+  const message = 'ik heb de projectmap geselecteerd';
+  const prev = { edit: true, state: 'Fout', folder: 'jarvis', task: 'Maak de kalender in app.js' };
+  assert.equal(edit.retry(message, prev, 'jarvis'), prev.task);
+  for (const changed of [
+    { state: 'Klaar' },
+    { folder: 'anders' },
+    { selfEdit: true },
+    { files: ['app.js'] },
+    { council: { changed: ['app.js'] } },
+  ])
+    assert.equal(edit.retry(message, { ...prev, ...changed }, 'jarvis'), '');
+  assert.equal(edit.retry(message + ' maar wacht', prev, 'jarvis'), '');
+});
+test('Een leeg antwoord blijft modelinstructie, nieuwe inhoud wordt alleen voor een nieuw pad geaccepteerd', () => {
+  const { parse, session } = require('../src/projects/project-recovery.cjs');
+  const empty = '{"files":[]}';
+  const repair = session();
+  assert.throws(
+    () => parse(empty, null, { files: [] }),
+    (e) => {
+      repair.reject(e, empty);
+      assert.doesNotMatch(repair.reason, /find|replace|path/);
+      assert.match(repair.feedback(null), /replace/);
+      return true;
+    },
+  );
+  const text = '{"files":[{"path":"kleur.js","content":"const x=1;"}]}';
+  assert.equal(parse(text, null, { files: [] })[0].text, 'const x=1;');
+  assert.throws(() => parse(text, null, { files: [{ name: 'kleur.js', text: 'gebruikerscode' }] }));
+});
