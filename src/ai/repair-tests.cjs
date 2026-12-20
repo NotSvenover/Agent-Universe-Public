@@ -25,9 +25,14 @@ function schedule(steps, failures) {
     }
     step.state = 'Open';
     step.reason = items[0].file + ' · ' + items[0].message;
-    if ((step.repairRounds || 0) >= 2) continue;
+    // A previous failure in the same chapter must not exhaust a different test.
+    const counts = (step.repairCounts ??= {});
+    const next = items.filter((item) => (counts[item.file] || 0) < 2);
+    if (!next.length || (step.repairRounds || 0) >= 8) continue;
+    for (const item of next) counts[item.file] = (counts[item.file] || 0) + 1;
     step.repairRounds = (step.repairRounds || 0) + 1;
-    step.repairs = items;
+    step.repairs = next;
+    step.readExtension = false;
     step.requests = [];
     step.unproductive = 0;
     retry = true;
@@ -109,4 +114,20 @@ function finishRead(step) {
   step.unproductive = 3;
   return true;
 }
-module.exports = { schedule, target, refresh, finishRead };
+// One fresh attempt per unfinished chapter after a proven repair, persisted across restarts.
+function resumeAfterRepair(steps) {
+  for (const step of steps) {
+    if (
+      step.state === 'Getest' ||
+      step.repairs?.length ||
+      step.afterRepair ||
+      !(step.unproductive >= 4)
+    )
+      continue;
+    step.afterRepair = true;
+    step.unproductive = 2;
+    step.readExtension = false;
+    step.requests = [];
+  }
+}
+module.exports = { schedule, target, refresh, finishRead, resumeAfterRepair };
