@@ -3,12 +3,13 @@ const fs = require('node:fs'),
   path = require('node:path'),
   cp = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
-const tools = path.resolve(process.argv[2] || path.join(root, 'desktop-build'));
+const tools = path.resolve(process.argv[2] || root);
 const { build, Platform } = require(path.join(tools, 'node_modules/electron-builder'));
 const dist = path.join(tools, 'node_modules/electron/dist');
 const stage = fs.mkdtempSync(path.join(tools, 'stage-'));
 const metadata = require(path.join(root, 'package.json'));
 delete metadata.devDependencies;
+delete metadata.dependencies;
 metadata.author = 'Agent Universe';
 metadata.description = 'Agent Universe voor Windows – testversie';
 fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify(metadata));

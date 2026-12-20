@@ -13,7 +13,7 @@ async function dispatch(handler, url, request) {
   req.url = path;
   req.method = method;
   req.headers = { host: url.host, origin: url.origin };
-  for (const k of ['content-type', 'if-none-match', 'x-library-version', 'x-project'])
+  for (const k of ['content-type', 'if-none-match', 'x-library-version', 'x-project', 'x-filename'])
     if (headers[k]) req.headers[k] = headers[k];
   req.headers['content-length'] = String(body?.length || 0);
   const res = new EventEmitter();
