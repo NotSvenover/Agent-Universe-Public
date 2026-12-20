@@ -202,3 +202,44 @@ test('Na herstel hervatten open stappen één keer met behoud van bewijs', () =>
   repair.resumeAfterRepair(steps);
   assert.equal(steps[0].unproductive, 4);
 });
+test('Systeemfout hervat het verantwoordelijke hoofdstuk en laat het testbestand intact', async (t) => {
+  const dir = temp(t),
+    file = 'daily-budget.test.cjs',
+    name = 'src/usage/daily-budget.cjs';
+  const body = "const day=require('../src/usage/daily-budget.cjs');\nassert.equal(day.limit,12.5)";
+  fs.writeFileSync(path.join(dir, 'tests', file), body);
+  const steps = [
+    { files: ['src/other.cjs'], state: 'Open', afterRepair: true, unproductive: 4 },
+    { state: 'Getest', files: [name] },
+  ];
+  assert.equal(
+    repair.schedule(steps, [
+      { system: true, file: '../bad.test.cjs', paths: [name], message: 'bad' },
+    ]),
+    false,
+  );
+  assert.ok(
+    repair.schedule(steps, [{ system: true, file, paths: [name], message: 'Assertion line 2' }]),
+  );
+  const files = new Map([[name, {}]]);
+  const selected = repair.target(dir, steps[1], 1, files);
+  assert.deepEqual(selected.paths, [name]);
+  assert.equal(selected.system, file);
+  assert.match(selected.goal, /12.5/);
+  await repair.refresh(
+    dir,
+    steps[1],
+    1,
+    files,
+    new AbortController().signal,
+    async (d, s, probe, only) => {
+      assert.equal(probe, undefined);
+      assert.deepEqual(only, [file]);
+      return 1;
+    },
+  );
+  assert.equal(steps[1].repairs.length, 0);
+  repair.resumeAfterRepair(steps, true);
+  assert.equal(steps[0].unproductive, 2);
+  assert.equal(fs.readFileSync(path.join(dir, 'tests', file), 'utf8'), body);
+});

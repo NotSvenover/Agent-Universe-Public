@@ -3,17 +3,31 @@ const path = require('node:path');
 const source = require('../projects/project-files.cjs');
 
 // Only the runner's file list can select a chapter. Never interpret model output as a path.
-function schedule(steps, failures) {
+const systemFile = (name) =>
+  typeof name === 'string' && /^(?!self-\d+-\d+\.test\.cjs$)[\w.-]+\.test\.cjs$/.test(name);
+function schedule(steps, failures, fallback) {
   if (!Array.isArray(failures) || !failures.length) return false;
   const groups = new Map();
-  for (const { file, message } of failures) {
+  for (const { file, message, system, paths = [] } of failures) {
     const match = /^self-(\d+)-\d+\.test\.cjs$/.exec(file);
-    if (!match || !steps[Number(match[1])]) return false;
-    const step = steps[Number(match[1])];
+    let step;
+    if (system === true && systemFile(file)) {
+      const owners = steps.filter((s) => s.files?.some((n) => paths.includes(n)));
+      step =
+        owners.at(-1) ||
+        fallback?.(paths) ||
+        steps.findLast((s) => s.files?.length) ||
+        steps.at(-1);
+    } else if (match) step = steps[Number(match[1])];
+    if (!step) return false;
     if (!groups.has(step)) groups.set(step, []);
     groups
       .get(step)
-      .push({ file, message: source.privateText(message) ? 'Gedragstest mislukt' : message });
+      .push({
+        file,
+        ...(system === true && !match ? { system: true } : {}),
+        message: source.privateText(message) ? 'Gedragstest mislukt' : message,
+      });
   }
   let retry = false;
   for (const [step, items] of groups) {
@@ -42,7 +56,11 @@ function schedule(steps, failures) {
 function target(dest, step, index, files) {
   const item = step.repairs?.[0];
   if (!item) return;
-  if (!/^self-\d+-\d+\.test\.cjs$/.test(item.file) || !item.file.startsWith('self-' + index + '-'))
+  if (
+    item.system
+      ? !systemFile(item.file)
+      : !/^self-\d+-\d+\.test\.cjs$/.test(item.file) || !item.file.startsWith('self-' + index + '-')
+  )
     throw Error('Ongeldige hersteltest');
   const file = path.join(dest, 'tests', item.file);
   if (!fs.lstatSync(file).isFile()) throw Error('Ongeldige hersteltest');
@@ -66,15 +84,16 @@ function target(dest, step, index, files) {
     item.message.slice(0, 210) +
     '\n' +
     excerpt;
-  return { goal, paths, test };
+  return { goal, paths, test, system: item.system ? item.file : undefined };
 }
 async function refresh(dest, step, index, files, signal, runTest) {
   const remaining = [];
   for (const item of step.repairs || []) {
     signal.throwIfAborted();
-    const { test } = target(dest, { repairs: [item] }, index, files);
+    const { test, system } = target(dest, { repairs: [item] }, index, files);
     try {
-      if (!(await runTest(dest, signal, test))) throw Error('Geen testbewijs');
+      if (!(await runTest(dest, signal, system ? undefined : test, system ? [system] : undefined)))
+        throw Error('Geen testbewijs');
     } catch (e) {
       signal.throwIfAborted();
       const reason = String(e.message).replaceAll(dest, '[test]').slice(0, 600);
@@ -115,16 +134,12 @@ function finishRead(step) {
   return true;
 }
 // One fresh attempt per unfinished chapter after a proven repair, persisted across restarts.
-function resumeAfterRepair(steps) {
+function resumeAfterRepair(steps, system = false) {
+  const flag = system ? 'afterSystemRepair' : 'afterRepair';
   for (const step of steps) {
-    if (
-      step.state === 'Getest' ||
-      step.repairs?.length ||
-      step.afterRepair ||
-      !(step.unproductive >= 4)
-    )
+    if (step.state === 'Getest' || step.repairs?.length || step[flag] || !(step.unproductive >= 4))
       continue;
-    step.afterRepair = true;
+    step[flag] = true;
     step.unproductive = 2;
     step.readExtension = false;
     step.requests = [];
