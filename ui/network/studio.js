@@ -1045,7 +1045,10 @@
         account(
           'local',
           'Op deze pc',
-          'Kies de zes lokale modellen in Universe of gebruik Ollama.',
+          'Eco 2.0 · altijd actief. Past gelijktijdige taken en geheugengebruik aan je pc aan.' +
+            (snapshot?.lanes?.automatic ? ' ' + Number(snapshot.lanes.resident) + ' ingebouwde modellen geladen · ' +
+             Number(snapshot.lanes.hits) + ' keer hergebruikt · maximaal ' + Number(snapshot.lanes.capacity) + ' tegelijk.' +
+             (snapshot.lanes.disk >= 90 ? ' Drukke schijf, laden vertraagd.' : '') : ''),
           'localDetails',
         ),
       ].join(''),
