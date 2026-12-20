@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.18
+
+Universe koppelt mislukte gedragstests aan hun hoofdstuk, herstelt de implementatie in de testkopie en voert de oorspronkelijke tests opnieuw uit. Maximaal twee herstelrondes per hoofdstuk.
+
 ## v0.50.17
 
 De chat en de actieve weergave tonen het percentage bewezen testgroepen bij grote Universe-updates. De chat bewaart de teller ook bij pauze of fouten.

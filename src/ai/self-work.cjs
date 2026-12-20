@@ -1,5 +1,6 @@
 const fs = require('node:fs'),
   path = require('node:path');
+const repair = require('./repair-tests.cjs');
 const check = require('../projects/self-check.cjs'),
   source = require('../projects/project-files.cjs'),
   root = require('../core/root.cjs');
@@ -494,7 +495,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
     step.chapterFirst = true;
   }
   persist();
-  {
+  for (;;) {
     const order = steps.map((_, i) => i);
     const first = resumeAt;
     if (first >= 0) {
@@ -516,17 +517,23 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
       while (eligible(step)) {
         const attempt = step.unproductive || 0;
         guard();
-        const avoidAuthor = attempt ? step.lastAuthor : undefined;
+        const fix = repair.target(dest, step, i, files);
+        const avoidAuthor = attempt || fix ? step.lastAuthor : undefined;
         step.state = 'Bezig';
         persist();
         step.attempts++;
         step.unproductive = (step.unproductive || 0) + 1;
-        update(prefix + ' · Uitwerken ' + (attempt + 1));
+        update(prefix + (fix ? ' · Test herstellen ' : ' · Uitwerken ') + (attempt + 1));
         const selected = [
-          ...new Set([...requests.map((r) => r.path).filter((n) => files.has(n)), ...ranked]),
+          ...new Set([
+            ...requests.map((r) => r.path).filter((n) => files.has(n)),
+            ...(fix?.paths || []),
+            ...ranked,
+          ]),
         ];
         let shown, body;
         const pendingGroups = focusGroups(targets, step);
+        if (fix) pendingGroups.unshift(fix.goal);
         const query = [
           part.title,
           (pendingGroups[0] || part.goal).slice(0, 450),
@@ -566,7 +573,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           }
           if (!reply) {
             const job = draft(part, pendingGroups, selected, requests, feedback, previousProposal);
-            if (!attempt) prepare(i, candidates[0]);
+            if (!attempt && !fix) prepare(i, candidates[0]);
             try {
               reply = await invoke(job.build, Math.max(0, attempt - 1), query, step, avoidAuthor);
             } finally {
@@ -634,6 +641,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
             put(f.name, f.text);
           }
           update(prefix + ' · Gedrag testen');
+          if (fix) {
+            update(prefix + ' · Oorspronkelijke test opnieuw uitvoeren');
+            await check.runTests(dest, signal, fix.test);
+            guard();
+          }
           const count = await check.runTests(dest, signal, reply.test);
           guard();
           const replay = step.tests
@@ -687,7 +699,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           const gained = Object.keys(evidence).length > Object.keys(step.evidence || {}).length;
           if (reason && !edits.length && !gained) throw Error(reason);
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
-          if (gained) step.unproductive = 0;
+          if (fix) step.repairs.shift();
+          if (gained || fix) step.unproductive = 0;
           step.evidence = evidence;
           for (const f of edits) files.set(f.name, f);
           rollback.length = 0;
@@ -696,8 +709,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
           step.tests = (step.tests || 0) + count;
           step.files = [...new Set([...(step.files || []), ...edits.map((f) => f.name)])];
           if (gained) step.requests = requests = [];
-          if (reason) {
-            feedback = step.reason = reason;
+          if (reason || step.repairs?.length) {
+            feedback = step.reason = step.repairs?.[0]?.message || reason;
             step.state = 'Deels getest';
             persist();
             continue;
@@ -727,10 +740,22 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall }) {
         persist();
       }
     }
+    guard();
+    update('Volledige regressietest in testkopie');
+    try {
+      c.passed = await check.runTests(dest, signal);
+      break;
+    } catch (error) {
+      guard();
+      const retry = repair.schedule(steps, error.regressions);
+      if (error.regressions) {
+        delete c.passed;
+        persist();
+      }
+      if (!retry) throw error;
+      update('Automatisch herstel · ' + error.regressions.length + ' mislukte gedragstests');
+    }
   }
-  guard();
-  update('Volledige regressietest in testkopie');
-  c.passed = await check.runTests(dest, signal);
   guard();
   const pending = steps.filter((s) => s.state !== 'Getest');
   const changes = [...files.values()].filter((f) => f.text !== original.get(f.name).text);
