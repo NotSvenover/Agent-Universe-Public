@@ -182,3 +182,11 @@ test('Extra dagruimte is geïsoleerd per actieve ronde', async (t) => {
   r.finish('a');
   assert.equal(r.status('a').once, false);
 });
+test('Slim verdeelt broncontrole over beide Gemmas zonder standaard Codex te belasten', async (t) => {
+  const s = await fixture(t, 0);
+  s.pref.mode = 'auto';
+  s.models = ['Gemini', 'Gemma 4 26B · Google', 'Gemma 4 31B · Google', 'gpt-test'];
+  await s.review();
+  await s.review();
+  assert.deepEqual(s.calls, s.models.slice(1, 3));
+});

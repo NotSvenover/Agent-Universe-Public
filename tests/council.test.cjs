@@ -257,7 +257,7 @@ test('Slim vraagt twee snelle adviezen voor Bahrein en behoudt het hele team voo
   const team = council.organize(j, inventory, j.council).team;
   assert.deepEqual(
     team.map((a) => a.model),
-    ['Gemini', 'Gemini 3.5 Flash-Lite', 'gpt-6.1-sol'],
+    ['Gemini', 'GitHub Copilot', 'Gemini 3.5 Flash-Lite'],
   );
   council.configure(j, { mode: 'all' });
   assert.equal(j.council.mode, 'all');
