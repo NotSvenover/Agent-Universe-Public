@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.29
+
+- Het losse venster voor lokaal programmeren en de bijbehorende serverfuncties zijn verwijderd. Gebruik `/universe` in de chat met de ingestelde teamkeuze en toegang.
+- Een expliciete overdracht kan de oorspronkelijke leeronderwerpen combineren met de laatste tellers. Handmatig gestopte rondes blijven gestopt.
+
 ## v0.50.28
 
 - [669 taalprofielen](docs/TALEN.md) voor de bestaande AI-teams. Ook oudere kennis krijgt bij herkenning een specialist en behoudt dezelfde geheugensleutel.

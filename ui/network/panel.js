@@ -1,6 +1,5 @@
-const openWorkshop = (() => {
+(() => {
   const dash = $('#dash'),
-    work = $('#work'),
     sky = document.createElement('div');
   $('section').insertAdjacentHTML(
     'beforeend',
@@ -11,19 +10,14 @@ const openWorkshop = (() => {
   $('header').insertAdjacentHTML('beforeend', '<button id="showNet">AI-netwerk</button>');
   for (const b of document.querySelectorAll('.exitNet'))
     b.onclick = () => b.closest('dialog').close();
-  let inProgress = false,
-    data,
+  let data,
     stars = '',
-    wire = '',
-    root = '',
-    ticket = '',
-    version = 0;
+    wire = '';
   const color = (i) => 'hsl(' + ((183 + i * 41) % 360) + ' 85% 72%)';
-  const status = (t) => ($('#patchStatus').textContent = t);
   async function api(op, args) {
     const res = await fetch(url + '/action', {
       method: 'POST',
-      body: JSON.stringify({ op, id: root, ...args }),
+      body: JSON.stringify({ op, ...args }),
     });
     const v = await res.json();
     if (!res.ok) throw Error(v);
@@ -216,169 +210,6 @@ const openWorkshop = (() => {
     setTimeout(() => URL.revokeObjectURL(link.href), 4000);
   };
   $('#sessionGo').onclick = () => connector('session');
-  function clear() {
-    ticket = '';
-    $('#patchResult').hidden = true;
-  }
-  work.oninput = clear;
-  $('#discardPatch').onclick = () => {
-    clear();
-    work.close();
-  };
-  $('#watchNet').onclick = () => work.close();
-  async function open(task, self = false) {
-    if (work.open) return;
-    if (inProgress || (ticket && root === rootOf(job()) && !task)) {
-      work.showModal();
-      return;
-    }
-    root = self ? '@universe' : job() ? rootOf(job()) : '';
-    clear();
-    work.showModal();
-    $('#deferPatch').hidden = self;
-    $('#watchNet').hidden = self;
-    const v = ++version;
-    $('#workTitle').textContent = self
-      ? 'Agent Universe · lokale wijziging zonder Codex'
-      : (currentQuota?.hold ? 'Codex gepauzeerd · ' : '') +
-        ($('#projectHeading').textContent || 'Kies een project');
-    $('#changeTask').value = self
-      ? task
-      : task || (job()?.state === 'Gepauzeerd' ? job().task : '');
-    $('#startLine').value = 1;
-    $('#requestPatch').disabled = true;
-    $('#pickSource').replaceChildren();
-    $('#pickCoder').replaceChildren();
-    status('Bestanden zoeken…');
-    try {
-      const d = await api('sources', {});
-      if (v !== version) return;
-      if (!self) $('#pickSource').add(new Option('＋ Nieuw bestand', '+'));
-      $('#newSource').hidden = self || !!d.names.length;
-      $('#newSource').value = '';
-      for (const n of d.names) $('#pickSource').add(new Option(n, n));
-      for (const m of d.models) $('#pickCoder').add(new Option(m, m));
-      if (d.names.length) $('#pickSource').selectedIndex = self ? 0 : 1;
-      if (!d.models.length)
-        throw Error('Geen geschikte bronbestanden of programmeermodellen gevonden.');
-      $('#requestPatch').disabled = false;
-      if (self) {
-        const sourceForTask = /netwerk|dashboard|sterren|agenten/i.test(task)
-          ? 'ui/network/studio.js'
-          : /router|modelkeuze/i.test(task)
-            ? 'src/ai/routing.cjs'
-            : /server|backend/i.test(task)
-              ? 'src/core/server.cjs'
-              : /kleurschema|lettertype|chatstijl/i.test(task)
-                ? 'ui/app/app.css'
-                : /animatie|draaien|puntjes|bolletjes/i.test(task)
-                  ? 'ui/brain/scene.js'
-                  : /brein|hersenen|geheugen/i.test(task)
-                    ? 'ui/brain/memory.js'
-                    : 'ui/app/app.js';
-        const filename =
-          d.names.find((n) => task.includes(n)) ||
-          d.names.find((n) => n === sourceForTask) ||
-          d.names[0];
-        $('#pickSource').value = filename;
-        const anchor = /brein|hersenen|animatie/i.test(task)
-          ? 'function brainScene'
-          : /inklappen|uitklappen/i.test(task)
-            ? 'function panel(open)'
-            : /bericht(en)? tonen/i.test(task)
-              ? 'function chatRender'
-              : '#sidePanel #dialog>*';
-        $('#startLine').value = filename === 'ui/app/app.js' ? d.anchors?.[anchor] || 1 : 1;
-        status(
-          'Lokaal voorstel voor Universe. Alleen na jouw bevestiging wordt het bestand gewijzigd.',
-        );
-        if (task.trim() && task.length <= 1600) $('#requestPatch').click();
-        return;
-      }
-      status(
-        'Gebruik Wacht op Codex voor de wachtrij. Een al gepauzeerde opdracht behoudt haar hervatinstelling.',
-      );
-    } catch (e) {
-      status(e.message);
-    }
-  }
-
-  $('#pickSource').onchange = () => {
-    $('#newSource').hidden = $('#pickSource').value !== '+';
-    $('#startLine').value = 1;
-  };
-  $('#deferPatch').onclick = async () => {
-    if (ticket || inProgress)
-      return status('Er is al een lokaal voorstel. Pas de opdracht aan of sluit het venster.');
-    if (root !== rootOf(job())) return status('Open eerst het oorspronkelijke project.');
-    if (!root || job()?.state === 'Gepauzeerd' || !$('#changeTask').value.trim())
-      return work.close();
-    if (!confirm('Opdracht in de wachtrij zetten? Codex begint automatisch zodra er ruimte is.'))
-      return;
-    try {
-      await api('enqueue', { items: [$('#changeTask').value], build: true });
-      work.close();
-      panel(true);
-    } catch (e) {
-      status(e.message);
-    }
-  };
-  function sourceKey() {
-    return $('#pickSource').value === '+'
-      ? '+' + $('#newSource').value.trim()
-      : $('#pickSource').value;
-  }
-  $('#requestPatch').onclick = async () => {
-    clear();
-    const v = ++version;
-    const task = $('#changeTask').value,
-      key = sourceKey(),
-      model = $('#pickCoder').value,
-      items = $('#startLine').value;
-    if (task.length > 1600) return status('Maak je opdracht korter dan 1601 tekens.');
-    inProgress = true;
-    $('#requestPatch').disabled = true;
-    $('#deferPatch').disabled = true;
-    status(model + ' schrijft code voor ' + key + '…');
-    try {
-      const r = await api('propose', { task, key, model, items });
-      if (v !== version) return;
-      if (
-        [task, key, model, items].some(
-          (x, i) =>
-            x !==
-            [$('#changeTask').value, sourceKey(), $('#pickCoder').value, $('#startLine').value][i],
-        )
-      )
-        return status('Invoer gewijzigd. Maak opnieuw een voorstel.');
-      ticket = r.key;
-      $('#oldText').textContent = r.find;
-      $('#newText').textContent = r.replace;
-      $('#reviewText').textContent = (r.reviewer || 'Controle') + ' · ' + r.review;
-      status(
-        (r.model || model) + ' · Controleer de wijziging in ' + key + '. Nog niets opgeslagen.',
-      );
-      $('#patchResult').hidden = false;
-      $('#patchStatus').scrollIntoView();
-    } catch (e) {
-      if (v === version) status(e.message);
-    } finally {
-      if (v === version) {
-        inProgress = false;
-        $('#requestPatch').disabled = false;
-        $('#deferPatch').disabled = false;
-      }
-    }
-  };
-  $('#applyPatch').onclick = async () => {
-    const key = ticket;
-    clear();
-    try {
-      status((await api('apply', { key })).message);
-    } catch (e) {
-      status(e.message);
-    }
-  };
   function show(name = '') {
     if (window.openNetwork) return window.openNetwork(name ? 'activity' : 'overview', name);
     if (!dash.open) dash.showModal();
@@ -522,15 +353,6 @@ const openWorkshop = (() => {
       if (!document.hidden) {
         data = await (await fetch(url + '/totals')).json();
         drawNet();
-        if (
-          work.open &&
-          data.active?.some((e) => e.job === root && e.from && e.role === 'Codecontrole')
-        )
-          status(
-            'Codecontrole door ' +
-              data.active.find((e) => e.job === root && e.role === 'Codecontrole').model +
-              '…',
-          );
       }
     } catch {
       if (dash.open) $('#netTime').textContent = 'Geen verbinding';
@@ -539,5 +361,4 @@ const openWorkshop = (() => {
     }
   }
   refreshNet();
-  return open;
 })();

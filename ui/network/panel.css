@@ -54,8 +54,7 @@
   width: max-content;
   max-width: 145px;
 }
-#dash,
-#work {
+#dash {
   width: min(780px, 95vw);
   max-height: 88dvh;
   overflow: auto;
@@ -66,18 +65,15 @@
   border-radius: 20px;
   box-shadow: 0 18px 100px #000b;
 }
-#dash::backdrop,
-#work::backdrop {
+#dash::backdrop {
   background: #010613ad;
   backdrop-filter: blur(7px);
 }
-#dash h2,
-#work h2 {
+#dash h2 {
   margin: 0 0 18px;
   font-size: 20px;
 }
-#dash h3,
-#work h3 {
+#dash h3 {
   margin: 18px 0 9px;
   color: #99cfeb;
   letter-spacing: 1px;
@@ -110,34 +106,12 @@
   max-height: 165px;
   overflow: auto;
 }
-#work :is(input, textarea, select) {
-  width: 100%;
-  margin: 5px 0 10px;
-}
-#work textarea {
-  min-height: 80px;
-}
-#work pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: #040914;
-  padding: 12px;
-  font-size: 13px;
-}
-#work button {
-  margin: 4px;
-}
-#patchStatus {
-  color: #86e1fa;
-  overflow-wrap: anywhere;
-}
 @media (max-width: 700px) {
   body header button {
     padding: 5px !important;
     font-size: 10px !important;
   }
-  #dash,
-  #work {
+  #dash {
     padding: 12px;
   }
   #rowsNet > div {

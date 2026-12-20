@@ -1410,8 +1410,7 @@ function quotaUI() {
   if (chatReady && job())
     $('#sendChat').disabled =
       (link && (!link.connected || link.busy)) ||
-      (!selfRequest($('#message').value) &&
-        (busy.includes(id) || ['Bezig', 'Gepauzeerd', 'Wacht op jou'].includes(job().state))) ||
+      busy.includes(id) || ['Bezig', 'Gepauzeerd', 'Wacht op jou'].includes(job().state) ||
       sendingRoots.has(focused);
   const q = currentQuota;
   const codex =
@@ -1903,11 +1902,12 @@ function viewTab() {
 
 function selfRequest(text) {
   if (job()?.standalone) return false;
+  if (/^\/universe(?:\s|$)/i.test(text.trim())) return true;
   const mode = $('#chatIntent').value;
   return (
     mode === 'self' ||
     (mode !== 'ask' &&
-      (/^\/universe(?:\s+|$)/i.test(text) ||
+      (!!window.projectEdit.self(text, []) &&
         (/\b(jezelf|universe zelf|agent universe|de universe|universe)\b/i.test(text) &&
           (wantsChanges(text) ||
             (/^(maak|verbeter|pas|fix|verander|update|optimaliseer)\b/i.test(text) &&
@@ -1933,7 +1933,7 @@ function hint() {
   }
   $('#message').placeholder = 'Stuur een bericht aan Universe…';
   $('#help').textContent = selfRequest($('#message').value)
-    ? 'Universe zelf · lokaal voorstel met back-up'
+    ? 'Universe zelf · via je AI-team'
     : wantsChanges($('#message').value)
       ? 'Universe kan bestanden in dit project wijzigen.'
       : job()?.standalone
@@ -2374,7 +2374,7 @@ function chatRender() {
             ? 'Codex gepauzeerd · de andere beschikbare modellen kunnen verder.'
             : currentQuota?.reason || '');
   mediaRow();
-  $('#sendChat').disabled = (blocked && !selfRequest($('#message').value)) || sendingRoots.has(r);
+  $('#sendChat').disabled = blocked || sendingRoots.has(r);
   window.studioChat?.paint(r);
 }
 $('#searchProjects').oninput = sidebar;
@@ -2477,21 +2477,18 @@ $('#composer').onsubmit = async (e) => {
         ? 'Analyseer de bijlage en vat de belangrijkste informatie samen.'
         : ''),
     editingUniverse = !!(
-      !studio &&
-      job()?.standalone &&
-      window.projectEdit.self(task, threadJobs(r))
+      !studio && (job()?.standalone ? window.projectEdit.self(task, threadJobs(r)) : selfRequest(task))
     ),
-    build = !studio && wantsChanges(task);
+    build = !studio && !editingUniverse && wantsChanges(task);
   if (!task || !r || sendingRoots.has(r) || $('#sendChat').disabled) return;
-  if (!studio && selfRequest(task)) {
-    if (staged(r).length) {
-      seen.set(r, 'Verwijder de bijlage voor een lokale wijziging.');
-      return;
-    }
-    return openWorkshop(task.replace(/^\/universe(?:\s+|$)/i, ''), true);
+  if (editingUniverse && (staged(r).length || /^\/universe$/i.test(task))) {
+    $('#chatNotice').textContent = staged(r).length
+      ? 'Stuur een Universe-wijziging zonder bijlagen.'
+      : 'Zet je wijziging achter /universe.';
+    return;
   }
   if (
-    (!studio && !(await projectDesk.permission(r, build || editingUniverse))) ||
+    (!studio && !(await projectDesk.permission(r, build || editingUniverse, editingUniverse))) ||
     focused !== r ||
     sendingRoots.has(r)
   )
@@ -2517,7 +2514,7 @@ $('#composer').onsubmit = async (e) => {
         body: JSON.stringify({
           op: 'chat',
           id: old,
-          task,
+          task: editingUniverse && !job()?.standalone && !/^\/universe\s/i.test(task) ? '/universe ' + task : task,
           build,
           attachments,
           approved: build || editingUniverse,
@@ -2528,7 +2525,9 @@ $('#composer').onsubmit = async (e) => {
                 interview: projectDesk.selected(r).interview,
                 intent: 'ask',
               }
-            : projectDesk.selected(r)),
+            : editingUniverse
+              ? { interview: projectDesk.selected(r).interview, intent: 'auto' }
+              : projectDesk.selected(r)),
         }),
       }),
       next = await res.json();
@@ -2882,13 +2881,16 @@ $('#access').onchange = () => {
   render();
 };
 $('#start').onclick = async () => {
-  if (selfRequest($('#task').value.trim()))
-    return openWorkshop(
-      $('#task')
-        .value.trim()
-        .replace(/^\/universe(?:\s+|$)/i, ''),
-      true,
-    );
+  const request = $('#task').value.trim();
+  if (selfRequest(request)) {
+    await newStandalone();
+    if (!job()?.standalone || !job().empty || $('#message').value.trim()) return;
+    panel(true);
+    $('#message').value = /^\/universe(?:\s|$)/i.test(request) ? request : '/universe ' + request;
+    $('#message').dispatchEvent(new Event('input'));
+    if (!$('#sendChat').disabled && !/^\/universe$/i.test(request)) $('#composer').requestSubmit();
+    return;
+  }
   const build = $('#access').value === 'build';
   if (!(await projectDesk.permission('default', build))) return;
   action({

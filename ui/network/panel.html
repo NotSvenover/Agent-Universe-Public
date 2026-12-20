@@ -241,34 +241,3 @@
     </div>
   </div>
 </dialog>
-<dialog id="work">
-  <button class="exitNet" aria-label="Sluiten">×</button>
-  <h2>Lokaal programmeren</h2>
-  <p id="workTitle"></p>
-  <small
-    >Alleen het gekozen fragment gaat naar lokale modellen. Een tweede model leest het voorstel na.
-    Controleer de code zelf voor je opslaat.</small
-  >
-  <label>Bestand<select id="pickSource"></select></label
-  ><input id="newSource" hidden placeholder="Nieuw bestand, bijvoorbeeld app.js" /><label
-    >Vanaf regel · maximaal 8.400 tekens<input type="number" id="startLine" value="1" min="1"
-  /></label>
-  <label>Programmeur<select id="pickCoder"></select></label>
-  <textarea
-    id="changeTask"
-    maxlength="1600"
-    placeholder="Beschrijf één concrete wijziging"
-  ></textarea>
-  <button id="requestPatch" class="primary">Voorstel maken</button
-  ><button id="deferPatch">Wacht op Codex</button><button id="watchNet">Live volgen</button>
-  <p id="patchStatus" role="status"></p>
-  <div id="patchResult" hidden>
-    <h3>Oud</h3>
-    <pre id="oldText"></pre>
-    <h3>Nieuw</h3>
-    <pre id="newText"></pre>
-    <p id="reviewText"></p>
-    <button id="applyPatch" class="primary">Toepassen met back-up</button
-    ><button id="discardPatch">Verwerpen</button>
-  </div>
-</dialog>
