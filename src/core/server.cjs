@@ -869,8 +869,7 @@ async function programUpdate(key, id, res) {
     throw e;
   }
 }
-const server = http
-  .createServer(async (req, res) => {
+const handleRequest = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader(
       'Content-Security-Policy',
@@ -1548,8 +1547,17 @@ const server = http
       res.statusCode = 400;
       send(e.message);
     }
-  })
-  .listen(resumePort, '127.0.0.1', () => {
+  };
+const embedded = process.argv.includes('--desktop-preview') && !!process.send && !!process.env.UNIVERSE_DATA;
+const server = embedded ? null : http.createServer(handleRequest);
+if (embedded) {
+  token = '/desktop';
+  url = new URL('https://universe.internal' + token);
+  require('./native-channel.cjs').serve(handleRequest, url, () =>
+    !!(running.size || learning.busy() || projects.hasWork() || requests || roblox.busy() || firstStart.busy() || setup.status().busy));
+  learning.resume();
+  quotaTimer();
+} else server.listen(resumePort, '127.0.0.1', () => {
     if (!process.env.UNIVERSE_DATA) devices.start(() => !updating);
     try {
       learning.resume();

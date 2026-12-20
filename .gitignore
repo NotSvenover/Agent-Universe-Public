@@ -36,3 +36,7 @@
 !/scripts/*.cmd
 !/docs/
 !/docs/*.md
+
+!/desktop-build/
+!/desktop-build/package.json
+!/desktop-build/package-lock.json
