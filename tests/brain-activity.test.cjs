@@ -43,3 +43,40 @@ test('brain identifies a real handoff and a Studio decision without attributing 
   turn.state = 'Klaar';
   assert.equal(signal([turn]).names.length, 0);
 });
+
+test('Specialisten tonen echte activiteit en overdracht in plaats van de coördinator', () => {
+  const j = {
+    state: 'Bezig',
+    team: [{ name: 'Developer', state: 'Bezig' }],
+    council: {
+      workers: [
+        { name: 'Backend', model: 'A', state: 'Bezig' },
+        { name: 'Tester', model: 'B', state: 'Bezig' },
+      ],
+    },
+  };
+  assert.deepEqual([...signal([j]).names], ['Backend', 'Tester']);
+  Object.assign(j.council.workers[1], { state: 'Klaar', result: 'test' });
+  j.council.workers[0].sources = ['B'];
+  assert.equal(signal([j]).details, 'Tester → Backend');
+  j.state = 'Gepauzeerd';
+  assert.equal(signal([j]).names.length, 0);
+});
+test('Een ingeklapte legenda laat de volledige breedte vrij voor alle vormen', () => {
+  const code = fs.readFileSync(path.join(__dirname, '../ui/brain/scene.js'), 'utf8');
+  const start = code.indexOf("const legend = document.querySelector('#atlasShell .amLegend')");
+  const frame = code.slice(start, code.indexOf('const base = min(', start));
+  for (const width of [390, 990, 1862]) {
+    const state = {
+      width,
+      height: 1080,
+      document: {
+        querySelector: () => ({ offsetWidth: 0 }),
+        getElementById: () => ({ hidden: true }),
+      },
+    };
+    vm.runInNewContext(frame, state);
+    assert.equal(state.centerX, width / 2);
+    assert.equal(state.centerY, 540);
+  }
+});
