@@ -497,7 +497,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         ...g,
         rgb: rgb(g.color),
         i,
-        icon: new Path2D(glyph[g.id] || glyph.Assistent),
+        icon: new Path2D(glyph[g.id] || (g.id.endsWith(' Developer') ? glyph.Developer : glyph.Assistent)),
         anchor: a,
         pref: [-1, 1, -1, 1, 1, -1, 1, -1, 1, -1, -1, 1][idx],
       };
@@ -1076,16 +1076,37 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     );
   }
   // Limit text, never the number of territories with an icon.
-  function agentLayer(agents, placed, score, capacity, selected, hover, senders) {
-    const visible = agents.filter(placed).sort((a, b) => score(b) - score(a));
+  function agentLayer(agents, placed, score, capacity, selected, hover, senders, view) {
+    const visible = agents.filter(placed);
+    const ranks = new Map();
+    for (const g of visible) {
+      let rank = score(g);
+      if (view) {
+        if (g.busy || senders.has(g.id)) g.lastLive = view.now;
+        const age = view.now - (g.lastLive ?? -Infinity);
+        if (age < 30000 && rank < 850) rank = 805 + 20 * (1 - age / 30000);
+        const depth = Math.max(-1, Math.min(1, g.z || 0));
+        rank += 8 * depth + (g.wasNamed ? 12 : 0);
+        if (g === hover) rank += 1100;
+      }
+      ranks.set(g, rank);
+    }
+    visible.sort((a, b) => ranks.get(b) - ranks.get(a));
     const named = new Set(
       visible.filter((g) => g.busy || senders.has(g.id) || selected === g.id || g === hover),
     );
     for (const g of visible) {
       if (named.size >= capacity) break;
-      if (!named.has(g) && ![...named].some((p) => Math.hypot(g.x - p.x, g.y - p.y) < 38))
-        named.add(g);
+      if (named.has(g)) continue;
+      if (view && (g.x < view.left || g.x > view.right || g.y < 12 || g.y > view.height - 12)) continue;
+      const clearance = g.wasNamed ? 0.83 : 1;
+      const overlaps = [...named].some((p) => {
+        const width = Math.min(150, 38 + 4 * Math.max(g.id.length, p.id.length));
+        return Math.hypot((g.x - p.x) / width, (g.y - p.y) / 45) < clearance;
+      });
+      if (!overlaps) named.add(g);
     }
+    if (view) for (const g of agents) g.wasNamed = named.has(g);
     return { visible, named };
   }
   function renderItems(now) {
@@ -1100,7 +1121,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     hud = [];
     pins = [];
     const senders = new Set(opt.links ? links.flatMap((l) => l.roles || []) : []);
-    const capacity = clamp(Math.floor(((rightEdge - leftEdge) * height) / 105000) + 3, 3, 10);
+    const space = (rightEdge - leftEdge) * height * clamp(Math.sqrt(zoom), 0.75, 1.35);
+    const capacity = clamp(Math.floor(space / 120000) + 3, 3, 16);
     const clock = Date.now();
     const score = (g) => iconPriority(g, role, senders, clock);
     for (const g of agents) {
@@ -1124,7 +1146,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       g.z = 0;
     }
     const placed = (g) => current === 'picture' || g.placed || g.busy || senders.has(g.id);
-    const { visible, named } = agentLayer(agents, placed, score, capacity, role, hover, senders);
+    const { visible, named } = agentLayer(agents, placed, score, capacity, role, hover, senders, {
+      now: clock, left: leftEdge, right: rightEdge, height,
+    });
     for (const g of visible) {
       const { x, y, busy } = g;
       const gap = busy ? 20 : named.has(g) ? 13 : 8;
