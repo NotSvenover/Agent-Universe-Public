@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.0
+
+Onder **Brein → Levels** zie je per agent de XP uit opgeslagen kennis, afgerond werk, tests, reparaties, hergebruik en goedkeuringen. De app rekent eerdere bijdragen automatisch mee en telt dezelfde prestatie één keer. Elk volgend level vraagt meer XP, zonder maximum. Bij passende specialisten telt ervaring mee in de taakverdeling.
+
 ## v0.52.1
 
 Brein, planeet, lichaam, zwart gat en galaxy hergebruiken berekende vormen. Wisselen gaat vloeiender en de agents behouden hun kleurgebieden. Namen blijven langer aan dezelfde kant van het icoon. Specialisten hebben eigen symbolen of afkortingen. Bestaande gebruikers kiezen **Updates** in de app.
