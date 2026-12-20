@@ -52,3 +52,37 @@ test('Alle sectoren houden een icoon, ook vlak bij een actieve agent en boven de
     assert.ok(named.size <= Math.max(4, capacity));
   }
 });
+
+test('Names adapt to projection, movement and recent work without hiding icons', () => {
+  const layer = require('node:vm').runInNewContext(
+    page.slice(page.indexOf('function agentLayer'), page.indexOf('function renderItems')) +
+      ';agentLayer',
+  );
+  const a = { id: 'Python Developer', x: 200, y: 80 },
+    b = { id: 'B', x: 230, y: 85 },
+    c = { id: 'C', x: 700, y: 90 };
+  const view = { left: 0, right: 500, height: 300, now: 100 };
+  const run = (limit = 4) =>
+    layer(
+      [a, b, c],
+      () => true,
+      (g) => (g === a ? 55 : 20),
+      limit,
+      null,
+      null,
+      new Set(),
+      view,
+    );
+  assert.equal(run().named.size, 1);
+  b.x = 350;
+  assert.equal(run().named.size, 2);
+  b.busy = true;
+  assert.ok(run(1).named.has(b));
+  b.busy = false;
+  view.now += 2000;
+  assert.ok(run(1).named.has(b));
+  view.now += 31000;
+  assert.ok(run(1).named.has(a));
+  view.right = 800;
+  assert.equal(run().named.size, 3);
+});
