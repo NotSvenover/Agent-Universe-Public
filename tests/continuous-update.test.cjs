@@ -1,0 +1,89 @@
+const assert = require('node:assert/strict'),
+  test = require('node:test'),
+  fs = require('node:fs'),
+  path = require('node:path');
+const { prepare, wait } = require('../src/ai/continuous-update.cjs');
+const check = require('../src/projects/self-check.cjs');
+const { run } = require('../src/ai/self-work.cjs');
+test('Open eisen rouleren, pauze stopt wachttijd en voortgang hervat direct', async () => {
+  const done = { state: 'Getest' },
+    s = { state: 'Open', unproductive: 4, evidence: { 1: {} } };
+  const steps = [done, s],
+    goals = [[], ['a', 'b', 'c']],
+    cycle = {};
+  assert.ok(prepare(steps, goals, cycle, 10));
+  assert.equal(s.focusIndex, 0);
+  assert.ok(prepare(steps, goals, cycle, 20));
+  assert.equal(s.focusIndex, 2);
+  assert.equal(cycle.nextAt, 30020);
+  for (let i = 0; i < 8; i++) prepare(steps, goals, cycle, 100);
+  assert.equal(cycle.nextAt, 900100);
+  assert.deepEqual(done, { state: 'Getest' });
+  const ctrl = new AbortController();
+  const waiting = wait({ nextAt: Date.now() + 60000 }, ctrl.signal, () => {});
+  ctrl.abort();
+  await assert.rejects(waiting, { name: 'AbortError' });
+  s.evidence[0] = {};
+  prepare(steps, goals, cycle, 101);
+  assert.equal(cycle.nextAt, 101);
+  s.state = 'Getest';
+  assert.equal(prepare(steps, goals, cycle), false);
+});
+test('Een uitgeputte update gaat zonder handmatig hervatten door tot een volledige eindcontrole', async (t) => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'continuous-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'tests'));
+  t.mock.method(check, 'stage', () => dir);
+  t.mock.method(require('../src/ai/continuous-update.cjs'), 'wait', async () => {});
+  let suites = 0;
+  t.mock.method(check, 'runTests', async (d, s, probe) => {
+    if (!probe) suites++;
+    return 1;
+  });
+  const j = {
+    id: 'test',
+    selfEdit: true,
+    task: 'Memory search',
+    team: [{}],
+    council: {
+      continueUntilTested: true,
+      replayReview: true,
+      steps: [
+        {
+          title: 'Memory search',
+          attempts: 48,
+          state: 'Open',
+          chapterFirst: true,
+          unproductive: 4,
+          specialistPass: true,
+          focusedAttempts: { 0: true },
+        },
+      ],
+    },
+  };
+  const assertion = 'assert.equal(result,2)';
+  const specialists = { plan: async () => true, write: (model, input, bg, fn) => fn(model, input) };
+  await assert.rejects(
+    run({
+      j,
+      dir,
+      specialists,
+      models: ['Gemini'],
+      save() {},
+      allowed: () => true,
+      signal: new AbortController().signal,
+      ask: async (m, input) => {
+        if (!suites) return '{"edits":[]}';
+        return JSON.stringify(
+          input.startsWith('Independent')
+            ? { safe: true, verified: true, evidence: [{ group: 0, assertion }] }
+            : { edits: [], test: assertion, remaining: '' },
+        );
+      },
+    }),
+    /Geen nieuwe bronwijzigingen/,
+  );
+  assert.equal(suites, 2);
+  assert.equal(j.council.steps[0].state, 'Getest');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'progress.json'))).cycle.round, 2);
+});

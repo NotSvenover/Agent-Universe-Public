@@ -163,7 +163,7 @@ async function previousTests(dest, i, signal, focus, runTest = check.runTests) {
     .map((name) => {
       const full = path.join(folder, name),
         stat = fs.lstatSync(full);
-      if (!stat.isFile() || stat.size > 5000) return;
+      if (!stat.isFile() || stat.size > 12000) return;
       const body = fs.readFileSync(full, 'utf8');
       if (source.privateText(body)) return;
       const score = [...terms].filter((t) => body.toLowerCase().includes(t)).length;
@@ -253,11 +253,16 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     files = plan.inventory(),
     original = new Map(files);
   const record = path.join(dest, 'progress.json');
+  const continuous = j.selfEdit && c.continueUntilTested === true && !!specialists;
+  const continuation = require('./continuous-update.cjs');
+  const goals = parts.map((p) => requirements(p.goal));
+  const cycle = {};
   const persist = () => {
     fs.writeFileSync(
       record + '.tmp',
       JSON.stringify({
         steps,
+        cycle,
         edits: [...files]
           .filter(([n, f]) => f.text !== original.get(n).text)
           .map(([name, f]) => ({ name, text: f.text, hash: original.get(name).hash })),
@@ -279,6 +284,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   }
   if (fs.existsSync(record)) {
     const previous = JSON.parse(fs.readFileSync(record, 'utf8'));
+    Object.assign(cycle, previous.cycle);
     for (const f of previous.edits) {
       if (files.get(f.name)?.hash !== f.hash)
         throw Error('De basis van de testkopie is gewijzigd.');
@@ -512,8 +518,22 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     step.chapterFirst = true;
     repair.finishRead(step);
   }
+  function nextPass() {
+    if (!continuous || !continuation.prepare(steps, goals, cycle)) return false;
+    c.recoveryRound = cycle.round;
+    persist();
+    return true;
+  }
+  if (continuous && !cycle.round && steps.every((s) => s.state === 'Getest' || exhausted(s)))
+    nextPass();
   persist();
   for (;;) {
+    if (continuous) {
+      guard();
+      await continuation.wait(cycle, signal, update);
+      guard();
+      for (const [m, until] of down) if (until <= Date.now()) down.delete(m);
+    }
     const order = steps.map((_, i) => i);
     const first = resumeAt;
     if (first >= 0) {
@@ -588,10 +608,21 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         previousProposal = '';
       const targets = requirements(part.goal);
       const focus = recovery.current(step, targets);
-      const ranked = plan.rank(
-          focus ? { title: part.title + ' ' + focus, goal: focus } : part,
-          files,
-        ),
+      const initialRank = plan.rank(
+        focus ? { title: part.title + ' ' + focus, goal: focus } : part,
+        files,
+      );
+      const hints =
+        step.focusRound && focus && !step.repairs?.length
+          ? require('./evidence-context.cjs').guide(
+              focus,
+              await previousTests(dest, i, signal, focus),
+              initialRank,
+              step.focusRound,
+            )
+          : null;
+      guard();
+      const ranked = hints?.paths || initialRank,
         prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
       if (specialists) {
         guard();
@@ -695,7 +726,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               pendingGroups,
               selected,
               requests,
-              feedback,
+              hints && goalNow === focus ? feedback.slice(0, 360) + '\n' + hints.message : feedback,
               previousProposal,
             );
             if (!attempt && !fix) prepare(i, candidates[0]);
@@ -798,7 +829,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             (reviewer) =>
               [
                 'Independent code review. Original goal:',
-                gemmaCloud(reviewer)
+                gemmaCloud(reviewer) || step.focusRound
                   ? part.title + '\n' + targets.map((g, i) => 'Group ' + i + ' ' + g).join('\n')
                   : part.goal,
                 'Already verified assertions (recheck relevance, never assume untested integration):',
@@ -877,8 +908,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           repair.finishRead(step);
           step.state = 'Open';
           persist();
-          if (down.size === candidates.length && [...down.values()].every((t) => t === Infinity))
-            throw Error('Geen model meer beschikbaar. Hervat later.');
+          if (down.size === candidates.length && [...down.values()].every((t) => t === Infinity)) {
+            if (!continuous) throw Error('Geen model meer beschikbaar. Hervat later.');
+            update('Geen model beschikbaar · nieuwe controle over 15 minuten');
+            await require('node:timers/promises').setTimeout(900000, undefined, { signal });
+            guard();
+            down.clear();
+          }
         }
       }
       if (queued?.i === i) {
@@ -905,7 +941,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     update('Volledige regressietest in testkopie');
     try {
       c.passed = await check.runTests(dest, signal);
-      if (steps.some(eligible)) continue;
+      if (steps.some(eligible) || nextPass()) continue;
       break;
     } catch (error) {
       guard();
@@ -921,6 +957,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       if (error.regressions) {
         delete c.passed;
         persist();
+      }
+      if (!retry && continuous && error.regressions?.length) {
+        const copies = steps.map((s) => ({ ...s, repairCounts: {}, repairRounds: 0 }));
+        if (repair.schedule(copies, error.regressions)) {
+          for (const [k, s] of copies.entries())
+            if (s.repairs?.length && s.repairRounds) Object.assign(steps[k], s);
+          if (nextPass()) continue;
+        }
       }
       if (!retry) throw error;
       update('Automatisch herstel · ' + error.regressions.length + ' mislukte tests');

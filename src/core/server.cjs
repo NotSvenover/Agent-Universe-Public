@@ -1537,6 +1537,8 @@ const server = http
           meter.get(j).hold
         )
           throw Error(meter.get(j).reason);
+        if (j.selfEdit && j.council && typeof items?.continueUntilTested === 'boolean')
+          j.council.continueUntilTested = items.continueUntilTested;
         for (let a of j.team)
           if (a.state === 'Fout') {
             if (models.includes(model)) a.model = model;
