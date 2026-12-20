@@ -50,3 +50,20 @@ test('Oude kennis krijgt één eigenaar met dezelfde sleutel en herkomst', (t) =
     [rows[0].key],
   );
 });
+
+test('Luau remains independent of Studio while supporting Roblox projects', async () => {
+  for (const t of ['Luau', 'Maak een Luau module zonder Roblox', 'Bewerk lib/math.luau']) {
+    const [[role, duty]] = l.team(t);
+    assert.equal(role, 'Luau Developer');
+    assert.match(duty, /generics/);
+    assert.doesNotMatch(duty, /Roblox|replicatie/);
+    assert.equal(l.robloxContext(t), false);
+  }
+  assert.match(l.team('Schrijf Luau voor Roblox')[0][1], /replicatie/);
+  const focus = require('../src/learning/learning-topics.cjs');
+  const found = await focus.plan(['Luau'], [], new AbortController().signal, async () => {
+    throw Error('offline');
+  });
+  assert.ok(found.queue.some((item) => item.url.includes('luau.org')));
+  assert.ok(!found.queue.some((item) => item.url.includes('roblox.com')));
+});

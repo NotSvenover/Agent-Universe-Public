@@ -2,7 +2,7 @@
 const entries =
   `Roblox Creator Hub|create.roblox.com/docs/scripting|roblox scripting programmeren studio luau
 Roblox Developer Forum|devforum.roblox.com/t/lua-scripting-starter-guide/394618|roblox luau scripting tutorials
-Luau|luau.org/syntax/|roblox luau types scripting syntax
+Luau|luau.org/syntax/|luau types scripting syntax
 Google Developers|web.dev/learn/performance/|websites performance snelheid optimalisatie webdesign
 Microsoft Learn|learn.microsoft.com/en-us/dotnet/csharp/fundamentals/program-structure/|csharp dotnet programmeren architecture
 Python|docs.python.org/3/tutorial/controlflow.html|scripting functies functions python
@@ -19,7 +19,7 @@ Cloudflare Engineering|blog.cloudflare.com/the-problem-with-event-loops/|backend
 W3C Design|www.w3.org/WAI/tips/designing/|accessibility toegankelijkheid design colors contrast webdesign websites
 Web performance|developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers|performance javascript workers threading event loop advanced
 React state|react.dev/learn/extracting-state-logic-into-a-reducer|react state reducer architecture components advanced
-Luau performance|luau.org/performance/|luau roblox scripting optimization advanced
+Luau performance|luau.org/performance/|luau scripting optimization advanced
 Python concurrency|docs.python.org/3/library/asyncio.html|asyncio python concurrency threading advanced`
     .split('\n')
     .map((line) => {
@@ -42,7 +42,6 @@ function discover(terms, known, source) {
   );
   for (const set of [
     'concurrency parallel threading gelijktijdig workers',
-    'luau roblox',
     'webgl threejs',
     'snelheid performance optimization optimalisatie',
     'programmeren programming coding',
@@ -54,7 +53,10 @@ function discover(terms, known, source) {
     const group = set.split(' ');
     if (group.some((w) => words.has(w))) group.forEach((w) => words.add(w));
   }
+  if (words.has('luau') && !terms.some(t=>require('../ai/languages.cjs').robloxContext(t))) words.delete('roblox');
+  if (words.has('roblox')) words.add('luau');
   return entries
+    .filter(e => !words.has('luau') || words.has('roblox') || !e.area.startsWith('Roblox'))
     .map((e) => ({
       e,
       score: e.title
