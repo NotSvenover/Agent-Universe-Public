@@ -6,6 +6,20 @@ Je hoeft geen nieuwe map te kiezen. De desktopapp opent de bestaande gesprekken,
 
 **Volgende keer** dubbelklik je op Start Universe.cmd in dezelfde map. De losse probeerversie Agent Universe Preview heeft een ander profiel. Gebruik die niet voor je bestaande werk.
 
+## App of browser kiezen
+
+| Ik wil | Zo werkt het |
+| --- | --- |
+| De Windows-app | Start **Start Universe.cmd** nadat de overstap is afgerond. |
+| De browser op deze pc | Sluit de app volledig en open **Browser herstellen.cmd**. |
+| Terug naar de app | Rond het werk af, bewaar concepten en sluit de lokale server voordat je de app opent. |
+
+Beide gebruiken dezelfde lokale projecten, modellen en opgeslagen kennis. Het browservenster heeft eigen tijdelijke gegevens zoals concepten. Start één versie tegelijk. Een doorlopende leerronde moet je eerst stoppen om de updateknop vrij te geven.
+
+### Oude browserversies
+
+De [laatste versie vóór de desktopapp](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.50.32) en [eerste versie](https://github.com/NotSvenover/Agent-Universe-Public/tree/v0.1.0) staan als historische momentopnamen op GitHub. Ze krijgen geen nieuwe functies of reparaties. Gebruik voor historische versies een apart Windows-profiel met testgegevens. Een andere uitpakmap alleen is onvoldoende om je gewone gegevens te scheiden.
+
 ## Controle
 
 - Controleer je chats en open een project. Kijk onder AI-netwerk → Koppelingen of je accounts beschikbaar zijn. Meld alleen opnieuw aan als een dienst daarom vraagt.
