@@ -1,6 +1,7 @@
 const fs = require('node:fs'),
   path = require('node:path');
 const repair = require('./repair-tests.cjs');
+const recovery = require('./focused-recovery.cjs');
 const check = require('../projects/self-check.cjs'),
   source = require('../projects/project-files.cjs'),
   root = require('../core/root.cjs');
@@ -226,6 +227,8 @@ function prompt(part, body, catalog, feedback) {
 }
 function focusGroups(targets, step) {
   const groups = outstanding(targets, step.evidence || {});
+  const focused = recovery.current(step, targets);
+  if (focused) return [focused, ...groups.filter((g) => g !== focused)];
   // Give another group a turn after a round of four failed attempts.
   if (groups.length > 1 && !step.requests?.length) {
     const offset = Math.floor(Math.max(0, step.attempts - 1) / 4) % groups.length;
@@ -521,6 +524,52 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     for (const i of order) {
       const part = parts[i],
         step = steps[i];
+      if (
+        specialists &&
+        exhausted(step) &&
+        step.state !== 'Getest' &&
+        !step.repairs?.length &&
+        !step.finalReview &&
+        !outstanding(requirements(part.goal), step.evidence || {}).length
+      ) {
+        guard();
+        update(i + 1 + '/' + parts.length + ' · Opgeslagen bewijzen opnieuw controleren');
+        const names = [
+          ...new Set([
+            ...(step.files || []).filter((n) => files.has(n)),
+            ...plan.rank(part, files),
+          ]),
+        ];
+        let result;
+        try {
+          specialists.clear?.();
+          result = await require('./chapter-review.cjs').review({
+            dest,
+            index: i,
+            step,
+            targets: requirements(part.goal),
+            signal,
+            runTest: check.runTests,
+            body: context(files, names, part).body,
+            ask: (input) => invoke(input, 0, part.title, step, step.lastAuthor),
+          });
+        } catch (e) {
+          guard();
+          step.reason = String(e.message).slice(0, 280);
+        }
+        guard();
+        step.finalReview = true;
+        if (result?.passed) {
+          step.state = 'Getest';
+          step.reason = '';
+          step.model = leader.model;
+        } else if (result?.missing) {
+          step.reason = result.missing;
+          step.unproductive = 2;
+          step.requests = [];
+        }
+        persist();
+      }
       if (step.repairs?.length) {
         guard();
         update(i + 1 + '/' + parts.length + ' · Hersteltests controleren');
@@ -530,6 +579,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         if (!step.repairs.length) repair.resumeAfterRepair(steps, systemRepair);
         persist();
       }
+      if (specialists && recovery.schedule(step, requirements(part.goal))) persist();
       if (step.state === 'Getest' || (!eligible(step) && (!specialists || step.specialistPass)))
         continue;
       if (step.requests?.length && step.attempts - step.requestAt >= 2) step.requests = [];
@@ -537,7 +587,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         requests = step.requests || [],
         previousProposal = '';
       const targets = requirements(part.goal);
-      const ranked = plan.rank(part, files),
+      const focus = recovery.current(step, targets);
+      const ranked = plan.rank(
+          focus ? { title: part.title + ' ' + focus, goal: focus } : part,
+          files,
+        ),
         prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
       if (specialists) {
         guard();
@@ -578,7 +632,16 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         persist();
         step.attempts++;
         step.unproductive = (step.unproductive || 0) + 1;
-        update(prefix + (fix ? ' · Test herstellen ' : ' · Uitwerken ') + (attempt + 1));
+        const goalNow = recovery.current(step, targets);
+        update(
+          prefix +
+            (fix
+              ? ' · Test herstellen '
+              : goalNow
+                ? ' · Eis ' + (step.focusIndex + 1) + '/' + targets.length + ' · Gerichte poging '
+                : ' · Uitwerken ') +
+            (goalNow && !fix ? Math.max(1, attempt - 1) : attempt + 1),
+        );
         const selected = [
           ...new Set([
             ...requests.map((r) => r.path).filter((n) => files.has(n)),
@@ -627,7 +690,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             }
           }
           if (!reply) {
-            const job = draft(part, pendingGroups, selected, requests, feedback, previousProposal);
+            const job = draft(
+              goalNow && !fix ? { ...part, goal: goalNow } : part,
+              pendingGroups,
+              selected,
+              requests,
+              feedback,
+              previousProposal,
+            );
             if (!attempt && !fix) prepare(i, candidates[0]);
             try {
               reply = await invoke(job.build, Math.max(0, attempt - 1), query, step, avoidAuthor);
@@ -817,8 +887,17 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         guard();
       }
       if (step.state !== 'Getest') {
+        if (
+          specialists &&
+          !step.finalReview &&
+          exhausted(step) &&
+          !step.repairs?.length &&
+          !outstanding(targets, step.evidence || {}).length
+        )
+          order.push(i);
         step.state = 'Open';
         step.reason ||= 'Meer context nodig';
+        if (specialists && recovery.schedule(step, targets)) order.push(i);
         persist();
       }
     }
@@ -861,7 +940,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           .map((s) => s.title)
           .join(', ')
           .slice(0, 210) +
-        (pending.some(exhausted) ? '. Na vier pogingen zonder nieuw bewijs overgeslagen' : '') +
+        (pending.some(exhausted)
+          ? specialists
+            ? '. Gerichte controles uitgeput. Bekijk de ontbrekende eisen per hoofdstuk'
+            : '. Na vier pogingen zonder nieuw bewijs overgeslagen'
+          : '') +
         '. Testkopie bewaard.',
     );
   if (!changes.length) throw Error('Geen nieuwe bronwijzigingen aangetoond.');

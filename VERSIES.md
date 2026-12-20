@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.23
+
+Vastgelopen hoofdstukken krijgen gerichte hulp per ontbrekende eis. Bij volledig bewijs doorloopt Universe eerst de opgeslagen tests en een afzonderlijke eindbeoordeling.
+
 ## v0.50.22
 
 Grote updates koppelen falende systeemtests aan het betrokken hoofdstuk. Universe controleert de oplossing met de oorspronkelijke tests en houdt de dynamische daglimiet aan.
