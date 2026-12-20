@@ -1,5 +1,30 @@
 // Route by the most specific subject first. The reviewer is only a fallback.
 const rules = [
+  ['Broncontrole', /source verification|broncontrole|bronverificatie/],
+  ['Feitencheck', /fact[- ]checking|feitencheck/],
+  ['Testdata', /test data|testdata|test fixtures?/],
+  ['Praktijktest', /end.to.end tests?|usability testing/],
+  ['Kwaliteitszorg', /quality assurance|kwaliteitszorg/],
+  ['Compatibiliteit', /backward compatibility|compatibiliteit/],
+  ['Capaciteit', /capacity planning|load balancing|load testing/],
+  ['Onderhoud', /refactoring|maintainability|onderhoudbaarheid/],
+  ['Grenzen', /edge cases?|grensgevallen/],
+  ['Kosten', /cost estimation|kostenraming|pricing models?/],
+  ['Redacteur', /copywriting|eindredactie|proofreading/],
+  ['Verheldering', /speech recognition|spraakherkenning/],
+  ['Gebruikersdoel', /user intent|gebruikersdoel/],
+  ['Randvoorwaarden', /requirements engineering|randvoorwaarden/],
+  ['Vereenvoudiging', /code simplification|vereenvoudiging/],
+  ['Volgorde', /dependency ordering|topological sort/],
+  ['Commander', /task planning|taakplanning/],
+  ['Manager', /project management|projectbeheer/],
+  ['Implementatie', /implementation details|implementatiedetails/],
+  ['Detailcontrole', /schema validation|formaatcontrole/],
+  ['Samenhang', /consistency checks?|consistentiecontrole/],
+  ['Alternatief', /trade.off analysis|alternatievenanalyse/],
+  ['Uitleg', /technical writing|kennisoverdracht/],
+  ['Toepassing', /praktijkvoorbeelden|worked examples/],
+  ['Assistent', /conversational interfaces|gespreksvoering/],
   ['Privacy', /privacy|persoonsgegevens|personal data|anonymi[sz]ation/],
   [
     'Beveiliging',
@@ -70,7 +95,13 @@ function owner(source, text, fallback = 'Onderzoeker') {
   for (const input of [[title, term, topic].filter(Boolean).join(' '), text, urlPath, area]) {
     if (!input) continue;
     const match = rules.find(([, re]) => re.test(String(input).slice(0, 1200)));
-    if (match) return match[0];
+    if (match) {
+      if (input !== text && ['Developer', 'Roblox', 'Onderzoeker'].includes(match[0]) && text) {
+        const detail = rules.find(([, re]) => re.test(String(text).slice(0, 320)));
+        if (detail && !['Developer', 'Onderzoeker'].includes(detail[0])) return detail[0];
+      }
+      return match[0];
+    }
   }
   return fallback;
 }

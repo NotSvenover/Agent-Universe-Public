@@ -1,5 +1,6 @@
 const fs = require('node:fs'),
   path = require('node:path');
+const { owner } = require('./knowledge-owner.cjs');
 const { lead } = require('../ai/specialist-team.cjs');
 const { fold } = require('./insights.cjs');
 
@@ -80,7 +81,7 @@ function create(dir, clean, hash) {
             at,
             type: 'Update',
             model: 'Geslaagde controle in testversie',
-            agent: e.author || lead(step.title),
+            agent: e.author || owner({}, title, lead(step.title)),
             text: title,
             byTopic: !e.author,
             contributors: [],

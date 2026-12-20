@@ -492,6 +492,7 @@
     );
     rows = rows.map((r) => ({ ...r, agent: roleName(r.agent) }));
     keys = new Map(data.rows.map((r) => [r.key, r]));
+    const latest = new Map();
     const counts = new Map(),
       history = new Map();
     for (const j of jobs) {
@@ -503,7 +504,10 @@
         history.get(a.name).push({ project: rootOf(j), model: a.model, at: a.end || j.created });
       }
     }
-    for (const row of rows) counts.set(row.agent, (counts.get(row.agent) || 0) + 1);
+    for (const row of rows) {
+      counts.set(row.agent, (counts.get(row.agent) || 0) + 1);
+      latest.set(row.agent, Math.max(latest.get(row.agent) || 0, Number(row.at) || 0));
+    }
     const signal = currentSignal();
     showSignal(signal);
     const activeJobs = signal.active;
@@ -519,6 +523,7 @@
         id,
         count,
         work: history.get(id) || [],
+        latest: latest.get(id) || 0,
         color: palette(id)[0],
         subtitle: palette(id)[1],
       }))

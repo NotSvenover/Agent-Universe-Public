@@ -45,7 +45,7 @@ test('Lopende update behoudt één projectpunt met specialisten, ook na herladen
   const m = open(),
     rows = m.view(jobs).rows;
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].agent, 'Beveiliging');
+  assert.equal(rows[0].agent, 'Backend');
   assert.deepEqual(rows[0].contributors, ['Backend', 'Tester']);
   assert.equal(open().view(jobs).rows[0].key, rows[0].key);
   m.action(jobs, { id: 'p', key: rows[0].key, memory: { action: 'hidden', value: true } });
