@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.31
+
+- [587 framework-, engine- en toolprofielen](docs/FRAMEWORKS.md). Acht bestaande rollen delen hun naam met een taalprofiel. Universe kiest specialisten binnen het bestaande team.
+- Bestaande en nieuwe kennispunten worden op basis van bron en inhoud ingedeeld met behoud van hun geheugensleutel.
+- Meer kleurvariaties voor het brein, getest met 1.400 rollen.
+
 ## v0.50.30
 
 - De Luau Developer werkt met algemene Luau-code en modules. Roblox-specifieke controles volgen uit de opdracht of een gekoppelde Studio-taak. Ook de lessen voor Luau staan los van Roblox.

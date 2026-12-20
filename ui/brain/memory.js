@@ -211,18 +211,23 @@
       let h = 0;
       for (const c of name) h = (Math.imul(h, 31) + c.codePointAt(0)) >>> 0;
       let color;
-      do {
+      // Preserve the first hue. Try different brightness levels on collisions.
+      const levels = [155, 136, 171, 120, 183, 145, 163, 128];
+      for (let attempt = 0; attempt < 360 * levels.length; attempt++) {
         h = (h + 137) % 360;
+        const light = levels[attempt % levels.length];
+        const radius = Math.min(90, 252 - light);
         color =
           '#' +
           [0, 240, 120]
             .map((a) =>
-              Math.round(155 + 90 * Math.cos(((h + a) * Math.PI) / 180))
+              Math.round(light + radius * Math.cos(((h + a) * Math.PI) / 180))
                 .toString(16)
                 .padStart(2, '0'),
             )
             .join('');
-      } while (usedShades.has(color) && usedShades.size < 360);
+        if (!usedShades.has(color)) break;
+      }
       usedShades.add(color);
       shades.set(name, [color, name.endsWith(' Developer') ? 'Ontwikkeling' : 'Specialist']);
     }

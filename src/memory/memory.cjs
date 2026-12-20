@@ -405,8 +405,10 @@ function create(dir, learning) {
     }
     function push(data, flags = state.flags[data.key] || {}) {
       // Keep identity, provenance, usage and sharing attached to the original key.
-      const owner=data.photo||data.agent==='Jij'||data.agent?.endsWith(' Developer')?data.agent:
-        require('../ai/languages.cjs').assign(data.page||data,data.text,data.agent);
+      const owner = data.photo || data.agent === 'Jij' ? data.agent :
+        data.agent?.endsWith(' Developer')
+          ? require('../ai/frameworks.cjs').owner(data.page || data, data.text) || data.agent
+          : require('../ai/languages.cjs').assign(data.page || data, data.text, data.agent);
       rows.push({
         ...data,
         agent:owner,

@@ -1,5 +1,7 @@
 # Talen in Universe
 
+Zie ook [frameworks, game-engines en bibliotheken](FRAMEWORKS.md).
+
 669 profielen voor programmeertalen, opmaaktalen en enkele gegevensformaten uit [GitHub Linguist](https://github.com/github-linguist/linguist/blob/main/lib/linguist/languages.yml). Gebruik Ctrl+F om te zoeken.
 
 Een profiel gebruikt een beschikbaar model. Algemeen betekent dat de specialist de versie, syntax, typen en bibliotheken controleert en een test voorstelt. De extensies komen uit de catalogus. Bij gedeelde extensies kan aanvullende context nodig zijn.

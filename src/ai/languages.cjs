@@ -1,4 +1,5 @@
 // Roles are lightweight specializations. No model is started by the registry.
+const frameworks = require('./frameworks.cjs');
 const catalog = require('./language-catalog.cjs');
 const names = new Map(Object.keys(catalog).map((n) => [n.toLowerCase(), n]));
 const aliases = {
@@ -125,7 +126,8 @@ function languages(source = {}, text = '') {
   const sample = String(text || '').slice(0, 1500);
   const key = JSON.stringify([source.title, source.term, head, sample, source.url, source.area]);
   if (cache.has(key)) return cache.get(key);
-  const found = detect(source.title || '', true);
+  const framework = frameworks.owner(source, text);
+  const found = framework ? [framework] : detect(source.title || '', true);
   if (!found.length && source.term) found.push(...detect(source.term, true));
   if (!found.length) found.push(...detect(head, true));
   if (!found.length) found.push(...detect(sample));
@@ -167,6 +169,7 @@ function robloxContext(task, studio = false) {
   );
 }
 function duty(id, roblox = false) {
+  if (frameworks.profiles.has(id)) return frameworks.duty(id);
   const language = id.replace(/ Developer$/, '');
   return (
     'Controleer voor ' +
@@ -186,7 +189,22 @@ function assign(source, text, fallback) {
   return roles[0] || fallback;
 }
 function team(task, studio = false) {
-  const roles = detect(task, true);
+  const stack = frameworks.find(task, true);
+  const explicit = detect(task, true);
+  if (
+    stack.length &&
+    !/\b(?:JavaScript|NodeJS|JSX)\b|\b[\w-]+\.(?:mjs|cjs)\b/i.test(task) &&
+    stack.some((n) => frameworks.profiles.get(n).language === 'TypeScript') &&
+    !/\b(?!next|nuxt|blitz|vue|vike)[\w-]+\.js\b/i.test(task)
+  ) {
+    const index = explicit.indexOf('JavaScript Developer');
+    if (index >= 0) explicit.splice(index, 1);
+  }
+  const related = stack
+    .map((id) => frameworks.profiles.get(id).language)
+    .filter(Boolean)
+    .map(role);
+  const roles = [...new Set([...stack, ...explicit, ...(explicit.length ? [] : related)])];
   const roblox = robloxContext(task, studio);
   if (studio)
     return [
