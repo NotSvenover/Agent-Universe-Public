@@ -39,6 +39,7 @@ function createPreferences(dir) {
       value = { ...config[id] };
     for (const [key, v] of Object.entries(changes)) {
       if (
+        (key === 'eco' && ['auto', 'on', 'off'].includes(v)) ||
         (key === 'mode' && ['all', 'auto', 'one', 'offline'].includes(v)) ||
         (key === 'access' && ['always', 'ask', 'read'].includes(v)) ||
         (['studioAuto', 'studioChecks'].includes(key) &&

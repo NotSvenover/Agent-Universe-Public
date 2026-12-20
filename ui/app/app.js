@@ -2307,6 +2307,7 @@ function chatRender() {
               : (t.localReason ? t.localReason + ' · ' : '') + (t.team[0]?.model || 'Universe'),
           ) +
           '</small>' +
+          (t.council?.eco ? '<small class="ecoSummary">' + esc('Eco · '+t.council.eco.reason+' · '+t.council.eco.calls+' AI-aanroepen · '+t.council.eco.characters.toLocaleString('nl-NL')+' invoertekens · '+(t.council.eco.omitted||0)+' adviezen overgeslagen')+'</small>' : '') +
           (window.projectDesk?.trace(t) || '') +
           updateMeter(t) +
           progressClock(t) +

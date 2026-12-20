@@ -847,6 +847,9 @@
           read: 'Universe mag projectbestanden lezen en advies geven. Schrijven staat uit.',
         }[p.access] +
         '</p></div>' +
+        '<div class="netSetting"><h3>Eco</h3>' +
+        actions('eco', { auto: 'Automatisch', on: 'Aan', off: 'Uit' }, p.eco || 'auto') +
+        '<p>Automatisch bespaart bij korte vragen in Slim. Aan begrenst ook bij grotere taken de extra adviezen. Expliciete teamverzoeken en controles blijven gelden.</p></div>' +
         '<div class="netSetting"><h3>Interview vóór uitvoering</h3>' +
         actions('interview', { auto: 'Bij onduidelijkheid', always: 'Altijd' }, p.interview) +
         '<p>Je krijgt maximaal drie vragen tegelijk. Met Interview in je chat kun je het ook voor één bericht aanzetten.</p>' +
