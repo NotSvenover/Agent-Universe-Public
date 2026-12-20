@@ -49,7 +49,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     for (let j = 0; j < 3; j++)
       core[3 * total + k + j] = core[k + j] * f + 0.023 * (random() - 0.5);
   }
-  function forms(name, photo) {
+  function forms(name, photo, size = n) {
     if (name === 'brain') return core;
     const p = new Float32Array(core.length);
     seed = 39;
@@ -91,7 +91,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         [0.89, 0.049, 0.103, 0.14],
       ],
     ];
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < size; i++) {
       const k = i * 3,
         t = tau * ((i * 0.61803398875 + 0.19) % 1),
         u = (i * 0.41421356237 + 0.37) % 1,
@@ -211,6 +211,17 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     drag = null,
     learned = [];
   const glyph = {
+    Frontend: 'M-6 -5H6V5H-6Z M-6 -2H6 M-2 -2V5',
+    Backend: 'M-6 -5H6V-1H-6Z M-6 1H6V5H-6Z M-4 -3H-3 M-4 3H-3',
+    'AI-ontwikkeling': 'M-4 -4H4V4H-4Z M-2 -7V-4 M2 -7V-4 M-2 4V7 M2 4V7 M-7 0H-4 M4 0H7 M-1 -1H1V1H-1Z',
+    Beveiliging: 'M-5 -1H5V6H-5Z M-3 -1V-3A3 3 0 0 1 3 -3V-1 M0 2V3',
+    Roblox: 'M-4 -7L7 -4 4 7 -7 4Z M-1 -2L2 -1 1 2 -2 1Z',
+    Integratie: 'M-2 -1L1 -4A3 3 0 0 1 5 0L3 2 M2 1L-1 4A3 3 0 0 1 -5 0L-3 -2 M-2 2L2 -2',
+    Architect: 'M0 -7L6 -3V3L0 7 -6 3V-3Z M-6 -3L0 1 6 -3 M0 1V7',
+    Onderzoeker: 'M3 -2A5 5 0 1 1 -7 -2A5 5 0 1 1 3 -2 M2 2L6 6',
+    Gegevensbeheer: 'M-5 -4A5 2 0 1 0 5 -4A5 2 0 1 0 -5 -4V4A5 2 0 0 0 5 4V-4 M-5 0A5 2 0 0 0 5 0',
+    Optimalisatie: 'M-6 4A7 7 0 1 1 6 4 M0 2L4 -3 M-2 4H2',
+    Toegankelijkheid: 'M-6 -2L0 -1 6 -2 M0 -1V2L-4 6 M0 2L4 6 M-1 -5A1 1 0 1 1 1 -5A1 1 0 1 1 -1 -5',
     Jij: 'M0 -7L7 0 0 7 -7 0Z M-2 0L0 -2 2 0 0 2Z',
     Developer: 'M-3 -4L-7 0 -3 4 M3 -4L7 0 3 4 M2 -6L-2 6',
     Designer: 'M-6 -4L6 -4 0 7Z M-3 -4L0 0 3 -4',
@@ -221,6 +232,11 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     Reviewer: 'M-6 -5L-1 -5 0 -3 1 -5 6 -5 6 5 1 5 0 6 -1 5 -6 5Z M0 -3L0 5',
     Assistent: 'M-7 0L-2 -2 0 -7 2 -2 7 0 2 2 0 7 -2 2Z',
   };
+  function monogram(id) {
+    const language = id.replace(/ Developer$/, '');
+    const short = { Python:'Py', JavaScript:'JS', TypeScript:'TS', Luau:'Lu', HTML:'<>', CSS:'#', Rust:'Rs', Angular:'A', React:'Re', 'C++':'++' };
+    return Object.hasOwn(short, language) ? short[language] : language.slice(0, 2);
+  }
   // Pick well-spaced sites on the actual cortex. Each new site splits an existing region.
   const sites = [],
     nearest = new Float32Array(total).fill(Infinity),
@@ -454,10 +470,14 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
   }
   // Reuse each row's stable index through the morph. Partition the destination
   // with the same weighted splits so every agent stays in one region.
-  let shapeMesh = null;
-  function fitShape() {
-    if (!shapeMesh) return;
-    const mesh = shapeMesh.slice(),
+  // Cache only the four deterministic layouts for this exact set of territories.
+  const layouts = new Map();
+  let idleLayout, startScale = 0;
+  function fitShape(name) {
+    if (name === 'brain') return core;
+    if (layouts.has(name)) return layouts.get(name);
+    const shapeMesh = forms(name, null, min(total, records.length));
+    const mesh = core.slice(),
       buckets = new Map();
     for (const item of records) {
       if (!buckets.has(item.group.id)) buckets.set(item.group.id, []);
@@ -477,9 +497,23 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     place(
       [...buckets.keys()].sort(),
       records.map((_, i) => i % total),
-      current === 'body' ? 1 : 0,
+      name === 'body' ? 1 : 0,
     );
-    to = mesh;
+    layouts.set(name, mesh);
+    return mesh;
+  }
+  function prepareLayouts() {
+    if (!window.requestIdleCallback || idleLayout || !visible || document.hidden || !records.length)
+      return;
+    const next = ['planet', 'galaxy', 'body', 'hole'].find((name) => !layouts.has(name));
+    if (!next) return;
+    idleLayout = window.requestIdleCallback((deadline) => {
+      idleLayout = null;
+      if (!visible || document.hidden || !records.length) return;
+      if (transition < 1 || deadline.timeRemaining() <= 8) return;
+      fitShape(next);
+      prepareLayouts();
+    });
   }
   let lastPulse;
   function populate(data, groups, connections, born) {
@@ -497,7 +531,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         ...g,
         rgb: rgb(g.color),
         i,
-        icon: new Path2D(glyph[g.id] || (g.id.endsWith(' Developer') ? glyph.Developer : glyph.Assistent)),
+        icon: Object.hasOwn(glyph, g.id) ? new Path2D(glyph[g.id]) : null,
+        mark: monogram(g.id),
         anchor: a,
         pref: [-1, 1, -1, 1, 1, -1, 1, -1, 1, -1, -1, 1][idx],
       };
@@ -589,7 +624,12 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       }
     }
     for (const id of paths.keys()) if (!grouped.get(id)?.placed) paths.delete(id);
-    fitShape();
+    if (
+      agents.length !== before.size ||
+      agents.some((g) => before.get(g.id)?.territory !== g.territory)
+    ) layouts.clear();
+    if (current !== 'picture') to = fitShape(current);
+    prepareLayouts();
     indexByKey = new Map(records.map((r) => [r.row.key, r]));
     links = connections;
     hover = null;
@@ -650,7 +690,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     updateGL();
   }
   function updateGL() {
-    if (!gl) return;
+    if (!gl || current !== 'picture') return;
     for (const [key, arr] of [
       ['a', from],
       ['b', to],
@@ -807,6 +847,30 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         c.fillRect(px, py, w, w);
       }
     }
+  }
+  // Composite a steady memory once per colour instead of issuing three draws per frame.
+  function memoryDot(group) {
+    if (group.dot) return group.dot;
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 48;
+    const pen = tile.getContext('2d');
+    const halo = pen.createRadialGradient(24, 24, 4, 24, 24, 24);
+    halo.addColorStop(0, group.color + '45');
+    halo.addColorStop(0.45, group.color + '13');
+    halo.addColorStop(1, group.color + '00');
+    pen.fillStyle = halo;
+    pen.fillRect(0, 0, 48, 48);
+    pen.fillStyle = group.color;
+    pen.beginPath();
+    pen.arc(24, 24, 4.5, 0, tau);
+    pen.fill();
+    pen.globalCompositeOperation = 'lighter';
+    pen.fillStyle = '#ffffff88';
+    pen.beginPath();
+    pen.arc(23, 23, 1.5, 0, tau);
+    pen.fill();
+    group.dot = tile;
+    return tile;
   }
   function glow(x, y, r, c, a) {
     if (!sprites.has(c)) {
@@ -966,7 +1030,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         0.8,
       );
       ctx.fillStyle = '#020304';
-      ctx.globalAlpha = dim ? 0.12 : 0.69;
+      ctx.globalAlpha = dim ? 0.28 : 0.93;
       ctx.fillRect(left, top, w, h);
       ctx.globalAlpha = dim ? 0.42 : 1;
       ctx.fillStyle = '#f2f5fc';
@@ -1019,17 +1083,17 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       !g.busy && !!((role && role !== g.id) || (matching && !g.hits) || (g.count && !g.shown));
     const r =
       (named
-        ? min(width < 600 ? 8 : 10.4, clamp(scale * 0.13, 5.5, 10.4))
+        ? min(width < 600 ? 9 : 12, clamp(scale * 0.13, 6, 12))
         : width < 600
           ? 5
-          : 7.5) +
+          : 9) +
       (hi ? 2 : 0) +
       g.z * 1.35;
     ctx.globalCompositeOperation = 'lighter';
     if (hi) glow(x, y, 34, g.color, dim ? 0.1 : 0.34 + 0.07 * sin(time * 1.6 + g.i));
     glow(x, y, 16, g.color, dim ? 0.08 : 0.23);
     ctx.globalCompositeOperation = 'source-over';
-    circle(x, y, r, '#090d14', dim ? 0.48 : 0.89, g.color);
+    circle(x, y, r, '#090d14', dim ? 0.48 : 0.98, g.color);
     if (hi) circle(x, y, r + 4 + 0.7 * sin(time * 4), 'transparent', 0.65, g.color);
     if (g.busy) {
       const moving = opt.motion && !reduced.matches;
@@ -1058,7 +1122,14 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     ctx.strokeStyle = g.color;
     ctx.globalAlpha = dim ? 0.54 : 1;
     ctx.lineWidth = 1.2;
-    ctx.stroke(g.icon);
+    if (g.icon) ctx.stroke(g.icon);
+    else {
+      ctx.font = 'bold 10px ' + font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = g.color;
+      ctx.fillText(g.mark, 0, 0.5, 15);
+    }
     ctx.restore();
     pins.push(g);
     if (named) tag(g, regions, dim && !hi);
@@ -1119,7 +1190,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
 
     const regions = [],
       candidates = [],
-      show = clamp((zoom - 0.95) * 3, 0, 1);
+      show = zoom >= 1.8 || matching || selection || hover?.row;
     hud = [];
     pins = [];
     // Reserve the visible status bars before laying out names and memory tooltips.
@@ -1168,14 +1239,17 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       const gap = busy ? 20 : named.has(g) ? 13 : 8;
       regions.push({ left: x - gap, top: y - gap, right: x + gap, bottom: y + gap });
     }
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = limit > 650 ? 'source-over' : 'lighter';
     for (const item of records) {
       if (item.i >= limit) break;
       const { row, group, h, pos } = item,
         drift = current !== 'picture' ? 0 : 0.007 * sin((h % 257) + time * 0.46);
       let [x, y, z] = project(pos, item.dx + drift, item.dy + drift * 0.7, item.dz);
       const hit = (!role || group.id === role) && (!matching || matching.has(row.key));
-      Object.assign(item, { x, y, z, hit });
+      item.x = x;
+      item.y = y;
+      item.z = z;
+      item.hit = hit;
       group.shown++;
       if (hit) group.hits++;
       if (x < -24 || y < -24 || x > width + 24 || y > height + 24) continue;
@@ -1219,6 +1293,14 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         (focus ? max(3.2, radius * 1.4) : radius * (1 + energy * 0.25)) *
         clamp(scale / 320, 0.85, 1);
       const color = group.color;
+      if (!focus && !arrival && !row.pinned && limit > 650) {
+        const half = r * 5.3;
+        ctx.globalAlpha = a;
+        ctx.drawImage(memoryDot(group), x - half, y - half, 2 * half, 2 * half);
+        pins.push(item);
+        if (show && z > -0.5) candidates.push(item);
+        continue;
+      }
       if (hit && (focus || radius > 1.17 || item.i % 3 === 0))
         glow(x, y, r * (focus ? 9 : 5.7), color, a * (focus ? 1 : 0.6));
       if (arrival > 0 && !bulk) {
@@ -1420,7 +1502,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       progress(records[limit - 1]?.row, limit, v, growth.paused);
       if (v === 1 && !growth?.paused) growth = null;
     }
-    transition = opt.motion ? min(1, transition + dt * 0.82) : 1;
+    transition = opt.motion && !reduced.matches ? min(1, transition + dt * 1.65) : 1;
+    if (transition === 1 && t < 1) prepareLayouts();
     t = transition * transition * (3 - 2 * transition);
     zoom += (target - zoom) * step;
     const legend = document.querySelector('#atlasShell .amLegend');
@@ -1441,8 +1524,9 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     scale =
       zoom *
       (current !== 'picture'
-        ? (0.9 * natural) / Math.pow(1 + (natural / extent) ** 4, 0.25)
+        ? ((current === 'brain' ? 0.81 : 0.9) * natural) / Math.pow(1 + (natural / extent) ** 4, 0.25)
         : extent);
+    if (t < 1 && startScale) scale = startScale + (scale - startScale) * t;
     transform();
     if (focusItem) {
       originX = originY = 0;
@@ -1457,8 +1541,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     originY = centerY + panY;
     const hide = current !== 'picture';
     if (field.hidden !== hide) field.hidden = hide;
-    if (hide) field.style.setProperty('display', 'none', 'important');
-    else {
+    if (hide && field.style.display !== 'none') field.style.setProperty('display', 'none', 'important');
+    else if (!hide) {
       field.style.display = '';
       dust();
     }
@@ -1699,12 +1783,16 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       }
       // Keep the outgoing pose even when switching mid-transition.
       const nextYaw = name === 'picture' ? 0 : -0.18;
-      const start = new Float32Array(to.length);
+      startScale = scale;
+      const start = from === core ? new Float32Array(to.length) : from;
       const c = cos(nextYaw),
         s = sin(nextYaw),
         m = matrix;
       transform();
-      for (let i = 0; i < start.length; i += 3) {
+      const full = name === 'picture' || current === 'picture' || records.length > total;
+      const steps = full ? n : records.length;
+      for (let j = 0; j < steps; j++) {
+        const i = 3 * (full ? j : records[j].pos);
         const x = from[i] * (1 - t) + to[i] * t,
           y = from[i + 1] * (1 - t) + to[i + 1] * t,
           z = from[i + 2] * (1 - t) + to[i + 2] * t;
@@ -1716,9 +1804,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       }
       from = start;
       current = name;
-      to = forms(name, photo);
-      shapeMesh = name === 'brain' || name === 'picture' ? null : to;
-      fitShape();
+      to = name === 'picture' ? forms(name, photo) : fitShape(name);
       transition = t = 0;
       updateGL();
       home();
@@ -1745,7 +1831,10 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     },
     pause(value) {
       visible = !value;
-      if (visible) invalidate();
+      if (visible) {
+        prepareLayouts();
+        invalidate();
+      }
     },
     magnify(factor) {
       change(target * factor);

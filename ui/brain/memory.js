@@ -400,7 +400,7 @@
   }
   function form(id, photo) {
     if (growing) stopGrowth();
-    close();
+    close(true);
     mode = id;
     scene.form(id, photo);
     all('[data-form]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.form === id));
@@ -783,16 +783,16 @@
     scene.filter('', new Set(found.map((r) => r.key)));
   }
 
-  function reset() {
+  function reset(keepPose = false) {
     selected = role = '';
     scene.focus('');
     scene.filter('', null);
-    scene.home();
+    if (!keepPose) scene.home();
     all('[data-group]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
     quick.value = '';
     matches.hidden = tooltip.hidden = true;
   }
-  function close() {
+  function close(keepPose = false) {
     card.hidden = true;
     view = param = '';
     historyStack = [];
@@ -800,7 +800,7 @@
     box.replaceChildren();
     temporaryPhoto = '';
     empty.hidden = rows.length > 0;
-    reset();
+    reset(keepPose === true);
     markNav();
   }
   const learningTab = 'universe.learning.open';
