@@ -133,14 +133,34 @@ async function runTests(cwd, signal, probe) {
     } else {
       const suite = fs.readdirSync(path.join(cwd, 'tests')).filter((f) => f.endsWith('.test.cjs'));
       let extra = 0;
+      const regressions = [];
       for (const f of suite) {
         const testFile = path.join(cwd, 'tests', f);
         if (fs.lstatSync(testFile).isSymbolicLink()) throw Error('Ongeldig testbestand');
         if (/^self-\d+-\d+\.test\.cjs$/.test(f)) {
           const test = fs.readFileSync(testFile, 'utf8');
           if (!test.trim()) throw Error('Lege gedragstest');
-          extra += await runTests(cwd, signal, test);
+          try {
+            extra += await runTests(cwd, signal, test);
+          } catch (error) {
+            signal.throwIfAborted();
+            regressions.push({
+              file: f,
+              message: String(error.message).replaceAll(cwd, '[test]').slice(0, 600),
+            });
+          }
         } else args.push('tests/' + f);
+      }
+      if (regressions.length) {
+        const error = new Error(
+          regressions.length +
+            ' gedragstests mislukt. ' +
+            regressions[0].file +
+            ' · ' +
+            regressions[0].message,
+        );
+        error.regressions = regressions;
+        throw error;
       }
       if (args.length === 2) throw Error('Geen projecttests gevonden.');
       verified = extra;
