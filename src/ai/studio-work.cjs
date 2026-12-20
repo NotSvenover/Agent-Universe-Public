@@ -6,6 +6,9 @@ const { safeOutput } = require('../projects/studio-step.cjs');
 function needsFollowUp(task, step) {
   if (
     task.length > 240 ||
+    /^(?:Camerasystemen|Geluidsontwerp|Gebruikersinterfaces|Mobiele optimalisatie):/m.test(
+      require('./studio-policy.cjs').developmentGuide(task),
+    ) ||
     /\b(daarna|vervolgens|ook|verder|en (?:maak|zet|voeg|pas|bouw|plaats|controleer|test)|werkend|game|spel|systeem|then|also|next|and (?:make|build|add|test))\b/i.test(
       task,
     )
@@ -48,6 +51,7 @@ async function work({
 }) {
   const actions = [];
   const history = [];
+  const guide = policy.work ? require('./studio-policy.cjs').developmentGuide(task) : '';
   let index = 0,
     calls = 0,
     current,
@@ -165,7 +169,7 @@ async function work({
           ask(input, format) {
             if (calls >= maxCalls) throw Error('Maximumaantal modelstappen bereikt.');
             calls++;
-            return opt.ask(input, format);
+            return opt.ask(guide && typeof input === 'string' ? guide + '\n\n' + input : input, format);
           },
         });
       } catch (e) {

@@ -141,6 +141,8 @@ function inspect() {
     .slice(0, 180)
     .find((e) => getComputedStyle(e).display === 'grid' && e.children.length >= 2);
   const s = grid && getComputedStyle(grid);
+  const visibleElements = find('body *').slice(0, 300);
+  const hasTime = (value) => value.split(',').some((part) => parseFloat(part) > 0);
   return {
     width: innerWidth,
     heading: heading ? font(heading) : 0,
@@ -151,6 +153,19 @@ function inspect() {
       .trim()
       .slice(0, 35),
     nav: find('nav a,header a,[role=navigation] a').length,
+    interactive: find('a[href],button,[role=button],input,select,textarea,[tabindex]:not([tabindex="-1"])').length,
+    transitions: visibleElements.filter((e) => hasTime(getComputedStyle(e).transitionDuration)).length,
+    animations: visibleElements.filter((e) => {
+      const style = getComputedStyle(e);
+      return style.animationName !== 'none' && hasTime(style.animationDuration);
+    }).length,
+    microInteractions: visibleElements.filter((e) => {
+      const style = getComputedStyle(e);
+      return e.matches('button,a[href],input,select,textarea,[role=button]') &&
+        hasTime(style.transitionDuration) && style.transitionProperty !== 'none';
+    }).length,
+    accessibilityHints: find('[aria-label],[aria-labelledby],img[alt],label,[role=main],[role=navigation]').length,
+    loadingHints: document.querySelectorAll('img[loading="lazy"],iframe[loading="lazy"],[aria-busy="true"],[role=progressbar]').length,
     margin: Math.max(0, Math.round((heading || main).getBoundingClientRect().left)),
     columns:
       s && s.gridTemplateColumns !== 'none' ? s.gridTemplateColumns.trim().split(/\s+/).length : 0,
@@ -175,15 +190,44 @@ function summary(a, b) {
   if (a.typeface) details.push(a.typeface);
   details.push('tekst ' + changes('body', 'px'), 'linkermarge ' + changes('margin', 'px'));
   if (a.nav || b.nav) details.push('navigatielinks ' + changes('nav'));
+  if (a.interactive || b.interactive) details.push('bedienbare elementen ' + changes('interactive'));
+  if (a.transitions || b.transitions) details.push('overgangen ' + changes('transitions'));
+  if (a.animations || b.animations) details.push('animaties ' + changes('animations'));
   if (a.columns || b.columns)
     details.push('gridkolommen ' + changes('columns'), 'tussenruimte ' + changes('gap', 'px'));
   if (a.round && b.round) details.push('hoekradius ' + changes('round'));
+  const lessons = [];
+  if (a.nav > b.nav)
+    lessons.push('Navigatie: houd belangrijke bestemmingen bereikbaar bij minder zichtbare links op mobiel');
+  else if (a.nav && b.nav)
+    lessons.push('Navigatie: houd de belangrijkste bestemmingen herkenbaar op beide schermformaten');
+  if (a.columns > b.columns && b.columns > 0)
+    lessons.push('Responsief ontwerp: verdeel inhoud op smalle schermen over minder kolommen');
+  else if (a.margin > b.margin || (a.heading && b.heading && a.heading > b.heading))
+    lessons.push('Responsief ontwerp: pas marges of kopgrootte aan de beschikbare schermruimte aan');
+  if (a.interactive || b.interactive)
+    lessons.push(
+      a.interactive > b.interactive
+        ? 'Interactie: controleer of belangrijke acties op mobiel bereikbaar blijven'
+        : 'Interactie: maak bedienbare elementen herkenbaar en geef zichtbare feedback',
+    );
+  if (a.animations || b.animations)
+    lessons.push('Animaties: gebruik beweging gericht en controleer de voorkeur voor minder beweging');
+  if (a.microInteractions || b.microInteractions)
+    lessons.push('Micro-interacties: controleer feedback bij aanwijzen en toetsenbordfocus');
+  if (a.accessibilityHints || b.accessibilityHints)
+    lessons.push('Toegankelijkheid: controleer de gevonden labels en semantische structuur');
+  if (a.loadingHints || b.loadingHints)
+    lessons.push('Laadgedrag: reserveer ruimte voor uitgestelde inhoud en toon voortgang');
   return (
     'Desktop → mobiel · ' +
     details.join(' · ') +
-    '. Kleuren ' +
+    '. Kleuren desktop ' +
     a.palette.slice(0, 4).join(', ') +
-    '.'
+    ' · mobiel ' +
+    b.palette.slice(0, 4).join(', ') +
+    '.' +
+    (lessons.length ? ' Ontwerplessen · ' + lessons.join(' · ') + '.' : '')
   );
 }
 async function scan(url, signal, load = loader) {
@@ -213,8 +257,10 @@ async function scan(url, signal, load = loader) {
           (kind === 'document' && request.url() !== url)
         )
           throw Error();
-        const u = new URL(request.url());
-        if (u.origin !== new URL(url).origin) throw Error();
+        const parsed = new URL(request.url());
+        if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hostname !== new URL(url).hostname)
+          throw Error();
+        const u = parsed;
         const resp = await read(u);
         if (resp.status !== 200 || (kind === 'document' && !resp.contentType.includes('text/html')))
           throw Error();

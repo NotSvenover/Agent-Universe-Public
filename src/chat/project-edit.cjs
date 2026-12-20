@@ -49,9 +49,9 @@
       sentence,
     );
   }
-  projectEdit.self = function self(text, history = []) {
+  projectEdit.self = function self(text, history = [], execute = false) {
     const t = text.trim();
-    if (/^\/universe\s+\S/i.test(t)) return t;
+    if (/^\/universe\s+/i.test(t)) return t.slice(10);
     if (
       /\b(?:niet (?:doen|aanpassen|uitvoeren|toepassen)|niets (?:wijzigen|aanpassen)|geen wijzigingen|alleen uitleg|via universe|clipverse)\b/i.test(
         t,
@@ -69,7 +69,7 @@
     )
       return t;
     if (
-      !/^(?:doe (?:dat|dit|het)(?: maar)?|pas (?:dat|dit|het) toe|voer (?:dat|dit|het) uit|fix (?:dat|dit|het)|geef jezelf (?:deze )?schrijftoegang)[.! ]*(?:\nAanvulling van de gebruiker\b|$)/i.test(
+      !/^(?:doe (?:dat|dit|het)(?: maar)?|pas (?:dat|dit|het) toe|voer (?:dat|dit|het) uit|fix (?:dat|dit|het)|geef jezelf (?:deze )?schrijftoegang|do it|apply this|fix it|continue|pas dit toe|doe dat|fix dit)[.! ]*(?:\nAanvulling van de gebruiker\b|$)/i.test(
         t,
       ) &&
       !/(?:\bin plaats van dit te vertellen moet je dit (?:gewoon )?toepassen|\bgeef jezelf (?:deze )?schrijftoegang)[.! ]*$/i.test(
@@ -77,10 +77,12 @@
       )
     )
       return '';
+    if (!execute && /^doe dat$/i.test(t) && history[0]?.standalone && history[0].selfEdit && history[0].state === 'Klaar' && !history[0].studio && !history[0].project) return history[0].task;
     for (const prev of history.slice(0, 6)) {
       if (prev.studio || prev.project || !prev.standalone) break;
       const task = prev.task?.trim() || '';
       if (!task || (prev.selfEdit && prev.state === 'Klaar')) break;
+      if(/\b(?:niet|geen|nooit|niets|advies|uitleg|prompt|via universe|clipverse)\b/i.test(task))break;
       if (
         (direct.test(task) || projectEdit(task)) &&
         (update.test(task) || /\b(?:jezelf|universe)\b/i.test(task)) &&
