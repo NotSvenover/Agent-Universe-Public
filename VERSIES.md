@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.15
+
+- Slim kiest waar mogelijk Gemma voor korte opdrachten en bewaart Codex voor ingewikkeld programmeerwerk. Verbeteren wisselt tussen de beschikbare Gemma-modellen.
+- De Google-meter reserveert invoertokens vóór verzending en controleert per model het minuut- en dagbudget. Gemini Helium en 2.5 Flash-Lite verschijnen wanneer Google ze aanbiedt.
+
 ## v0.50.14
 
 - Een vastgelopen onderdeel krijgt maximaal vier pogingen zonder nieuw testbewijs. Bij een modelgrens kan een ander beschikbaar model de lopende poging overnemen.

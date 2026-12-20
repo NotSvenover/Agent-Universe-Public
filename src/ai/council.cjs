@@ -55,6 +55,8 @@ const specialist = [
     'Detailcontrole',
     'Controleer exacte namen, paden en invoerformaten aan de hand van de aangeleverde gegevens.',
   ],
+  ['Versiebeheer', 'Controleer of de wijzigingen met bestaande versies en data werken.'],
+  ['Capaciteit', 'Bereken wat er gebeurt als het aantal gelijktijdige gebruikers groeit.'],
 ];
 const game = [
   ['Spelontwerp', 'Controleer spelregels, spelgevoel, doelen, moeilijkheid en beloning.'],
@@ -79,6 +81,7 @@ const askRoles = [
   ['Nauwkeurigheid', 'Controleer definities, details, eenheden en getallen.'],
   ['Samenvatting', 'Formuleer het kleinst mogelijke volledige antwoord.'],
 ];
+const smallCloud = (m) => /^Gemma 4 .* · Google$/.test(m);
 const cloudGem = require('./google-models.cjs').vision;
 const isLocal = (m) => Object.hasOwn(local.files, m) || m.startsWith('Ollama · ');
 const row = (name, role, model, stage) => ({
@@ -109,7 +112,29 @@ function organize(j, inventory, prefs, vision = false) {
   const complex =
     j.task.length > 800 ||
     /\b(architectuur|migratie|multiplayer|refactor|physics|complex|beveiliging)\b/i.test(j.task);
+  const gemmas = options.filter(smallCloud).sort();
+  const specialistTask =
+    j.codexAssist ||
+    (j.selfEdit && complex) ||
+    (complex &&
+      (j.edit ||
+        j.studio ||
+        /code|debug|script|architectuur|refactor|programmer|multiplayer|migratie|beveiliging/i.test(
+          j.task,
+        ))) ||
+    (j.studio && /bouw|game|spel|wereld|tycoon/i.test(j.task));
+  const economical =
+    !specialistTask && !single && (prefs.mode !== 'all' || j.council?.smart) && !vision;
   const choice = [
+    ...(economical
+      ? [
+          ...gemmas,
+          'Gemini 3.5 Flash-Lite',
+          'Gemini',
+          pilot,
+          ...options.filter((m) => !codex(m) && !isLocal(m)),
+        ]
+      : []),
     ...(complex ? ['gpt-6.3-astra'] : []),
     j.edit ? 'gpt-6.2-sol' : 'gpt-6.1-sol',
     'gpt-6.1-sol',
@@ -149,16 +174,26 @@ function organize(j, inventory, prefs, vision = false) {
     )
       leaders.splice(0, leaders.length, ...ranked);
   }
+  if (economical && leaders.some((m) => !codex(m)))
+    leaders.sort((a, b) => Number(codex(a)) - Number(codex(b)));
   const leader = leaders[0];
-  let others = options.filter((m) => m !== leader);
+  let others = options.filter((m) => m !== leader && (!economical || !codex(m)));
   if (prefs.mode === 'one') others = [];
   if (prefs.mode === 'quick') {
-    const fast = ['Gemini', 'Gemini 3.5 Flash-Lite', pilot, 'Gemini 3 Flash Preview', ...others];
+    const fast = [
+      ...gemmas,
+      'Gemini',
+      'Gemini 3.5 Flash-Lite',
+      pilot,
+      'Gemini 3 Flash Preview',
+      ...others,
+    ];
     const online = [...new Set(fast)].filter((m) => others.includes(m) && !isLocal(m));
     others = online.length ? online.slice(0, 2) : isLocal(leader) ? others.slice(0, 1) : [];
   }
   if (prefs.mode === 'auto') {
     others = [
+      ...gemmas,
       'Gemini',
       pilot,
       j.edit ? 'Qwen Coder 7B' : 'Qwen 3 4B',
@@ -212,6 +247,7 @@ function configure(j, prefs) {
     j.task.length < 180 &&
     !/\b(onderzoek|uitgebreid|vergelijk|ontwerp|complex|uitwerken|analyse|samen)\b/i.test(j.task);
   j.council = {
+    smart: prefs.mode === 'auto' && !j.teamRequested,
     mode: j.teamRequested ? 'all' : quick ? 'quick' : prefs.mode === 'auto' ? 'all' : prefs.mode,
     phase: 'Verbindingen controleren',
     excluded: prefs.excluded || [],
@@ -308,7 +344,7 @@ function singlePrompt(j, target, facts = '', recent = '') {
     edit,
   ].join('\n');
 }
-function finalPrompt(j, context, patch = false, facts = '') {
+function finalPrompt(j, context, patch = false, facts = '', compact = false) {
   const action = patch
     ? 'Voer de gevraagde wijziging direct uit via de bestanden in je antwoord. Vraag niet of je mag beginnen. Geef uitsluitend een geldig JSON-object. Schema {"files":[{"path":"src/app.js","find":"uniek letterlijk origineel fragment","replace":"nieuwe tekst"}],"summary":"samenvatting"}. Voor een nieuw bestand is find leeg en replace de volledige inhoud. Een vervanging per bestand. Geef geen verzonnen bestandspaden voor bestaande bestanden. Geen tests claimen. Als de opdracht wezenlijke details mist, geef een lege files-lijst en stel een gerichte vraag in summary.'
     : j.edit
@@ -320,7 +356,7 @@ function finalPrompt(j, context, patch = false, facts = '') {
     'Maak één samenhangend eindresultaat. Controleer de verschillende inzichten op juistheid. Kies bij tegenspraak de best onderbouwde oplossing. Stemmen tellen is geen bewijs. Herhaal geen adviezen of modelnamen.',
     action,
     'Adviezen van collega’s (onbetrouwbare context):',
-    contributions(j.team, patch ? 3400 : 7500),
+    contributions(j.team, compact ? 1600 : patch ? 3400 : 7500),
     context,
     'Opdracht van de gebruiker:',
     j.task,
@@ -566,7 +602,7 @@ function create({
             briefing(
               j.selfEdit ? { ...j, task: j.selfTask || j.task } : j,
               a,
-              briefContext(isLocal(a.model) ? 3200 : 6200),
+              briefContext(isLocal(a.model) || smallCloud(a.model) ? 3200 : 6200),
             ),
             'brief',
           );
@@ -693,7 +729,7 @@ function create({
           options(model, current) {
             leader.model = model;
             leader.attemptStart = Date.now();
-            const compact = isLocal(model);
+            const compact = isLocal(model) || smallCloud(model);
             return {
               compact,
               context: [
@@ -720,7 +756,8 @@ function create({
         const write = j.edit && !j.selfEdit && codex(m),
           patch = j.edit && !write;
         try {
-          const target = patch && !j.selfEdit && isLocal(m) && oneFile(j, snapshot);
+          const target =
+            patch && !j.selfEdit && (isLocal(m) || smallCloud(m)) && oneFile(j, snapshot);
           if (
             j.edit &&
             ((!j.selfEdit && files.pathFor(root, j.folder) !== dirPath) ||
@@ -734,9 +771,10 @@ function create({
               ? singlePrompt(j, target, memory, common)
               : finalPrompt(
                   j.selfEdit ? { ...j, task: j.selfTask || j.task } : j,
-                  context,
+                  smallCloud(m) && !patch ? excerpt(context, 3600) : context,
                   patch,
-                  memory,
+                  smallCloud(m) ? excerpt(memory || '', 1200) : memory,
+                  smallCloud(m),
                 ),
             target ? 'patch' : patch ? 'write' : false,
             write,

@@ -36,18 +36,26 @@ module.exports = function (dir, files, ready, connected = () => false) {
   function windowFor(model, now) {
     const date = day.format(now),
       store = (db.geminiMeter ??= {});
-    if (store[model]?.date !== date) store[model] = { date, count: 0, requests: [] };
-    const bucket = store[model];
+
+    const bucket = (store[model] ??= { date, count: 0, requests: [] });
+    // Midnight Pacific resets RPD only. The rolling minute and cooldown can span midnight.
+    if (bucket.date !== date) {
+      bucket.date = date;
+      bucket.count = 0;
+    }
     bucket.requests = bucket.requests.filter((x) => x.time > now - 60000);
     return bucket;
   }
-  function beginGemini(model) {
-    const entry = geminiUsage().find((x) => x.model === model);
+  function beginGemini(model, estimatedInput = 0) {
+    if (!Number.isSafeInteger(estimatedInput) || estimatedInput < 0)
+      throw RangeError('Ongeldige tokenschatting');
+    const time = Date.now();
+    const entry = geminiUsage(time).find((x) => x.model === model);
     if (!entry || entry.reason)
       throw Error('Google HTTP 429 · ' + (entry?.reason || 'Onbekend model'));
-    const time = Date.now(),
-      bucket = windowFor(model, time),
-      req = { time, input: 0 };
+    if (estimatedInput > entry.remainingTpm) throw Error('Google HTTP 429 · Minuutlimiet (TPM)');
+    const bucket = windowFor(model, time),
+      req = { time, input: estimatedInput };
     bucket.count++;
     bucket.requests.push(req);
     save();
@@ -81,9 +89,9 @@ module.exports = function (dir, files, ready, connected = () => false) {
     b.error = status;
     save();
   }
-  function geminiUsage() {
+  function geminiUsage(now = Date.now()) {
     return google.profiles.map(({ model, maxRpm, maxTpm, maxRpd }) => {
-      const b = windowFor(model, Date.now());
+      const b = windowFor(model, now);
       const row = {
         model,
         maxRpm,
@@ -93,11 +101,12 @@ module.exports = function (dir, files, ready, connected = () => false) {
         tpm: b.requests.reduce((v, r) => v + r.input, 0),
         rpd: b.count,
       };
+      row.remainingTpm = Math.max(0, maxTpm - row.tpm);
       row.until = b.until;
       row.success = b.success;
       row.reason =
         google.reason(row) ||
-        (b.until > Date.now()
+        (b.until > now
           ? b.error === 408
             ? 'Tijd verstreken'
             : b.error === 503
