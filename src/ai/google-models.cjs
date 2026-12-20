@@ -7,6 +7,8 @@ const profiles = [
   ['Gemini 3.8 Flash', 'gemini-3.8-flash', 5, 250000, 20],
   ['Gemini 3.6 Flash', 'gemini-3.6-flash', 5, 250000, 20],
   ['Gemini 3 Flash Preview', 'gemini-3-flash-preview', 5, 250000, 20],
+  ['Gemini Helium', 'gemini-helium', 5, 250000, 20],
+  ['Gemini 2.5 Flash-Lite', 'gemini-2.5-flash-lite', 5, 250000, 20],
   ['Gemma 4 26B · Google', 'gemma-4-26b-a4b-it', 30, 16000, 14400],
   ['Gemma 4 31B · Google', 'gemma-4-31b-it', 30, 16000, 14400],
 ].map(([model, id, maxRpm, maxTpm, maxRpd]) => ({ model, id, maxRpm, maxTpm, maxRpd }));

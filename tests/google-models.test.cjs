@@ -22,8 +22,8 @@ test('Alleen geschikte, door de sleutel getoonde modellen met een positief profi
   }));
   entries.push({ name: 'models/gemini-4-neon', supportedGenerationMethods: ['generateContent'] });
   assert.deepEqual(google.available(entries), google.names);
-  assert.equal(google.names.length, 8);
-  assert.ok(!google.names.includes('Gemini 2.5 Flash-Lite'));
+  assert.equal(google.names.length, 10);
+  assert.ok(!google.names.includes('Gemini 4 Neon'));
   entries[0].supportedGenerationMethods = ['embedContent'];
   assert.ok(!google.available(entries).includes('Gemini'));
   assert.equal(google.vision('Gemini 4 Hydrogen'), true);
@@ -58,7 +58,7 @@ test('Een echte modelnaam per aanvraag en geen verborgen redeneertekst in het ei
     });
     assert.equal(answer, 'Groen');
   }
-  assert.equal(counters.report().tokens, 56);
+  assert.equal(counters.report().tokens, 7 * google.profiles.length);
   assert.ok(counters.geminiUsage().every((x) => x.rpm === 1 && x.rpd === 1 && x.tpm === 2));
 });
 test('Een model met minuutlimiet of 429 stopt, andere Google-modellen blijven beschikbaar', async (t) => {
@@ -86,7 +86,7 @@ test('Een model met minuutlimiet of 429 stopt, andere Google-modellen blijven be
     gemini: { models: google.names, status: 'Gekoppeld' },
     googleUsage: counters.geminiUsage(),
   });
-  assert.equal(r.models.length, 6);
+  assert.equal(r.models.length, google.names.length - 2);
   assert.ok(!r.models.includes(q) && !r.models.includes(m) && r.models.includes('Gemini'));
   assert.equal(google.reason({ rpd: 20, maxRpd: 20 }), 'Daglimiet');
 });
