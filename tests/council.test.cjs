@@ -372,3 +372,117 @@ test('Eco kiest één antwoord voor een begroeting, respecteert expliciete teams
     false,
   );
 });
+
+test('Zonder Codex herstelt de schrijver JSON en een mislukte echte projecttest vóór opslag', async (t) => {
+  const prompts = [],
+    modelsUsed = [];
+  const original = 'module.exports = x => x;';
+  const { j, c, project } = make(
+    t,
+    async (m, p, s, d, ro, plan, a) => {
+      modelsUsed.push(m);
+      if (a.stage === 1) return 'Controleer de berekening.';
+      prompts.push(p);
+      if (prompts.length === 1) return 'geen JSON';
+      assert.equal(fs.readFileSync(path.join(project, 'som.cjs'), 'utf8'), original);
+      const patch = { find: '=> x;', replace: prompts.length === 2 ? '=> x + 1;' : '=> x + 2;' };
+      return 'Hier is de wijziging:\n' + JSON.stringify({ files: [{ path: 'som.cjs', ...patch }] });
+    },
+    { edit: true, withoutCodex: true, task: 'Wijzig som.cjs zodat er twee bij komen.' },
+  );
+  fs.writeFileSync(path.join(project, 'som.cjs'), original);
+  fs.writeFileSync(
+    path.join(project, 'som.test.cjs'),
+    "require('node:test')('som',()=>require('node:assert').equal(require('./som.cjs')(1),3))",
+  );
+  await c.run(j);
+  assert.equal(j.state, 'Klaar', j.team.at(-1).error);
+  assert.equal(prompts.length, 3);
+  assert.match(prompts[1], /Ongeldig JSON/);
+  assert.match(prompts[2], /Projecttest mislukt/);
+  assert.ok(!modelsUsed.some((m) => m.startsWith('gpt-')));
+  assert.match(j.council.verification, /1 Node-tests geslaagd/);
+  assert.equal(
+    fs.readFileSync(path.join(project, 'som.cjs'), 'utf8'),
+    'module.exports = x => x + 2;',
+  );
+});
+test('Herhaalde foute voorstellen stoppen zonder de bron te overschrijven', async (t) => {
+  let n = 0;
+  const { j, c, project } = make(
+    t,
+    async (m, p, s, d, ro, plan, a) => {
+      if (a.stage === 1) return 'advies';
+      n++;
+      return JSON.stringify({ files: [{ path: 'app.js', find: '1', replace: '(;;' }] });
+    },
+    { edit: true, withoutCodex: true, task: 'Wijzig app.js' },
+  );
+  fs.writeFileSync(path.join(project, 'app.js'), 'const x=1;');
+  await c.run(j);
+  assert.equal(j.state, 'Fout');
+  assert.equal(n, 3);
+  assert.match(j.team.at(-1).error, /syntaxis/);
+  assert.equal(fs.readFileSync(path.join(project, 'app.js'), 'utf8'), 'const x=1;');
+});
+test('Losse chat kan in eigen werkmap met één model herstellen en bewaart de scope', async (t) => {
+  const chat = require('../src/chat/chat.cjs');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'los-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const root = {
+    id: require('node:crypto').randomUUID(),
+    standalone: true,
+    task: '',
+    state: 'Klaar',
+  };
+  const task = 'Maak kleur.js';
+  assert.throws(() => chat.follow([root], root.id, task, true, base));
+  assert.equal(chat.follow([root], root.id, 'Vraag', false, base).project, undefined);
+  const next = chat.follow([root], root.id, task, true, base, true);
+  assert.equal(next.project, path.join(base, 'Projecten', root.id));
+  let count = 0;
+  const { j, c } = make(
+    t,
+    async (m, p, s, d, ro, plan, a) => {
+      if (a.stage === 1) return 'advies';
+      return ++count === 1 ? 'ongeldig' : JSON.stringify({ find: '', replace: 'const x=2;' });
+    },
+    { standalone: true, task, edit: true, withoutCodex: true, preferred: 'Qwen 3 4B' },
+  );
+  j.council.mode = 'one';
+  await c.run(j);
+  assert.equal(j.state, 'Klaar', j.team.at(-1).error);
+  assert.equal(count, 2);
+});
+
+test('Ingetrokken toegang tijdens schrijven voorkomt opslag', async (t) => {
+  const { j, c, prefs, project } = make(
+    t,
+    async (m, p, s, d, ro, plan, a) => {
+      if (a.stage === 1) return 'advies';
+      prefs.set(j.rootId, { access: 'read' });
+      return JSON.stringify({ files: [{ path: 'app.js', find: '', replace: 'const a=1;' }] });
+    },
+    { edit: true, withoutCodex: true, task: 'Maak app.js' },
+  );
+  await c.run(j);
+  assert.equal(j.state, 'Fout');
+  assert.match(j.team.at(-1).error, /toegang veranderd/);
+  assert.equal(fs.existsSync(path.join(project, 'app.js')), false);
+});
+test('Geen tests, annulering en verwijderde testdekking worden niet als geslaagde tests gemeld', async (t) => {
+  const { verify } = require('../src/projects/project-recovery.cjs');
+  const { project } = make(t, async () => {});
+  const ctrl = new AbortController();
+  const patch = [{ name: 'a.txt', text: 'Hallo', hash: null }];
+  assert.match(await verify(project, patch, ctrl.signal), /niet automatisch bevestigd/);
+  const file = 'a.test.js';
+  fs.writeFileSync(path.join(project, file), "require('node:test')('test',()=>{})");
+  const current = require('../src/projects/project-files.cjs').read(project, file);
+  await assert.rejects(
+    verify(project, [{ ...current, text: '// uitgeschakeld' }], ctrl.signal),
+    /intact/,
+  );
+  ctrl.abort();
+  await assert.rejects(verify(project, patch, ctrl.signal), /abort/i);
+});

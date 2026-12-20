@@ -469,7 +469,7 @@ function singlePrompt(j, target, facts = '', recent = '') {
 }
 function finalPrompt(j, context, patch = false, facts = '', compact = false) {
   const action = patch
-    ? 'Voer de gevraagde wijziging direct uit via de bestanden in je antwoord. Vraag niet of je mag beginnen. Geef uitsluitend een geldig JSON-object. Schema {"files":[{"path":"src/app.js","find":"uniek letterlijk origineel fragment","replace":"nieuwe tekst"}],"summary":"samenvatting"}. Voor een nieuw bestand is find leeg en replace de volledige inhoud. Een vervanging per bestand. Geef geen verzonnen bestandspaden voor bestaande bestanden. Geen tests claimen. Als de opdracht wezenlijke details mist, geef een lege files-lijst en stel een gerichte vraag in summary.'
+    ? 'Voer de gevraagde wijziging direct uit via de bestanden in je antwoord. Vraag niet of je mag beginnen. Geef uitsluitend een geldig JSON-object. Schema {"files":[{"path":"src/app.js","find":"uniek letterlijk origineel fragment","replace":"nieuwe tekst"}],"summary":"samenvatting"}. Voor een nieuw bestand is find leeg en replace de volledige inhoud. Een vervanging per bestand. Geef geen verzonnen bestandspaden voor bestaande bestanden. Lever voor testbare nieuwe JavaScript-logica zo mogelijk een passende .test.cjs met node:test en node:assert. Laat bestaande tests intact. Geen tests claimen. Als de opdracht wezenlijke details mist, geef een lege files-lijst en stel een gerichte vraag in summary.'
     : j.edit
       ? 'Je bent de enige uitvoerder met schrijftoegang. Voer de concrete opdracht nu uit in deze werkmap. Werk zelfstandig verder tot de opdracht is uitgevoerd en gecontroleerd of een echt obstakel overblijft. Vraag niet of je mag beginnen. Lever geen plan in plaats van de wijziging. Inspecteer de actuele code, volg lokale projectafspraken, voer gerichte tests uit, herstel fouten en geef de oplevering. Vraag bij een onduidelijk doel eerst om verduidelijking. Geen wijzigingen buiten het project, geen systeemwijzigingen, externe publicaties of geheimen. Meld eerlijk welke bestanden en tests je hebt gecontroleerd.'
       : 'Beantwoord de gebruiker direct. Geen tools of bestandswijzigingen. Respecteer de gevraagde lengte.';
@@ -661,11 +661,7 @@ function create({
         }
       }
       ask = checked(j);
-      if (
-        j.selfEdit &&
-        ((j.selfTask || j.task).length > 1100 ||
-          require('../projects/self-plan.cjs').split(j.selfTask || j.task).length > 1)
-      ) {
+      if (j.selfEdit) {
         const leader = j.team.at(-1);
         j.team = [leader];
         c.withoutCodex = !!j.withoutCodex;
@@ -892,41 +888,43 @@ function create({
         });
         if (!live()) return;
       }
-      for (const m of studio ? [] : choices) {
+      const recovery = require('../projects/project-recovery.cjs');
+      const repair = recovery.session();
+      const queue = studio ? [] : choices.slice();
+      const attempts = new Map();
+      const canWrite = () => {
+        const access = fleet.prefs.read(root).access;
+        return access !== 'read' && (access !== 'ask' || j.approved) &&
+          files.pathFor(root, j.folder) === dirPath;
+      };
+      for (const m of queue) {
         if (ctrl.signal.aborted) return;
         if (!eligible(m)) continue;
+        if (j.edit && !canWrite()) throw Error('Bestandstoegang veranderd.');
         leader.model = m;
         leader.attemptStart = Date.now();
         save();
-        const write = j.edit && !j.selfEdit && codex(m),
+        const write = j.edit && codex(m),
           patch = j.edit && !write;
+        let proposal;
+        const target = patch && (isLocal(m) || smallCloud(m)) && oneFile(j, snapshot);
         try {
-          const target =
-            patch && !j.selfEdit && (isLocal(m) || smallCloud(m)) && oneFile(j, snapshot);
-          if (
-            j.edit &&
-            ((!j.selfEdit && files.pathFor(root, j.folder) !== dirPath) ||
-              fleet.prefs.read(root).access === 'read')
-          )
-            throw Error('Bestandstoegang veranderd.');
           const before = write ? source.revision(dirPath) : null;
-          const raw = await invoke(
+          const prompt = target
+            ? singlePrompt(j, target, memory, common)
+            : finalPrompt(
+                j,
+                c.eco?.compact ? excerpt(context,2400) : smallCloud(m) && !patch ? excerpt(context, 3600) : context,
+                patch,
+                smallCloud(m) || c.eco?.compact ? excerpt(memory || '', 1200) : memory,
+                smallCloud(m) || c.eco?.compact,
+              );
+          const text = await invoke(
             leader,
-            target
-              ? singlePrompt(j, target, memory, common)
-              : finalPrompt(
-                  j.selfEdit ? { ...j, task: j.selfTask || j.task } : j,
-                  c.eco?.compact ? excerpt(context,2400) : smallCloud(m) && !patch ? excerpt(context, 3600) : context,
-                  patch,
-                  smallCloud(m) || c.eco?.compact ? excerpt(memory || '', 1200) : memory,
-                  smallCloud(m) || c.eco?.compact,
-                ),
+            prompt + (patch ? repair.feedback(target) : ''),
             target ? 'patch' : patch ? 'write' : false,
             write,
           );
-          const text = target
-            ? JSON.stringify({ files: [{ ...JSON.parse(raw), path: target.name }] })
-            : raw;
           if (ctrl.signal.aborted) return;
           if (write) {
             applying = true;
@@ -946,42 +944,48 @@ function create({
             c.changed = changed.slice(0, 100);
             answer = text;
           } else if (patch) {
-            const body = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-            if (
-              Array.isArray(body.files) &&
-              body.files.length === 0 &&
-              typeof body.summary === 'string' &&
-              body.summary.includes('?')
-            ) {
-              throw Error('Geen wijziging geleverd. Geef een concreet bestandsvoorstel.');
-            }
-            const changes = source.unpack(text, snapshot);
-            if (
-              (!j.selfEdit && files.pathFor(root, j.folder) !== dirPath) ||
-              fleet.prefs.read(root).access === 'read'
-            )
-              throw Error('Bestandstoegang veranderd.');
+            if (!canWrite()) throw Object.assign(Error('Bestandstoegang veranderd.'), { stop: true });
+            proposal = text;
+            const changes = recovery.parse(text, target, snapshot);
+            c.phase = 'Wijziging en projecttests controleren op kopie';
+            save();
+            const beforeCheck = source.revision(dirPath);
+            const report = await recovery.verify(dirPath, changes, ctrl.signal);
+            if (!live()) return;
+            applying = true;
+            if (source.differences(beforeCheck, source.revision(dirPath)).length)
+              throw Error('Project gewijzigd tijdens het testen. Niets overschreven.');
+            if (!canWrite()) throw Error('Bestandstoegang veranderd.');
             c.phase = 'Bestanden opslaan en teruglezen';
             save();
-            const options={ root: dirPath, dir, id: root, files: changes };
-            const result = j.selfEdit ? require('../projects/self-edit.cjs').applyAuthorized(options,snapshot,fleet.prefs.read(root).access,j.approved) : source.apply(options);
+            const result = source.apply({ root: dirPath, dir, id: root, files: changes });
+            c.verification = report;
             c.changed = result.changed;
             answer =
               'Opgeslagen in ' +
               result.changed.join(', ') +
               '.' +
               (result.backup ? ' De vorige versie staat in je lokale back-ups.' : '') +
-              '\n\nDe bestandscontrole is uitgevoerd. Er zijn geen projecttests gestart.';
+              '\n\n' + report;
           } else answer = text;
           break;
         } catch (e) {
           if (ctrl.signal.aborted) return;
-          if (applying) throw e;
+          if (applying || (e.stop && !proposal)) throw e;
+          const retry = proposal && repair.reject(e, proposal);
           leader.attempts.push({
             model: m,
-            reason: failure(e),
+            reason: proposal ? repair.reason : failure(e),
             ms: Date.now() - leader.attemptStart,
           });
+          if (proposal) {
+            if (!retry) break;
+            c.phase = 'Herstellen · ' + repair.reason;
+            const count = (attempts.get(m) || 0) + 1;
+            attempts.set(m, count);
+            if (count < 4) queue.push(m);
+            save();
+          }
           if (
             write &&
             !/usage limit|rate.limit.exceeded|quota.exceeded|spend.limit|geen actuele|codex-reserve|stap nog niet gestart|not logged in|unknown model|unsupported model/i.test(
@@ -1001,7 +1005,7 @@ function create({
       if (!answer)
         throw Error(
           j.edit
-            ? 'Geen model leverde een veilige, toepasbare wijziging. Kies het doelbestand of maak de opdracht concreter.'
+            ? 'Geen wijziging opgeslagen. ' + (repair.reason || leader.attempts.at(-1)?.reason || 'Geen beschikbare schrijver.')
             : 'Geen model kon een eindantwoord geven. Controleer AI-netwerk en hervat de opdracht.',
         );
       leader.result = answer;

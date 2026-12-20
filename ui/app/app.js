@@ -1917,7 +1917,10 @@ function selfRequest(text) {
 }
 function wantsChanges(text) {
   const mode = $('#chatIntent').value;
-  if (!job()?.project || job().standalone || mode === 'ask') return false;
+  if (mode === 'ask') return false;
+  if (job()?.standalone && !job().project)
+    return mode === 'edit' || (window.projectEdit(text) && /(?:\.[a-z0-9]{1,6}|\b(?:website|webapp|app|script|programma|webpagina|game|bestand))\b/i.test(text));
+  if (!job()?.project) return false;
   return mode === 'edit' || window.projectEdit(text);
 }
 $('#chatIntent').onchange = () => {
@@ -1935,9 +1938,9 @@ function hint() {
   $('#help').textContent = selfRequest($('#message').value)
     ? 'Universe zelf · via je AI-team'
     : wantsChanges($('#message').value)
-      ? 'Universe kan bestanden in dit project wijzigen.'
+      ? (job()?.standalone ? 'Universe werkt in de eigen map van deze chat.' : 'Universe kan bestanden in dit project wijzigen.')
       : job()?.standalone
-        ? 'Typ /universe met je opdracht om Universe zelf aan te passen.'
+        ? 'Bewerken gebruikt een eigen chatmap. Met /universe pas je Universe aan.'
         : 'Enter verstuurt · Shift + Enter voor nieuwe regel';
 }
 let voice = null;
@@ -2206,8 +2209,9 @@ function chatRender() {
 
   window.projectDesk?.controls(r);
   const standalone = !!rootJob(r)?.standalone;
-  $('#chatIntent').hidden = standalone;
-  if (standalone) $('#chatIntent').value = 'ask';
+  $('#chatIntent').hidden = false;
+  $('#chatIntent option[value="self"]').hidden = standalone;
+  if (standalone && $('#chatIntent').value === 'self') $('#chatIntent').value = 'auto';
   $('#dialog').setAttribute('aria-label', standalone ? 'Losse chat' : 'Projectgesprek');
   $('#threadName').textContent = projectName(r);
   $('#threadState').textContent = j.empty ? 'Nieuw' : j.state;
