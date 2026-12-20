@@ -816,7 +816,7 @@ async function learningAction({ key, limit, auto, items, codexOnce, id }) {
     if (
       !state.running ||
       !id ||
-      !state.rounds?.some((r) => r.id === id && r.end > Date.now() && !r.withoutCodex)
+      !state.rounds?.some((r) => r.id === id && (r.end === null || r.end > Date.now()) && !r.withoutCodex)
     )
       throw Error('Deze ronde is afgelopen.');
     researchers.allow(id, codexOnce);
@@ -829,6 +829,7 @@ async function learningAction({ key, limit, auto, items, codexOnce, id }) {
     limit,
     auto,
     design: items?.design,
+    continuous: items?.continuous,
     topics: items?.topics,
     withoutCodex: items?.withoutCodex,
   });

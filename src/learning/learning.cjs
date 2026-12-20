@@ -470,7 +470,11 @@ function create(
           const area = order[data.turn++ % order.length];
           if (batch.some((s) => s.area === area)) continue;
           const item = catalog.find(
-            (s) => s.area === area && (!data.seen[s.key] || now() - data.seen[s.key] > 86400000),
+            (s) => s.area === area &&
+              !(data.seen[s.key] >= status.start) &&
+              !(Array.isArray(data.failed) && data.failed.includes(s.key)) &&
+              !(data.failed instanceof Set && data.failed.has(s.key)) &&
+              (!data.seen[s.key] || now() - data.seen[s.key] > 86400000),
           );
           if (item) batch.push(item);
         }
@@ -494,9 +498,9 @@ function create(
         }
         for (const src of tasks.slice(0, maxItems)) {
           if (appsPaused && src.area === 'Appcode') continue;
-          if (signal.aborted || now() >= status.end) return;
+          if (signal.aborted || (status.end !== null && now() >= status.end)) return;
           if (more) await require('node:timers/promises').setTimeout(1200, null, { signal });
-          if (signal.aborted || now() >= status.end) return;
+          if (signal.aborted || (status.end !== null && now() >= status.end)) return;
           const web = src.area === 'Webdesign';
           status.phase = web ? 'Desktop en mobiel vergelijken' : 'Appstijl onderzoeken';
           status.current = [src.title];
@@ -518,7 +522,7 @@ function create(
                   : 'geen betrouwbare stijlmeting'),
             );
           }
-          if (signal.aborted || now() >= status.end) return;
+          if (signal.aborted || (status.end !== null && now() >= status.end)) return;
           const next = structuredClone(data);
           next.seen[src.key] = now();
           status.checked++;
@@ -586,12 +590,20 @@ function create(
             event('Stijlonderzoek onderbroken');
           }
         }
-        while (!signal.aborted && now() < status.end) {
+        while (!signal.aborted && (status.end === null || now() < status.end)) {
           let batch = queue ? queue.splice(0, 4) : nextRound();
           if (!batch.length && !queue) {
             status.phase = 'Nieuwe programmeerdocumentatie zoeken';
             const recent = Object.keys(data.seen).filter((k) => now() - data.seen[k] < 86400000);
-            const more = await expand(catalog, recent, signal);
+            let more;
+            try {
+              more = await expand(catalog, recent, signal);
+            } catch (error) {
+              if (!round.continuous || signal.aborted) throw error;
+              status.phase = 'Bronnen tijdelijk onbereikbaar · over een minuut opnieuw proberen';
+              await require('node:timers/promises').setTimeout(60000, null, { signal });
+              continue;
+            }
             signal.throwIfAborted();
             queue = more.queue;
             expanded = true;
@@ -635,13 +647,20 @@ function create(
             }
           }
           if (!batch.length) {
-            if (design && !signal.aborted && now() < status.end) {
+            if (design && !signal.aborted && (status.end === null || now() < status.end)) {
               status.phase = 'Volgende websites en apps onderzoeken';
               try {
                 await inspectDesign(signal, true);
               } catch {
                 event('Stijlonderzoek onderbroken');
               }
+            }
+            if (round.continuous) {
+              status.phase = 'Geen nieuwe bronnen · over vijf minuten opnieuw zoeken';
+              await require('node:timers/promises').setTimeout(300000, null, { signal });
+              designSources = undefined;
+              queue = undefined;
+              continue;
             }
             status.phase = status.checked
               ? 'Ronde voltooid · geen nieuwe bronnen meer in deze selectie'
@@ -663,7 +682,7 @@ function create(
               });
             }
           }
-          if (signal.aborted || now() >= status.end) return;
+          if (signal.aborted || (status.end !== null && now() >= status.end)) return;
           const failedKeys = new Set(
             Array.isArray(data.failed) || data.failed instanceof Set ? data.failed : [],
           );
@@ -691,14 +710,14 @@ function create(
               }
             }),
           );
-          if (signal.aborted || now() >= status.end) return;
+          if (signal.aborted || (status.end !== null && now() >= status.end)) return;
           const readable = inputs.filter((x) => x.summary);
           const decisions = review && readable.length ? await review(readable, signal, status) : [];
           const valid=readable.filter(({src})=>{
             const votes=decisions.filter(x=>x.key===src.key);
             return !votes.length||votes.filter(x=>x.keep).length>votes.length/2;
           });
-          if (signal.aborted || now() >= status.end) return;
+          if (signal.aborted || (status.end !== null && now() >= status.end)) return;
           const next = structuredClone(data);
           const matchedTopics = round.topics?.length ? round.topics : ['Algemeen'];
           const repeats = batch.filter((s,i)=>s.key && batch.findIndex(x=>x.key===s.key)!==i).length;
@@ -787,7 +806,7 @@ function create(
             )
               next.rules.push(src.key);
           }
-          if (signal.aborted || now() >= status.end) return;
+          if (signal.aborted || (status.end !== null && now() >= status.end)) return;
           save(next);
           status.phase = 'Onderzoeken en toetsen';
           await require('node:timers/promises').setTimeout(1200, null, { signal });
@@ -807,7 +826,7 @@ function create(
           updated = 0,
           reviews = 0,
         } = round;
-        const remaining = end - now();
+        const remaining = end === null ? Infinity : end - now();
         status = {
           id,
           start,
@@ -826,7 +845,7 @@ function create(
           resumed,
           evaluation: round.evaluation || null,
         };
-        if (resumed) event('Ronde hervat tot de oorspronkelijke eindtijd.');
+        if (resumed) event(end === null ? 'Doorlopend leren hervat.' : 'Ronde hervat tot de oorspronkelijke eindtijd.');
         if (remaining <= 0) {
           status.phase = 'Eindtijd bereikt';
           session.persist(round, status, 'timeout');
@@ -835,7 +854,7 @@ function create(
         session.persist(round, status);
         const controller = (ctrl = new AbortController());
         let reason = 'finished';
-        const timer = setTimeout(() => controller.abort(), remaining);
+        const timer = end === null ? null : setTimeout(() => controller.abort(), remaining);
         run(controller.signal, round.auto, round.design)
           .catch(() => {
             if (!controller.signal.aborted) {
@@ -846,7 +865,7 @@ function create(
           .finally(() => {
             clearTimeout(timer);
             finish(id);
-            if (now() >= end) {
+            if (end !== null && now() >= end) {
               status.phase = 'Eindtijd bereikt';
               reason = 'timeout';
             } else if (controller.signal.aborted) {
@@ -876,7 +895,7 @@ function create(
           return;
         }
         if (!stored) return;
-        if (stored.reason === 'active' && stored.end > now() && fs.existsSync(bak))
+        if (stored.reason === 'active' && (stored.end === null || stored.end > now()) && fs.existsSync(bak))
           return begin(stored, true);
         const { id, start, end, checked, added, updated, failed, reviews } = stored;
         const done = {
@@ -898,12 +917,12 @@ function create(
           withoutCodex: stored.withoutCodex === true,
           attempts: { ...stored.attempts },
           phase:
-            done[stored.reason] || (end <= now() ? 'Eindtijd bereikt' : 'Herstelpunt ontbreekt'),
+            done[stored.reason] || (end !== null && end <= now() ? 'Eindtijd bereikt' : 'Herstelpunt ontbreekt'),
         });
         if (stored.reason === 'active')
-          session.persist(stored, status, end <= now() ? 'timeout' : 'error');
+          session.persist(stored, status, end !== null && end <= now() ? 'timeout' : 'error');
       }
-      function action({ key, limit, auto, design, topics, withoutCodex, join, ticket }) {
+      function action({ key, limit, auto, design, topics, withoutCodex, join, ticket, continuous }) {
         if (key === 'status') return researchState();
         if (key === 'stop') {
           if (ctrl) {
@@ -946,7 +965,7 @@ function create(
           throw Error('Controleer de kennisbank en kies 1 tot 120 minuten.');
         if (withoutCodex !== undefined && typeof withoutCodex !== 'boolean')
           throw Error('Controleer de keuze voor Codex.');
-        const next = session.make(limit, auto, design, withoutCodex);
+        const next = session.make(limit, auto, design, withoutCodex, continuous === true);
         next.topics = focus.parse(topics);
         if (ticket) next.id = ticket;
         if (join) return begin(next);
