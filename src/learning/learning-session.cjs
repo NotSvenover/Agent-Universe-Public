@@ -13,12 +13,13 @@ function create(dir, now, slot = 0) {
     fs.writeFileSync(file + '.tmp', JSON.stringify(value), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   }
-  function make(limit, auto, design, withoutCodex = false) {
+  function make(limit, auto, design, withoutCodex = false, continuous = false) {
     const start = now();
     return {
       id: randomUUID(),
       start,
-      end: start + limit * MIN,
+      end: continuous ? null : start + limit * MIN,
+      ...(continuous ? { continuous: true } : {}),
       auto: auto === true,
       design: design === true,
       withoutCodex: withoutCodex === true,
@@ -40,6 +41,7 @@ function create(dir, now, slot = 0) {
       failed,
       reviews,
     };
+    if (round.continuous) marker.continuous = true;
     marker.withoutCodex = round.withoutCodex === true;
     marker.attempts = status.attempts || {};
     if (reason === 'active' && round.topics?.length) marker.topics = round.topics;
@@ -52,9 +54,11 @@ function create(dir, now, slot = 0) {
       !value ||
       !/^[a-f0-9-]{36}$/.test(value.id) ||
       !Number.isSafeInteger(value.start) ||
-      !Number.isSafeInteger(value.end) ||
-      value.end - value.start < MIN ||
-      value.end - value.start > 120 * MIN ||
+      (value.continuous === true
+        ? value.end !== null
+        : !Number.isSafeInteger(value.end) ||
+          value.end - value.start < MIN ||
+          value.end - value.start > 120 * MIN) ||
       value.start > now() ||
       typeof value.auto !== 'boolean' ||
       typeof value.design !== 'boolean' ||
@@ -92,7 +96,7 @@ function resumeCheckpoint(active, stopped, now = Date.now()) {
   if (
     active.reason !== 'active' ||
     stopped.reason !== 'stopped' ||
-    active.end <= now ||
+    (active.end !== null && active.end <= now) ||
     ['id', 'start', 'end', 'withoutCodex', 'auto', 'design'].some(
       (k) => active[k] !== stopped[k],
     ) ||

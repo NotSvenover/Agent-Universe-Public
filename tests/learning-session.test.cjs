@@ -201,3 +201,38 @@ test('Expliciete overdracht behoudt onderwerpen, modelkeuze en laatste voortgang
     assert.throws(() => resumeCheckpoint(active, { ...stopped, ...change }, 100));
   assert.throws(() => resumeCheckpoint(active, stopped, 500));
 });
+
+test('Doorlopend leren overleeft de tijdgrens en herstart, handmatig stoppen blijft definitief', async (t) => {
+  let time = Date.now();
+  const dir = folder(t),
+    copy = folder(t),
+    options = { now: () => time, read };
+  const first = create(dir, options);
+  const started = first.action({ key: 'start', limit: 120, continuous: true, withoutCodex: true });
+  try {
+    await tick();
+    assert.equal(started.end, null);
+    fs.cpSync(dir, copy, { recursive: true });
+  } finally {
+    first.action({ key: 'stop' });
+    await tick();
+  }
+  time += 4 * 3600000;
+  const next = create(copy, options);
+  next.resume();
+  try {
+    await tick();
+    const live = next.state();
+    assert.equal(live.running, true);
+    assert.equal(live.id, started.id);
+    assert.equal(live.end, null);
+    assert.equal(live.withoutCodex, true);
+    assert.ok(live.checked > 0);
+  } finally {
+    next.action({ key: 'stop' });
+    await tick();
+  }
+  const stopped = create(copy, options);
+  stopped.resume();
+  assert.equal(stopped.state().running, false);
+});

@@ -18,7 +18,7 @@ function pool(dir, now, worker, changed) {
     const running = live();
     const rounds = running.map(describe);
     const main = (running[0] || last).state();
-    const states = running.map((s, i) => i === 0 ? main : s.state());
+    const states = running.map((s, i) => (i === 0 ? main : s.state()));
     const distinct = (key) => {
       const set = new Set();
       for (let i = 0; i < states.length; i++) {
@@ -37,7 +37,8 @@ function pool(dir, now, worker, changed) {
       ...main,
       capacity: sessions.length,
       rounds,
-      waiting: waiting.map(({ ticket: id, topics, limit, withoutCodex }) => ({
+      waiting: waiting.map(({ ticket: id, topics, limit, withoutCodex, continuous }) => ({
+        continuous,
         id,
         topics,
         limit,
@@ -58,6 +59,7 @@ function pool(dir, now, worker, changed) {
   }
   function normalize(x) {
     if (
+      (x.continuous !== undefined && typeof x.continuous !== 'boolean') ||
       !Number.isInteger(x.limit) ||
       x.limit < 1 ||
       x.limit > 120 ||
@@ -66,6 +68,7 @@ function pool(dir, now, worker, changed) {
       throw Error('Controleer de duur en modelkeuze.');
     return {
       limit: x.limit,
+      ...(x.continuous ? { continuous: true } : {}),
       auto: x.auto === true,
       design: x.design === true,
       topics: parse(x.topics ?? x.subjects).join(', '),

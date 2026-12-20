@@ -1071,7 +1071,7 @@
     Q('#amLearn').dataset.running = String(!!d.running);
     if (d.running) {
       const detail = names[0] || d.current?.[0] || d.events?.[0] || 'Kennis verwerken';
-      bar.querySelector('b').textContent = 'Live · ' + d.phase;
+      bar.querySelector('b').textContent = (d.end === null ? 'Doorlopend · ' : 'Live · ') + d.phase;
       bar.querySelector('small').textContent = (d.withoutCodex ? 'Zonder Codex · ' : '') + detail;
       Q('#amRoundAdded').textContent = '+' + fmt(d.added) + ' deze ronde';
       bar.style.setProperty(
@@ -1143,6 +1143,8 @@
       '<input id="learnTopics" type="text" autocomplete="off" maxlength="240" placeholder="Roblox pathfinding, CSS Grid" aria-describedby="learnTopicHint">' +
       '<p id="learnTopicHint">Maximaal 6, gescheiden door komma’s. Gebruik openbare trefwoorden. Wikipedia kan je zoekterm ontvangen.</p>' +
       '<div id="learnTags" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>' +
+      '<label class="amCheck"><input id="learnContinuous" type="checkbox">Leren tot ik stop</label>' +
+      '<small id="learnContinuousInfo" hidden>Hervat bij opnieuw openen. Stop de ronde vóór een update. De AI-limieten blijven gelden.</small>' +
       '<label>Maximale duur in minuten<input id="learnMinutes" type="number" min="1" max="120" step="1" value="10"></label>' +
       '<label class="amCheck"><input id="learnDesign" type="checkbox" checked>Websiteontwerp en appcode eerst</label><p>Vergelijk desktop en mobiel in Edge zonder aanmelding. Voor zichtbare stijlen worden openbare pagina’s en bestanden geladen. De laatste zes voorbeelden blijven tijdelijk zichtbaar.</p>' +
       '<label class="amCheck"><input id="learnWithoutCodex" type="checkbox" disabled>Deze ronde zonder Codex</label>' +
@@ -1156,6 +1158,13 @@
       '</div><div id="learnEvents"></div>';
     const topics = Q('#learnTopics'),
       design = Q('#learnDesign');
+    Q('#learnContinuous').onchange = () => {
+      const active = Q('#learnContinuous').checked;
+      Q('#learnMinutes').disabled = active;
+      Q('#learnContinuousInfo').hidden = !active;
+      if (active) Q('#learnWithoutCodex').checked = true;
+      if (lastResearch) showReviewBudget(lastResearch);
+    };
     Q('#learnWithoutCodex').onchange = () => {
       if (lastResearch) showReviewBudget(lastResearch);
     };
@@ -1244,7 +1253,7 @@
     clearTimeout(learnTimer);
     const target = Q('#learnLive');
     if (!target && key !== 'status') return;
-    const limit = Number(Q('#learnMinutes')?.value),
+    const limit = Q('#learnContinuous')?.checked ? 120 : Number(Q('#learnMinutes')?.value),
       auto = Q('#learnImprove')?.checked;
     const buttons = Array.from(box.querySelectorAll('[data-am^=research]'));
     if (key !== 'status') buttons.forEach((b) => (b.disabled = true));
@@ -1261,6 +1270,7 @@
           codexOnce,
           items: ['start', 'enqueue'].includes(key)
             ? {
+                continuous: Q('#learnContinuous')?.checked === true,
                 withoutCodex: Q('#learnWithoutCodex')?.checked === true,
                 design: Q('#learnDesign')?.checked,
                 topics: Q('#learnTopics')?.value.trim(),
@@ -1316,8 +1326,8 @@
             '</b><p>' +
             esc(
               live
-                ? [r.phase, r.checked + ' bekeken', '+' + r.added, ...(r.active || [])].join(' · ')
-                : r.limit + ' minuten',
+                ? [r.end === null ? 'Tot je stopt · ' + r.phase : r.phase, r.checked + ' bekeken', '+' + r.added, ...(r.active || [])].join(' · ')
+                : r.continuous ? 'Tot je stopt' : r.limit + ' minuten',
             ) +
             '</p><div class="amRow">' +
             (r.withoutCodex
@@ -1349,7 +1359,7 @@
       target.innerHTML =
         '<h3>' +
         esc(d.phase) +
-        (d.running ? ' · maximaal ' + Math.floor(left / 60) + 'm ' + (left % 60) + 's' : '') +
+        (d.running ? d.end === null ? ' · tot je stopt' : ' · maximaal ' + Math.floor(left / 60) + 'm ' + (left % 60) + 's' : '') +
         '</h3>' +
         (d.topics?.length ? '<p><b>Onderwerpen</b> · ' + esc(d.topics.join(' · ')) + '</p>' : '') +
         (d.topics?.length && d.discovered
@@ -1360,7 +1370,7 @@
             ' recent bekeken</p>'
           : '') +
         (d.running
-          ? '<p>' + (d.resumed ? 'Hervat · ' : '') + 'Tot ' + until + ' · Verversen kan gewoon.</p>'
+          ? '<p>' + (d.resumed ? 'Hervat · ' : '') + (d.end === null ? 'Doorlopend' : 'Tot ' + until) + ' · Verversen kan gewoon.</p>'
           : '') +
         '<p><b id="learnBrainTotal"></b> · +' +
         fmt(d.added) +
@@ -1789,7 +1799,7 @@
       if (
         !Q('#learnTopics').reportValidity() ||
         !Q('#learnMinutes').reportValidity() ||
-        !Q('#learnMinutes').value
+        (!Q('#learnContinuous').checked && !Q('#learnMinutes').value)
       )
         return;
       return learningRequest('start', day);
@@ -1798,7 +1808,7 @@
       if (
         !Q('#learnTopics').reportValidity() ||
         !Q('#learnMinutes').reportValidity() ||
-        !Q('#learnMinutes').value
+        (!Q('#learnContinuous').checked && !Q('#learnMinutes').value)
       )
         return;
       return learningRequest(lastResearch?.running ? 'enqueue' : 'start');

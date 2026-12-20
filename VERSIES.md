@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.51.3
+
+Bij Brein → Verbeteren kun je **Leren tot ik stop** kiezen. Deze ronde heeft geen eindtijd en hervat bij opnieuw openen. De limieten blijven gelden. Stop doorlopende rondes voor een programma-update.
+
 ## v0.51.2
 
 Projecten en losse chats herstellen afgekeurde voorstellen ook zonder Codex. Kies Bewerken in een losse chat voor een eigen werkmap. Universe controleert JavaScript en, waar beschikbaar, Python en voert herkenbare Node-tests uit op een kopie. Ook kleine /universe-opdrachten gebruiken de geteste updateprocedure.
