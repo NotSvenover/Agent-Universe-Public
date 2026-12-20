@@ -53,4 +53,29 @@ async function wait(cycle, signal, update, delay = sleep) {
   }
   signal.throwIfAborted();
 }
-module.exports = { prepare, wait };
+// Count retries across restarts. A new label, different model or a fresh
+// recovery pass does not constitute progress.
+function attempt(step) {
+  const count = Object.keys(step.evidence || {}).length;
+  if (!step.guard || step.guard.proven < count)
+    step.guard = { proven: count, tries: 0, rejected: [] };
+  if (step.guard.tries >= 6)
+    throw Error(
+      'Geen nieuw bewijs na zes pogingen bij ' +
+        step.title +
+        '. Testkopie bewaard. Laatste oorzaak: ' +
+        String(step.reason || 'onbekend').slice(0, 200),
+    );
+  step.guard.tries++;
+}
+function proposal(step, reply) {
+  if (!step.guard || !reply?.test) return;
+  const key = require('node:crypto')
+    .createHash('sha256')
+    .update(JSON.stringify([reply.edits, reply.test]))
+    .digest('hex');
+  if (step.guard.rejected.includes(key))
+    throw Error('Eerder afgewezen voorstel. Kies een andere aanpak of een andere test.');
+  return key;
+}
+module.exports = { prepare, wait, attempt, proposal };
