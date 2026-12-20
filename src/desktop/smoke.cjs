@@ -18,10 +18,14 @@ module.exports = (win, app, stop) => {
  const api=async(path,data)=>{
  const res=await fetch(location.pathname+'/'+path,data?{method:'POST',body:JSON.stringify(data)}:{});
  if(!res.ok)throw Error(path+' '+res.status+' '+(await res.text()).slice(0,140));return res.json()};
+ for(const eco of ['on','off','auto']){
+ const prefs=await api('action',{op:'strategy',id:'default',items:{eco}});
+ if(prefs.mode!=='auto'||prefs.eco!==eco)throw Error('Eco preference '+eco);
+ }
  const id=await api('action',{op:'newChat'});
  const state=await api('state');
  const atlas=await api('atlas');
- return {scheme:location.protocol, chat:state.jobs.some(j=>j.id===id),composer:!!document.querySelector('#composer'),rows:atlas.rows.length,models:(await api('models')).length,node:typeof require};
+ return {eco:true,scheme:location.protocol, chat:state.jobs.some(j=>j.id===id),composer:!!document.querySelector('#composer'),rows:atlas.rows.length,models:(await api('models')).length,node:typeof require};
  })()`);
       log(result);
       finish(

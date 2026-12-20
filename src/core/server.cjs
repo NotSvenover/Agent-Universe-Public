@@ -498,6 +498,10 @@ const fleet = require('../ai/fleet.cjs').create({
   counters,
   router,
 });
+const embedded = process.argv.includes('--desktop-preview') && !!process.send && !!process.env.UNIVERSE_DATA;
+if (embedded && !fs.existsSync(p.join(dir, 'team-settings.json'))) {
+  fleet.prefs.set('default', { mode: 'auto', eco: 'auto' });
+}
 const setup = require('../ai/provider-setup.cjs').create({
   invalidate: () => {
     require('../usage/measure.cjs').invalidate();
@@ -1548,7 +1552,6 @@ const handleRequest = async (req, res) => {
       send(e.message);
     }
   };
-const embedded = process.argv.includes('--desktop-preview') && !!process.send && !!process.env.UNIVERSE_DATA;
 const server = embedded ? null : http.createServer(handleRequest);
 if (embedded) {
   token = '/desktop';
