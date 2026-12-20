@@ -184,3 +184,20 @@ test('A source reached twice is counted as an update, never as an extra point', 
     fs.writeFileSync(file, JSON.stringify(snapshot));
   }
 });
+
+test('Expliciete overdracht behoudt onderwerpen, modelkeuze en laatste voortgang', () => {
+  const { resumeCheckpoint } = require('../src/learning/learning-session.cjs');
+  const active = {
+    id: 'a',
+    reason: 'active',
+    end: 500,
+    topics: ['Go'],
+    checked: 4,
+    withoutCodex: true,
+  };
+  const stopped = { ...active, reason: 'stopped', checked: 7, topics: undefined };
+  assert.deepEqual(resumeCheckpoint(active, stopped, 100), { ...active, checked: 7 });
+  for (const change of [{ id: 'b' }, { withoutCodex: false }, { checked: 1 }])
+    assert.throws(() => resumeCheckpoint(active, { ...stopped, ...change }, 100));
+  assert.throws(() => resumeCheckpoint(active, stopped, 500));
+});
