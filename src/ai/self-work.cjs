@@ -246,6 +246,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   const parts = plan.split(j.selfTask || j.task),
     c = j.council,
     leader = j.team.at(-1);
+  const credits = new WeakMap();
   const steps = (c.steps ??= parts.map((p) => ({ title: p.title, state: 'Wacht', attempts: 0 })));
   if (parts.length !== steps.length) throw Error('Opdracht gewijzigd.');
   let resumeAt = steps.findIndex((s) => s.state === 'Bezig');
@@ -387,9 +388,16 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       step.lastInputChars = input.length;
       const started = Date.now();
       try {
-        return parse(
-          await (specialists ? specialists.write(m, input, background, ask) : ask(m, input)),
+        let credit;
+        const parsed = parse(
+          await (specialists
+            ? specialists.write(m, input, background, ask, (value) => {
+                credit = value;
+              })
+            : ask(m, input)),
         );
+        if (credit && parsed && typeof parsed === 'object') credits.set(parsed, credit);
+        return parsed;
       } finally {
         step.lastDurationMs = Date.now() - started;
       }
@@ -877,6 +885,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             refreshRepairs = true;
           }
           if (gained || fix) step.unproductive = 0;
+          for (const [group, item] of Object.entries(evidence)) {
+            if (step.evidence?.[group]) continue;
+            item.at = Date.now();
+            if (item.filename === testName) Object.assign(item, credits.get(reply));
+          }
           step.evidence = evidence;
           for (const f of edits) files.set(f.name, f);
           rollback.length = 0;
