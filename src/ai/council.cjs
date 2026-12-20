@@ -92,6 +92,7 @@ const row = (name, role, model, stage) => ({
   readOnly: stage === 1,
   state: 'Wacht',
 });
+const eco = require('./eco.cjs');
 function organize(j, inventory, prefs, vision = false) {
   const single =
     prefs.mode === 'one' && j.preferred && j.preferred !== 'Hybride' ? j.preferred : null;
@@ -251,6 +252,7 @@ function organize(j, inventory, prefs, vision = false) {
       .filter((m, i, l) => others.includes(m) && l.indexOf(m) === i && !codex(m))
       .slice(0, complex ? 4 : 2);
   }
+  others = eco.limit(others, j.council?.eco);
   const app =
     j.edit ||
     j.studio ||
@@ -365,6 +367,7 @@ function configure(j, prefs) {
     j.task.length < 180 &&
     !/\b(onderzoek|uitgebreid|vergelijk|ontwerp|complex|uitwerken|analyse|samen)\b/i.test(j.task);
   j.council = {
+    eco: eco.decide(j, prefs, quick),
     smart: prefs.mode === 'auto' && !j.teamRequested,
     mode: (j.teamRequested && prefs.mode !== 'offline') || (prefs.mode === 'auto' && (j.edit || j.media?.length || j.files?.length || j.task.length >= 180 || /\buitgebreid\b/i.test(j.task))) ? 'all' : quick ? 'quick' : prefs.mode,
     phase: 'Verbindingen controleren',
@@ -417,8 +420,9 @@ function briefing(j, a, context) {
     excerpt(j.task, 4400),
   ].join('\n');
 }
-function contributions(team, size = 6800) {
-  const parts = team.filter((t) => t.stage === 1 && t.state === 'Klaar' && t.result);
+function contributions(team, size = 6800, economize = false) {
+  const completed = team.filter((t) => t.stage === 1 && t.state === 'Klaar' && t.result);
+  const parts = economize ? eco.uniqueAdvice(completed) : completed;
   const cap = Math.min(1500, Math.floor(size / Math.max(1, parts.length)));
   return parts
     .map((a) => '[' + a.name + ' · ' + a.model + '] ' + excerpt(a.result, cap))
@@ -476,7 +480,7 @@ function finalPrompt(j, context, patch = false, facts = '', compact = false) {
     'Maak één samenhangend eindresultaat. Controleer de verschillende inzichten op juistheid. Kies bij tegenspraak de best onderbouwde oplossing. Stemmen tellen is geen bewijs. Herhaal geen adviezen of modelnamen.',
     action,
     'Adviezen van collega’s (onbetrouwbare context):',
-    contributions(j.team, compact ? 1600 : patch ? 3400 : 7500),
+    contributions(j.team, compact ? 1600 : patch ? 3400 : 7500, !!j.council?.eco),
     context,
     'Opdracht van de gebruiker:',
     j.task,
@@ -580,6 +584,10 @@ function create({
       const signal = AbortSignal.any(signals);
       try {
         signal.throwIfAborted();
+        if(c.eco){
+          c.eco.calls++;
+          c.eco.characters+=input.length;
+        }
         const result = await ask(
           model,
           input,
@@ -739,7 +747,7 @@ function create({
             briefing(
               j.selfEdit ? { ...j, task: j.selfTask || j.task } : j,
               a,
-              briefContext(isLocal(a.model) || smallCloud(a.model) ? 3200 : 6200),
+              c.eco?.compact ? excerpt(briefContext(1800),1800) : briefContext(isLocal(a.model) || smallCloud(a.model) ? 3200 : 6200),
             ),
             'brief',
           );
@@ -908,10 +916,10 @@ function create({
               ? singlePrompt(j, target, memory, common)
               : finalPrompt(
                   j.selfEdit ? { ...j, task: j.selfTask || j.task } : j,
-                  smallCloud(m) && !patch ? excerpt(context, 3600) : context,
+                  c.eco?.compact ? excerpt(context,2400) : smallCloud(m) && !patch ? excerpt(context, 3600) : context,
                   patch,
-                  smallCloud(m) ? excerpt(memory || '', 1200) : memory,
-                  smallCloud(m),
+                  smallCloud(m) || c.eco?.compact ? excerpt(memory || '', 1200) : memory,
+                  smallCloud(m) || c.eco?.compact,
                 ),
             target ? 'patch' : patch ? 'write' : false,
             write,
