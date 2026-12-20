@@ -123,9 +123,10 @@ function languages(source = {}, text = '') {
     .filter(Boolean)
     .join(' ');
   const sample = String(text || '').slice(0, 1500);
-  const key = JSON.stringify([head, sample, source.url, source.area]);
+  const key = JSON.stringify([source.title, source.term, head, sample, source.url, source.area]);
   if (cache.has(key)) return cache.get(key);
   const found = detect(source.title || '', true);
+  if (!found.length && source.term) found.push(...detect(source.term, true));
   if (!found.length) found.push(...detect(head, true));
   if (!found.length) found.push(...detect(sample));
   if (!found.length && source.url) found.push(...detect(String(source.url).replace(/[-_/]/g, ' ')));
@@ -165,7 +166,7 @@ function duty(id) {
     (Object.hasOwn(checks, language)
       ? checks[language]
       : 'idiomatische syntax, typen en bibliotheken') +
-    '. Geef een concrete wijziging en passende test.'
+    '. Geef bij een bouwopdracht een concrete wijziging en passende test.'
   );
 }
 function assign(source, text, fallback) {

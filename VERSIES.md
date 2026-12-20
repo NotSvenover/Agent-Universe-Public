@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.28
+
+- [669 taalprofielen](docs/TALEN.md) voor de bestaande AI-teams. Ook oudere kennis krijgt bij herkenning een specialist en behoudt dezelfde geheugensleutel.
+- Alle breinweergaven kiezen namen op basis van ruimte, zoom, diepte en recente activiteit. Actieve rollen en overdrachten houden voorrang.
+
 ## v0.50.27
 
 Universe begrenst herhaalde pogingen per onderdeel, herkent afgewezen voorstellen en bewaart de testkopie bij een blokkade. Ingeleverde reparaties doorlopen de gedragstests, een onafhankelijke beoordeling en de volledige regressietest.
