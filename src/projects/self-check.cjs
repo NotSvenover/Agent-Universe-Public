@@ -92,6 +92,16 @@ function patch(files, edits, shown) {
     return { ...old, text };
   });
 }
+function diagnostic(stdout) {
+  const report = stdout.split('failing tests:').at(-1);
+  // Keep the failing assertion even when a large diff pushes the stack off screen.
+  const frame = report.match(/standalone-check\.cjs:(\d+):\d+\)/);
+  const detail = report
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*at /.test(line))
+    .join('\n');
+  return (frame ? 'Assertion line ' + frame[1] + '\n' : '') + detail.slice(0, 1950);
+}
 async function runTests(cwd, signal, probe) {
   signal.throwIfAborted();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'universe-check-'));
@@ -173,13 +183,7 @@ async function runTests(cwd, signal, probe) {
         (err, stdout, stderr) => {
           if (err)
             return reject(
-              Error(
-                (
-                  stdout.split('failing tests:').at(-1).slice(-2000) +
-                  ' ' +
-                  stderr.slice(0, 600)
-                ).trim() || 'Test run failed.',
-              ),
+              Error((diagnostic(stdout) + ' ' + stderr.slice(0, 600)).trim() || 'Test run failed.'),
             );
           resolve(stdout);
         },
@@ -193,4 +197,4 @@ async function runTests(cwd, signal, probe) {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
   }
 }
-module.exports = { stage, patch, runTests };
+module.exports = { stage, patch, runTests, diagnostic };
