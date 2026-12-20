@@ -7,7 +7,16 @@ async function verify(dest, edits, signal, runTest, original) {
   if (!edits.length) return;
   const tests = path.join(dest, 'tests');
   const touched = new Set(edits.map((e) => e.name));
-  for (const name of fs.readdirSync(tests)) {
+  const system = require('../projects/system-tests.cjs');
+  const suite = fs.readdirSync(tests);
+  const related = suite.filter((name) => {
+    if (!system.valid(name)) return false;
+    const file = path.join(tests, name);
+    if (!fs.lstatSync(file).isFile()) throw Error('Ongeldige systeemtest');
+    return system.dependencies(fs.readFileSync(file, 'utf8')).some((n) => touched.has(n));
+  });
+  if (related.length) await runTest(dest, signal, undefined, related);
+  for (const name of suite) {
     if (!/^self-\d+-\d+\.test\.cjs$/.test(name)) continue;
     signal.throwIfAborted();
     const file = path.join(tests, name);
