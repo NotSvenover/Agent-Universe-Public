@@ -35,11 +35,7 @@ test('The local page assembles all UI modules in dependency order', () => {
   assert.ok(!html.match(/<!-- (scripts|panels|styles) -->/));
 });
 test('The editor discovers current project files from the app root, excluding private data', async () => {
-  const workshop = require('../src/projects/workshop.cjs')({
-    allJobs: () => [],
-    localAI: { ready: () => false },
-  });
-  const { names } = await workshop({ id: '@universe', op: 'sources' });
+  const names = [...require('../src/projects/self-plan.cjs').inventory().keys()];
   for (const key of [
     'ui/brain/scene.js',
     'ui/app/app.css',
@@ -50,7 +46,22 @@ test('The editor discovers current project files from the app root, excluding pr
     assert.ok(names.includes(key), key);
   }
   for (const name of names) {
-    assert.match(name, /^(ui|src)\/[a-z]+\/[a-z-]+\.(js|css|html|cjs)$/);
+    assert.doesNotMatch(name, /(^|\/)(local-backups|node_modules|\.git|\.env)(\/|$)/);
     assert.ok(fs.statSync(path.join(root, name)).isFile());
+  }
+});
+
+test('Universe edits use chat with no detached editor or legacy API', () => {
+  const html = page.render();
+  assert.doesNotMatch(html, /openWorkshop|id="work"|requestPatch|pickCoder|Lokaal programmeren/);
+  const server = fs.readFileSync(path.join(root, 'src/core/server.cjs'), 'utf8');
+  assert.doesNotMatch(server, /workshop\.cjs|\['sources', 'propose', 'apply'\]/);
+  const { resolveFor } = require('../src/projects/self-edit.cjs');
+  for (const standalone of [true, false]) {
+    assert.equal(
+      resolveFor({ standalone }, '/universe verbeter de modellen'),
+      'verbeter de modellen',
+    );
+    assert.equal(resolveFor({ standalone, studio: true }, '/universe verbeter de modellen'), '');
   }
 });

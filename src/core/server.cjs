@@ -816,16 +816,6 @@ async function learningAction({ key, limit, auto, items, codexOnce, id }) {
     result.rounds = result.rounds.map((r) => ({ ...r, codex: researchers.status(r.id) }));
   return { ...result, canExcludeCodex: true, codex: researchers.status('new') };
 }
-const workshop = require('../projects/workshop.cjs')({
-  allJobs,
-  base,
-  chat,
-  counters,
-  localAI,
-  dir,
-  running,
-  save,
-});
 const devices = require('./device-sync.cjs').create({
   base,
   dir,
@@ -1163,8 +1153,6 @@ const server = http
         stateRevision++;
         return send(result);
       }
-      if (['sources', 'propose', 'apply'].includes(op))
-        return send(await workshop({ op, id, task, model, key, items }));
       if (op === 'freeCatalog') return send(await router.status(true));
       if (op === 'freeAccess') {
         const ok = await router.configure(key, approved);
@@ -1224,7 +1212,7 @@ const server = http
       if (op === 'connectorLaunch') {
         const root = allJobs().find((x) => x.id === id && !x.rootId);
         if (key === 'session' && (await meter.check(2000)).hold)
-          throw Error('Codex is gepauzeerd. Vraag in de chat om een lokaal voorstel.');
+          throw Error('Codex is gepauzeerd. Gebruik een beschikbaar model in de chat.');
         if (
           key === 'session' &&
           allJobs().some((x) => chat.rootId(x) === id && (x.state === 'Bezig' || running.has(x.id)))
