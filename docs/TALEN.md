@@ -338,7 +338,7 @@ LoomScript | LoomScript Developer | .ls | Algemeen
 lsFusion | lsFusion Developer | .lsf | Algemeen
 LSL | LSL Developer | .lsl, .lslp | Algemeen
 Lua | Lua Developer | .lua, .fcgi, .nse, .p8, .pd_lua, .rbxs, .rockspec, .wlua | tabellen, scopes en de Lua-versie
-Luau | Luau Developer | .luau | Roblox-services, replicatie en servervalidatie
+Luau | Luau Developer | .luau | Type-inferentie, generics, tabellen, modules en prestaties. Extra Roblox-controles alleen bij Roblox-projecten.
 Lumerical Script | Lumerical Script Developer | .lsf | Algemeen
 M | M Developer | .mumps, .m | Algemeen
 M4 | M4 Developer | .m4, .mc | Algemeen

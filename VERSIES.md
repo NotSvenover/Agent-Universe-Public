@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.30
+
+- De Luau Developer werkt met algemene Luau-code en modules. Roblox-specifieke controles volgen uit de opdracht of een gekoppelde Studio-taak. Ook de lessen voor Luau staan los van Roblox.
+
 ## v0.50.29
 
 - Het losse venster voor lokaal programmeren en de bijbehorende serverfuncties zijn verwijderd. Gebruik `/universe` in de chat met de ingestelde teamkeuze en toegang.

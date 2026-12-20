@@ -139,7 +139,7 @@ const checks = {
   JavaScript: 'async, promises en foutafhandeling',
   TypeScript: 'type narrowing, generics en runtimevalidatie',
   Python: 'iteratie, uitzonderingen en pytest',
-  Luau: 'Roblox-services, replicatie en servervalidatie',
+  Luau: 'type-inferentie, generics, tabellen, modules en prestaties in de gekozen runtime',
   Lua: 'tabellen, scopes en de Lua-versie',
   SQL: 'queryplan, transacties en parameters',
   'C++': 'RAII, lifetimes en eigenaarschap',
@@ -157,7 +157,16 @@ const checks = {
   PHP: 'validatie en escaping',
   R: 'vectorisatie en ontbrekende waarden',
 };
-function duty(id) {
+function robloxContext(task, studio = false) {
+  if (studio) return true;
+  const text = String(task || '');
+  if (/\b(?:zonder|buiten|geen|outside|without|non[- ]|los van)\s*Roblox\b/i.test(text))
+    return false;
+  return /\b(?:roblox(?:studio)?|serverscriptservice|replicatedstorage|remoteevents?|game:GetService)\b/i.test(
+    text,
+  );
+}
+function duty(id, roblox = false) {
   const language = id.replace(/ Developer$/, '');
   return (
     'Controleer voor ' +
@@ -166,6 +175,9 @@ function duty(id) {
     (Object.hasOwn(checks, language)
       ? checks[language]
       : 'idiomatische syntax, typen en bibliotheken') +
+    (language === 'Luau' && roblox
+      ? '. Controleer ook Roblox-services, replicatie en servervalidatie'
+      : '') +
     '. Geef bij een bouwopdracht een concrete wijziging en passende test.'
   );
 }
@@ -175,7 +187,15 @@ function assign(source, text, fallback) {
 }
 function team(task, studio = false) {
   const roles = detect(task, true);
-  if (studio && !roles.includes('Luau Developer')) roles.unshift('Luau Developer');
-  return roles.slice(0, 4).map((n) => [n, duty(n)]);
+  const roblox = robloxContext(task, studio);
+  if (studio)
+    return [
+      ['Luau Developer', duty('Luau Developer', true)],
+      ...roles
+        .filter((n) => n !== 'Luau Developer')
+        .slice(0, 3)
+        .map((n) => [n, duty(n)]),
+    ];
+  return roles.slice(0, 4).map((n) => [n, duty(n, roblox)]);
 }
-module.exports = { checks, languages, detect, duty, role, assign, team };
+module.exports = { robloxContext, checks, languages, detect, duty, role, assign, team };
