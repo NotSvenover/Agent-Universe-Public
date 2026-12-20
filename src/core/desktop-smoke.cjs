@@ -18,6 +18,11 @@ module.exports = (win, app, stop) => {
  const api=async(path,data)=>{
  const res=await fetch(location.pathname+'/'+path,data?{method:'POST',body:JSON.stringify(data)}:{});
  if(!res.ok)throw Error(path+' '+res.status+' '+(await res.text()).slice(0,140));return res.json()};
+ if(${process.argv.includes("--check-profile")}){
+ const state=await api('state'),atlas=await api('atlas');
+ return {scheme:location.protocol,chat:true,composer:!!document.querySelector('#composer'),node:typeof require,
+ jobs:state.jobs.map(j=>j.id),rows:atlas.rows.map(r=>[r.key,r.text]),crew:state.crew};
+ }
  for(const eco of ['on','off','auto']){
  const prefs=await api('action',{op:'strategy',id:'default',items:{eco}});
  if(prefs.mode!=='auto'||prefs.eco!==eco)throw Error('Eco preference '+eco);
@@ -27,7 +32,10 @@ module.exports = (win, app, stop) => {
  const atlas=await api('atlas');
  return {eco:true,scheme:location.protocol, chat:state.jobs.some(j=>j.id===id),composer:!!document.querySelector('#composer'),rows:atlas.rows.length,models:(await api('models')).length,node:typeof require};
  })()`);
-      log(result);
+      if(Array.isArray(result.rows)){
+        const digest=require('./desktop-transfer.cjs').digest;
+        log(digest(result));
+      }else log(result);
       finish(
         result.scheme === 'universe:' &&
           result.chat &&

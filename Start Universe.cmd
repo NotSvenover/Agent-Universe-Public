@@ -1,3 +1,4 @@
 @echo off
 cd /d "%~dp0"
-start "Agent Universe" /min node universe.cjs
+node src/core/desktop-start.cjs
+if errorlevel 1 pause

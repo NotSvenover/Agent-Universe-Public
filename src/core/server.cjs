@@ -4,15 +4,35 @@ const fs = require('fs'),
   http = require('http'),
   { spawn } = require('child_process'),
   { randomUUID: uuid } = require('crypto');
+const liveDesktop = !!process.send && process.argv.includes('--desktop-live') && !process.env.UNIVERSE_DATA;
+const embedded = liveDesktop || (process.argv.includes('--desktop-preview') && !!process.send && !!process.env.UNIVERSE_DATA);
+const rehearsal = embedded && !!process.env.UNIVERSE_DATA && process.argv.includes('--check-profile');
+const isolated = !!process.env.UNIVERSE_DATA && !rehearsal;
 const dir = process.env.UNIVERSE_DATA || p.join(process.env.LOCALAPPDATA, 'AgentUniverse'),
   cwd = p.join(dir, 'studio'),
-  file = p.join(dir, process.env.UNIVERSE_DATA ? 'missions.json' : 'missions-v2.json');
+  file = p.join(dir, isolated ? 'missions.json' : 'missions-v2.json');
 fs.mkdirSync(cwd, { recursive: true });
 let token = '/' + uuid(),
   url,
   last = Date.now(),
   resumePort = 0;
 const instance = p.join(dir, 'universe-instance.json');
+const transfer = require('./desktop-transfer.cjs');
+const browserData = transfer.reader(dir);
+const desktopLock = p.join(dir, 'desktop-running.json');
+if(!process.env.UNIVERSE_DATA){
+  if(fs.existsSync(desktopLock)){
+    const lock=JSON.parse(fs.readFileSync(desktopLock));
+    if(!Number.isSafeInteger(lock.pid)||lock.pid<=0)throw Error('Controleer de appstatus');
+    try{ process.kill(lock.pid,0); throw Error('Desktopapp is al actief'); }
+    catch(e){if(e.code!=='ESRCH')throw e;fs.unlinkSync(desktopLock);}
+  }
+  if(liveDesktop){
+    fs.writeFileSync(desktopLock,JSON.stringify({pid:process.pid}),{flag:'wx'});
+    process.on('exit',()=>{try{if(JSON.parse(fs.readFileSync(desktopLock)).pid===process.pid)fs.unlinkSync(desktopLock);}catch{}});
+    transfer.safeguard(dir);
+  }
+}
 const appVersion =
   fs.readFileSync(p.join(APP_ROOT, 'VERSIES.md'), 'utf8').match(/^## (v[\d.]+)/m)?.[1] || '';
 const handover = !!process.send && process.argv.includes('--handover');
@@ -105,7 +125,7 @@ const roles = [
   ],
 ];
 function history() {
-  if (process.env.UNIVERSE_DATA) return [];
+  if (isolated) return [];
   try {
     return JSON.parse(fs.readFileSync(p.join(dir, 'missions.json'))).map((j) => ({
       ...j,
@@ -498,8 +518,7 @@ const fleet = require('../ai/fleet.cjs').create({
   counters,
   router,
 });
-const embedded = process.argv.includes('--desktop-preview') && !!process.send && !!process.env.UNIVERSE_DATA;
-if (embedded && !fs.existsSync(p.join(dir, 'team-settings.json'))) {
+if (embedded && !rehearsal && !fs.existsSync(p.join(dir, 'team-settings.json'))) {
   fleet.prefs.set('default', { mode: 'auto', eco: 'auto' });
 }
 const setup = require('../ai/provider-setup.cjs').create({
@@ -831,6 +850,7 @@ const devices = require('./device-sync.cjs').create({
   vault,
 });
 function updateBlock() {
+  if (embedded && !liveDesktop) return 'Dit is de afzonderlijke testversie.';
   if (process.env.UNIVERSE_DATA) return 'Open je gewone Universe om bij te werken.';
   if (learning.busy()) return 'Wacht tot de leerronde klaar is.';
   if (
@@ -859,6 +879,10 @@ async function programUpdate(key, id, res) {
   try {
     await service.install(context, id);
     if (res.destroyed) throw Error('Open Universe opnieuw om de update te laden.');
+    if(liveDesktop){
+      res.once('finish',()=>process.send({relaunch:true}));
+      return { restarting:true,generation };
+    }
     res.once('finish', () =>
       service.handover(server, url, () => {
         updating = false;
@@ -907,7 +931,14 @@ const handleRequest = async (req, res) => {
         learning.sync();
       if (req.url === token) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.end(require('./page.cjs').render());
+        let html=require('./page.cjs').render();
+        if(liveDesktop){
+          const saved=browserData.load();
+          if(saved)html=html.replace('<script>',()=>'<script>window.universeSaved='+JSON.stringify(saved).replaceAll('<','\\u003c')+';</script><script>'+fs.readFileSync(p.join(APP_ROOT,'ui/app/desktop-restore.js'),'utf8')+'</script><script>');
+        }else if(handover&&!process.env.UNIVERSE_DATA){
+          html=html.replace('</body>',()=>'<script>'+fs.readFileSync(p.join(APP_ROOT,'ui/app/desktop-send.js'),'utf8')+'</script></body>');
+        }
+        return res.end(html);
       }
 
       if (req.method === 'GET' && req.url.startsWith(token + '/design/')) {
@@ -928,6 +959,32 @@ const handleRequest = async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         return res.end(img);
       }
+      if(liveDesktop && req.method==='GET' && req.url.startsWith(token+'/transfer/')){
+        res.setHeader('Content-Type','application/octet-stream');
+        return res.end(browserData.bytes(req.url.slice((token+'/transfer/').length)));
+      }
+      if(req.method==='POST' && req.headers.origin===url.origin){
+        if(liveDesktop && req.url.startsWith(token+'/received/')){
+          browserData.finish(req.url.slice((token+'/received/').length));return send(true);
+        }
+        if(handover && !process.env.UNIVERSE_DATA && !embedded){
+          if(req.url===token+'/transfer-file')return send(await browserData.upload(req));
+          if(req.url===token+'/transfer'){
+            let raw='';req.setEncoding('utf8');
+            for await(const part of req){raw+=part;if(raw.length>32000000)throw Error('Te veel browsergegevens');}
+            const reason=updateBlock();if(reason)throw Error(reason);
+            browserData.save(JSON.parse(raw));
+            const desktopApp=require('./desktop-start.cjs');
+            updating=true;
+            try{
+              const child=desktopApp.launch(process.pid);
+              await new Promise((ok,fail)=>{child.once('spawn',ok);child.once('error',fail);});
+              res.once('finish',()=>{server.close(()=>process.exit(0));server.closeIdleConnections();});
+              return send(true);
+            }catch(e){updating=false;throw Error('Open de app na de installatie. Je gegevens zijn bewaard.');}
+          }
+        }
+      }
       if (req.url === token + '/limits') {
         let project = '';
         try {
@@ -942,7 +999,7 @@ const handleRequest = async (req, res) => {
       if (req.url === token + '/usage')
         return send(meter.get().windows.length ? meter.get() : await meter.check(3000));
       if (req.url === token + '/state') {
-        const legacy = process.env.UNIVERSE_DATA
+        const legacy = isolated
           ? 0
           : fs.statSync(p.join(dir, 'missions.json'), { throwIfNoEntry: false })?.mtimeMs || 0;
         const tag =
@@ -1558,8 +1615,12 @@ if (embedded) {
   url = new URL('https://universe.internal' + token);
   require('./native-channel.cjs').serve(handleRequest, url, () =>
     !!(running.size || learning.busy() || projects.hasWork() || requests || roblox.busy() || firstStart.busy() || setup.status().busy));
-  learning.resume();
-  quotaTimer();
+  if(!rehearsal){
+    if (liveDesktop) devices.start(() => !updating);
+    learning.resume();
+    learning.sync();
+    quotaTimer();
+  }
 } else server.listen(resumePort, '127.0.0.1', () => {
     if (!process.env.UNIVERSE_DATA) devices.start(() => !updating);
     try {

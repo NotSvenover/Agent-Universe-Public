@@ -1,7 +1,7 @@
 {
   "name": "agent-universe",
   "private": true,
-  "main": "src/desktop/main.cjs",
+  "main": "src/core/desktop-main.cjs",
   "version": "0.51.0-preview.1",
   "productName": "Agent Universe Preview",
   "scripts": {
@@ -10,6 +10,10 @@
     "format:check": "prettier --check src ui tests scripts providers/*.mjs providers/*.json providers/codex/*.json README.md VERSIES.md docs universe.cjs package.json .prettierrc.json .github"
   },
   "devDependencies": {
+    "electron-builder": "26.18.0",
     "prettier": "3.6.2"
+  },
+  "dependencies": {
+    "electron": "45.8.2"
   }
 }
