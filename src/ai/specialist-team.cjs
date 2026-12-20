@@ -49,6 +49,10 @@ function create(c, save, ask, local, codex) {
     }
   }
   return {
+    clear() {
+      helpers = [];
+      c.workers = [];
+    },
     async plan(title, goal, reason, code, models, index) {
       author = lead(title);
       helpers = [];

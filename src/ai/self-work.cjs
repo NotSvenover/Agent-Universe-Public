@@ -521,6 +521,52 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     for (const i of order) {
       const part = parts[i],
         step = steps[i];
+      if (
+        specialists &&
+        exhausted(step) &&
+        step.state !== 'Getest' &&
+        !step.repairs?.length &&
+        !step.finalReview &&
+        !outstanding(requirements(part.goal), step.evidence || {}).length
+      ) {
+        guard();
+        update(i + 1 + '/' + parts.length + ' · Opgeslagen bewijzen opnieuw controleren');
+        const names = [
+          ...new Set([
+            ...(step.files || []).filter((n) => files.has(n)),
+            ...plan.rank(part, files),
+          ]),
+        ];
+        let result;
+        try {
+          specialists.clear?.();
+          result = await require('./chapter-review.cjs').review({
+            dest,
+            index: i,
+            step,
+            targets: requirements(part.goal),
+            signal,
+            runTest: check.runTests,
+            body: context(files, names, part).body,
+            ask: (input) => invoke(input, 0, part.title, step, step.lastAuthor),
+          });
+        } catch (e) {
+          guard();
+          step.reason = String(e.message).slice(0, 280);
+        }
+        guard();
+        step.finalReview = true;
+        if (result?.passed) {
+          step.state = 'Getest';
+          step.reason = '';
+          step.model = leader.model;
+        } else if (result?.missing) {
+          step.reason = result.missing;
+          step.unproductive = 2;
+          step.requests = [];
+        }
+        persist();
+      }
       if (step.repairs?.length) {
         guard();
         update(i + 1 + '/' + parts.length + ' · Hersteltests controleren');
@@ -817,6 +863,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         guard();
       }
       if (step.state !== 'Getest') {
+        if (
+          specialists &&
+          !step.finalReview &&
+          exhausted(step) &&
+          !step.repairs?.length &&
+          !outstanding(targets, step.evidence || {}).length
+        )
+          order.push(i);
         step.state = 'Open';
         step.reason ||= 'Meer context nodig';
         persist();
