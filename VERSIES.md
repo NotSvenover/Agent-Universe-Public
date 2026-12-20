@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.52.1
+
+Brein, planeet, lichaam, zwart gat en galaxy hergebruiken berekende vormen. Wisselen gaat vloeiender en de agents behouden hun kleurgebieden. Namen blijven langer aan dezelfde kant van het icoon. Specialisten hebben eigen symbolen of afkortingen. Bestaande gebruikers kiezen **Updates** in de app.
+
 ## v0.52.0
 
 Eco 2.0 beheert lokale modellen automatisch en hergebruikt ze met een nieuwe chatcontext. Het opstartscherm toont de voortgang van het openen. Updates past in de ingeklapte zijbalk en de chat groepeert mislukte pogingen per oorzaak.
