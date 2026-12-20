@@ -444,6 +444,10 @@ function create({
       if (codex(model)) {
         if (blocked) throw Error(j.codexAssist ? 'Codex-quota' : 'Codex-reserve');
         const q = await meter.check(1500, j);
+        if (q.dayOnly && q.hold) {
+          c.daySkipped = true;
+          throw Error('Codex-reserve voor vandaag. ' + q.reason);
+        }
         if (q.hold)
           throw Error(
             (j.codexAssist ? 'Codex-quota. ' : 'Stap nog niet gestart. ') +

@@ -108,10 +108,12 @@ function create(dir, notify, read = account) {
       return q;
     return { ...q, hold: false, hard: false, dayOnly: false, allowedOnce: true, reason: '' };
   }
-  function permit(j, date) {
+  function permit(j, date, approveUpdate = false) {
     if (!date) return;
     const q = get();
-    if (!j || !q.dayOnly || !q.daily || q.daily.day !== date)
+    const advance =
+      approveUpdate === true && j?.selfEdit && j?.council && !j.withoutCodex && !q.hold;
+    if (!j || (!q.dayOnly && !advance) || !q.daily || q.daily.day !== date)
       throw Error('Het Codex-budget is veranderd. Controleer het dagbudget opnieuw.');
     exceptions.set(j, date);
   }
