@@ -178,3 +178,27 @@ test('Een laatste contextvraag krijgt precies een antwoordpoging, ook na hervatt
   assert.equal(s.unproductive, 3);
   assert.equal(repair.finishRead({ ...s, unproductive: 4, requestAt: 49, attempts: 49 }), false);
 });
+
+test('Een andere fout in hetzelfde hoofdstuk krijgt eigen herstelruimte', () => {
+  const steps = [{ repairRounds: 2 }];
+  const fail = (n) =>
+    repair.schedule(steps, [{ file: 'self-0-' + n + '.test.cjs', message: 'wrong' }]);
+  assert.ok(fail(1));
+  assert.ok(fail(1));
+  assert.equal(fail(1), false);
+  assert.ok(fail(2));
+  assert.equal(steps[0].repairs[0].file, 'self-0-2.test.cjs');
+});
+test('Na herstel hervatten open stappen één keer met behoud van bewijs', () => {
+  const steps = [
+    { unproductive: 4, evidence: { a: 1 } },
+    { state: 'Getest', unproductive: 4 },
+  ];
+  repair.resumeAfterRepair(steps);
+  assert.equal(steps[0].unproductive, 2);
+  assert.equal(steps[1].unproductive, 4);
+  assert.deepEqual(steps[0].evidence, { a: 1 });
+  steps[0].unproductive = 4;
+  repair.resumeAfterRepair(steps);
+  assert.equal(steps[0].unproductive, 4);
+});

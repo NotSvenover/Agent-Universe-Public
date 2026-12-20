@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.21
+
+Grote updates toetsen eerdere hoofdstukken vóór opslag, houden herstelpogingen per test bij en hervatten vastgelopen werk na herstel.
+
 ## v0.50.20
 
 Alle vormen centreren binnen de zichtbare ruimte. Bij grote updates werken specialisten tegelijk aan hetzelfde hoofdstuk. Het brein toont hun activiteit en overdrachten.
