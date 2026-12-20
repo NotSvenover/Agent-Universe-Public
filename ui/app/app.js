@@ -2252,6 +2252,7 @@ function chatRender() {
           minute: '2-digit',
         });
         let answer =
+          t.team.at(-1)?.error ||
           t.team.at(-1)?.result ||
           t.team.find((a) => a.error)?.error ||
           t.pauseReason ||

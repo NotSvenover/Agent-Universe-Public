@@ -328,6 +328,18 @@ window.projectDesk = (() => {
       changeButtons();
     }
   };
+  function attemptDetails(attempts) {
+    const groups = new Map();
+    for (const {model, reason} of attempts) {
+      if (!groups.has(reason)) groups.set(reason, []);
+      groups.get(reason).push(model);
+    }
+    return [...groups].map(([reason, models]) =>
+      '<p>' + esc(reason) + ' · ' + models.length +
+      (models.length === 1 ? ' poging' : ' pogingen') +
+      '<br>' + esc([...new Set(models)].join(', ')) + '</p>'
+    ).join('');
+  }
   function trace(j) {
     if (!j.council) return '';
     const done = j.team.filter((a) => a.state === 'Klaar').length,
@@ -366,7 +378,7 @@ window.projectDesk = (() => {
             esc(a.reason || a.state) +
             (a.stage === 1 && a.result ? '<p>' + esc(a.result) + '</p>' : '') +
             (a.attempts?.length
-              ? '<p>' + a.attempts.map((v) => esc(v.model + ' · ' + v.reason)).join('<br>') + '</p>'
+              ? attemptDetails(a.attempts)
               : '') +
             '</div>',
         )
