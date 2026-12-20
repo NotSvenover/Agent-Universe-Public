@@ -702,10 +702,6 @@ function create(
           const next = structuredClone(data);
           const matchedTopics = round.topics?.length ? round.topics : ['Algemeen'];
           const repeats = batch.filter((s,i)=>s.key && batch.findIndex(x=>x.key===s.key)!==i).length;
-          const actualCount = valid.length;
-          const totalCount = batch.length;
-          const mismatchCount = totalCount - actualCount;
-          const mistakesList = mismatchCount > 0 ? mismatchCount + ' bronnen niet gelukt van de ' + totalCount : 'Geen';
           const successfulAreas = [...new Set(valid.map((v) => v.src.area))];
           const failedSourceCount = batch.length - valid.length;
           const techniquesList = successfulAreas.length ? successfulAreas.join(', ') : 'Geen';

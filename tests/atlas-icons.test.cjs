@@ -86,3 +86,24 @@ test('Names adapt to projection, movement and recent work without hiding icons',
   view.right = 800;
   assert.equal(run().named.size, 3);
 });
+
+test('An idle role behind the toolbar does not consume the last name slot', () => {
+  const layer = require('node:vm').runInNewContext(
+    page.slice(page.indexOf('function agentLayer'), page.indexOf('function renderItems')) +
+      ';agentLayer',
+  );
+  const top = { id: 'Manager', x: 200, y: 40 },
+    middle = { id: 'Lua Developer', x: 170, y: 130 };
+  const result = layer(
+    [top, middle],
+    () => true,
+    (g) => (g === top ? 800 : 10),
+    1,
+    null,
+    null,
+    new Set(),
+    { now: 100, top: 60, bottom: 200, left: 10, right: 450 },
+  );
+  assert.ok(result.named.has(middle));
+  assert.equal(result.visible.length, 2);
+});

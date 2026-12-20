@@ -1,7 +1,6 @@
 // Used by both the browser and the server. Learns durations from existing jobs.
 // No prompts, answers, or additional history files are needed for prediction.
 (function (scope) {
-  const minute = 60000;
   function begin(job, now = Date.now()) {
     const clock = (job.clock ??= { active: 0 });
     if (!clock.since) clock.since = now;
