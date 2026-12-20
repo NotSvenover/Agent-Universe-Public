@@ -36,3 +36,16 @@ test('Switching reuses layouts without modifying the brain and refreshes changed
       .some((v) => v !== 0),
   );
 });
+
+test('Names retain their side and slide before switching sides', () => {
+  const slots = vm.runInNewContext(
+    source.slice(source.indexOf('function* labelSlots'), source.indexOf('function tag(')) +
+      ';labelSlots',
+  );
+  const prior = { side: -1, dy: 21, gap: 21, short: false };
+  const choices = [...slots(prior, 1, 21)];
+  assert.deepEqual({ ...choices[0] }, prior);
+  assert.equal(choices[1].side, -1);
+  assert.equal(Math.abs(choices[1].dy - prior.dy), 4);
+  assert.ok(choices.some((s) => s.side === 1));
+});
