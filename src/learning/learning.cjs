@@ -387,7 +387,7 @@ function create(
           const r = lookup.get(f.key) || f.page;
           return {
             ...f,
-            agent: owner(r, f.text, f.agent),
+            agent: require('../ai/languages.cjs').assign(r,f.text,owner(r, f.text, f.agent)),
             type: 'Bron',
             root: '@knowledge',
             model: r.area,
@@ -744,7 +744,7 @@ function create(
               key: src.key,
               ...(src.extra ? { page: src } : {}),
               at: now(),
-              agent: owner(src,summary,opinions.find((x) => x.keep)?.role),
+              agent: require('../ai/languages.cjs').assign(src,summary,owner(src,summary,opinions.find((x) => x.keep)?.role)),
               text: summary,
             };
             const namedSource = src.title && summary.toLowerCase().includes(src.title.toLowerCase());
