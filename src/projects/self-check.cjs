@@ -102,7 +102,8 @@ function diagnostic(stdout) {
     .join('\n');
   return (frame ? 'Assertion line ' + frame[1] + '\n' : '') + detail.slice(0, 1950);
 }
-async function runTests(cwd, signal, probe) {
+const system = require('./system-tests.cjs');
+async function runTests(cwd, signal, probe, only) {
   signal.throwIfAborted();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'universe-check-'));
   const env = {
@@ -119,7 +120,14 @@ async function runTests(cwd, signal, probe) {
   try {
     let verified = 0;
     const args = ['--test', '--test-reporter=spec'];
-    if (probe) {
+    if (only !== undefined) {
+      if (probe || !Array.isArray(only) || !only.length) throw Error('Ongeldige systeemtest');
+      for (const name of new Set(only)) {
+        if (!system.valid(name) || !fs.lstatSync(path.join(cwd, 'tests', name)).isFile())
+          throw Error('Ongeldige systeemtest');
+        args.push('tests/' + name);
+      }
+    } else if (probe) {
       if (
         !/\b(?:assert\.|assert\()/.test(probe) ||
         !/\brequire\(['"]\.\.\/(?:src|ui)\//.test(probe) ||
@@ -181,10 +189,20 @@ async function runTests(cwd, signal, probe) {
         args,
         { cwd, signal, env, windowsHide: true, timeout: 120000, maxBuffer: 3000000 },
         (err, stdout, stderr) => {
-          if (err)
-            return reject(
-              Error((diagnostic(stdout) + ' ' + stderr.slice(0, 600)).trim() || 'Test run failed.'),
+          if (err) {
+            const error = Error(
+              (diagnostic(stdout) + ' ' + stderr.slice(0, 600)).trim() || 'Test run failed.',
             );
+            if (!probe && !signal.aborted && !err.killed) {
+              try {
+                const failures = system.failures(cwd, stdout, args);
+                if (failures.length) error.regressions = failures;
+              } catch (e) {
+                return reject(e);
+              }
+            }
+            return reject(error);
+          }
           resolve(stdout);
         },
       ),
