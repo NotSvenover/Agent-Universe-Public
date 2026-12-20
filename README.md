@@ -1,6 +1,6 @@
 # Agent Universe
 
-[Versiegeschiedenis en eerdere downloads](VERSIES.md) · [Welk bestand moet ik aanpassen?](docs/WEGWIJZER.md)
+[Versiegeschiedenis en eerdere downloads](VERSIES.md) · [Welk bestand moet ik aanpassen?](docs/WEGWIJZER.md) · [Talen](docs/TALEN.md) · [Frameworks en tools](docs/FRAMEWORKS.md)
 
 Agent Universe is een Windows-app waarin je losse gesprekken of projectchats voert, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. Je start de app op je eigen pc en bedient hem in je browser.
 
