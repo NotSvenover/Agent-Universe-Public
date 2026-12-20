@@ -921,10 +921,12 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       sub = g.busy ? 'Actief' : g.subtitle;
     const size = compact ? 10 : width > 1360 ? 13 : 12;
     ctx.font = '600 ' + size + 'px ' + font;
-    const w =
-      Math.ceil(
-        max(ctx.measureText(name).width, compact ? 0 : sub.length * (size - 2) * 0.57 + 9),
-      ) + 4;
+    const nameFont = ctx.font;
+    const nameWidth = ctx.measureText(name).width;
+    if (!compact) ctx.font = size - 2 + 'px ' + font;
+    const subWidth = compact ? 0 : ctx.measureText(sub).width + 8;
+    ctx.font = nameFont;
+    const w = Math.ceil(max(nameWidth, subWidth)) + 4;
     const h = compact ? 16 : 33;
     for (const [side, v] of [
       [g.pref, -1],
@@ -973,7 +975,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       ctx.fillText(name, x, ey - 4);
       if (!compact) {
         ctx.font = size - 2 + 'px ' + font;
-        const sw = ctx.measureText(sub).width + 8,
+        const sw = subWidth,
           subX = side > 0 ? left : left + w - sw;
         ctx.strokeStyle = color + '77';
         ctx.strokeRect(subX + 0.5, ey + 2.5, sw, 14);
@@ -991,7 +993,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
           near.push([side > 0 ? tx + d : tx - d - w, ty + offset - 10, d * d + offset * offset]);
       }
     for (const [x, y] of near.sort((a, b) => a[2] - b[2])) {
-      if (y < headRoom || y > height - 82) continue;
+      if (y < headRoom || y + 20 > height - (height > 340 ? 64 : 32)) continue;
       if (x < leftEdge || x + w > rightEdge || collide(x, y, w, 20, regions)) continue;
       const rect = { left: x, top: y, right: x + w, bottom: y + 20, item: g };
       regions.push(rect);
@@ -1098,7 +1100,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     for (const g of visible) {
       if (named.size >= capacity) break;
       if (named.has(g)) continue;
-      if (view && (g.x < view.left || g.x > view.right || g.y < 12 || g.y > view.height - 12)) continue;
+      if (view && (g.x < view.left || g.x > view.right || g.y < (view.top ?? 12) || g.y > (view.bottom ?? view.height - 12))) continue;
       const clearance = g.wasNamed ? 0.83 : 1;
       const overlaps = [...named].some((p) => {
         const width = Math.min(150, 38 + 4 * Math.max(g.id.length, p.id.length));
@@ -1120,6 +1122,17 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       show = clamp((zoom - 0.95) * 3, 0, 1);
     hud = [];
     pins = [];
+    // Reserve the visible status bars before laying out names and memory tooltips.
+    for (const id of ['amResearchLive', 'amChatLive']) {
+      const bar = document.getElementById(id);
+      if (!bar || bar.hidden || !bar.offsetWidth) continue;
+      const box = bar.getBoundingClientRect();
+      const bounds = overlay.getBoundingClientRect();
+      regions.push({
+        left: box.left - bounds.left, right: box.right - bounds.left,
+        top: box.top - bounds.top, bottom: box.bottom - bounds.top,
+      });
+    }
     const senders = new Set(opt.links ? links.flatMap((l) => l.roles || []) : []);
     const space = (rightEdge - leftEdge) * height * clamp(Math.sqrt(zoom), 0.75, 1.35);
     const capacity = clamp(Math.floor(space / 120000) + 3, 3, 16);
@@ -1148,6 +1161,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     const placed = (g) => current === 'picture' || g.placed || g.busy || senders.has(g.id);
     const { visible, named } = agentLayer(agents, placed, score, capacity, role, hover, senders, {
       now: clock, left: leftEdge, right: rightEdge, height,
+      top: headRoom, bottom: height - (height > 340 ? 64 : 32),
     });
     for (const g of visible) {
       const { x, y, busy } = g;
