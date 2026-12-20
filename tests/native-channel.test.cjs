@@ -6,6 +6,7 @@ test('Desktop geeft alleen vertrouwde headers en de originele bytes door', async
   const reply = await dispatch(
     async (req, res) => {
       assert.equal(req.headers.host, url.host);
+      assert.equal(req.headers['x-filename'], 'a.txt');
       assert.equal(req.headers.origin, url.origin);
       assert.equal(req.headers.cookie, undefined);
       assert.equal(req.headers['content-length'], '3');
@@ -17,7 +18,7 @@ test('Desktop geeft alleen vertrouwde headers en de originele bytes door', async
     {
       method: 'POST',
       path: '/desktop/action',
-      headers: { host: 'other', origin: 'other', cookie: 'no' },
+      headers: { 'x-filename': 'a.txt', host: 'other', origin: 'other', cookie: 'no' },
       body: Buffer.from('abc'),
     },
   );

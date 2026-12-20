@@ -38,7 +38,9 @@ function serve(handler, url, busy) {
   process.on('message', async (message) => {
     const { id } = message;
     try {
+      if (typeof message.body === 'string') message.body = Buffer.from(message.body, 'base64');
       const reply = message.check ? { busy: busy() } : await dispatch(handler, url, message);
+      if (reply.body) reply.body = reply.body.toString('base64');
       if (process.connected) process.send({ id, reply });
     } catch {
       if (process.connected) process.send({ id, error: true });
