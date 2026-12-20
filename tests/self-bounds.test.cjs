@@ -35,3 +35,47 @@ test('Afgekeurde voorstellen blijven begrensd per onderdeel na hervatten', async
     );
   }
 });
+
+test('Nieuw bewijs bij poging vier houdt de focus op hetzelfde hoofdstuk', async (t) => {
+  const args = setup(t),
+    calls = [];
+  args.models = ['Gemini', 'GitHub Copilot'];
+  const assertion = 'assert.equal(actual, expected)';
+  args.ask = async (model, input) => {
+    if (input.startsWith('Independent'))
+      return JSON.stringify({
+        safe: true,
+        verified: false,
+        missing: 'next',
+        evidence: [{ group: 0, assertion }],
+      });
+    calls.push([args.j.council.steps[0].state === 'Bezig' ? 1 : 2, model]);
+    return calls.length === 4
+      ? JSON.stringify({ edits: [], test: assertion, remaining: 'next' })
+      : '{"edits":[]}';
+  };
+  await assert.rejects(run(args), /vier pogingen/);
+  assert.deepEqual(
+    calls.map((x) => x[0]),
+    [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2],
+  );
+  assert.notEqual(calls[0][1], calls[1][1]);
+});
+test('Een oud vastgelopen hoofdstuk krijgt eenmalig hulp van een ander model', async (t) => {
+  const args = setup(t),
+    calls = [];
+  args.models = ['Gemini', 'GitHub Copilot'];
+  args.j.council.steps = [
+    { state: 'Open', attempts: 48, unproductive: 4, model: 'Gemini' },
+    { state: 'Open', attempts: 0 },
+  ];
+  args.ask = async (m) => {
+    calls.push(m);
+    return '{"edits":[]}';
+  };
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(run(args), /vier pogingen/);
+    assert.equal(calls.length, 5);
+    assert.equal(calls[0], 'GitHub Copilot');
+  }
+});
