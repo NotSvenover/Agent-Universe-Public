@@ -533,6 +533,8 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
         i,
         icon: Object.hasOwn(glyph, g.id) ? new Path2D(glyph[g.id]) : null,
         mark: monogram(g.id),
+        label: before.get(g.id)?.label,
+        wasNamed: before.get(g.id)?.wasNamed,
         anchor: a,
         pref: [-1, 1, -1, 1, 1, -1, 1, -1, 1, -1, -1, 1][idx],
       };
@@ -974,102 +976,73 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
       (r) => x <= r.right + 4 && x + w >= r.left - 4 && y <= r.bottom + 3 && y + h >= r.top - 3,
     );
   }
+  // Keep the label attached to its icon. Try small slides before crossing the icon.
+  function* labelSlots(previous, preferred, distance) {
+    if (previous) {
+      const { side, dy, gap, short } = previous;
+      for (const shift of [0, -4, 4, -10, 10, -18, 18]) {
+        if (Math.abs(dy + shift) <= 68) yield { side, dy: dy + shift, gap, short };
+      }
+    }
+    const first = previous?.side || preferred;
+    for (const side of [first, -first])
+      for (const dy of [-distance, distance, -38, 38, -54, 54])
+        yield { side, dy, gap: distance, short: false };
+    for (const gap of [20, 43, 68, 93])
+      for (const dy of [0, -23, 23, -46, 46, -68, 68])
+        for (const side of [first, -first]) yield { side, dy, gap, short: true };
+  }
   function tag(g, regions, dim) {
-    const compact = width < 630 || height < 385,
-      tx = g.x,
-      ty = g.y;
-    if (!opt.labels) return;
-    if (!Number.isFinite(tx + ty)) return;
-    const color = g.color,
-      name = g.id,
-      sub = g.busy ? 'Actief' : g.subtitle;
+    const compact = width < 630 || height < 385;
+    if (!opt.labels || !Number.isFinite(g.x + g.y)) return;
+    const sub = g.busy ? 'Actief' : g.subtitle;
     const size = compact ? 10 : width > 1360 ? 13 : 12;
-    ctx.font = '600 ' + size + 'px ' + font;
-    const nameFont = ctx.font;
-    const nameWidth = ctx.measureText(name).width;
-    if (!compact) ctx.font = size - 2 + 'px ' + font;
-    const subWidth = compact ? 0 : ctx.measureText(sub).width + 8;
+    const nameFont = '600 ' + size + 'px ' + font;
+    const subFont = size - 2 + 'px ' + font;
+    ctx.font = subFont;
+    const sw = compact ? 0 : ctx.measureText(sub).width + 8;
     ctx.font = nameFont;
-    const w = Math.ceil(max(nameWidth, subWidth)) + 4;
-    const h = compact ? 16 : 33;
-    for (const [side, v] of [
-      [g.pref, -1],
-      [g.pref, 1],
-      [-g.pref, -1],
-      [-g.pref, 1],
-      [g.pref, -1.7],
-      [-g.pref, 1.7],
-      [g.pref, 1.7],
-      [-g.pref, -1.7],
-    ]) {
-      const distance = g.busy ? 27 : compact ? 16 : 21;
-      const ex = Math.round(tx + side * distance),
-        ey = Math.round(ty + v * distance);
-      const left = side > 0 ? ex : ex - w,
-        top = ey - 16;
-      if (
-        left < leftEdge ||
-        left + w > rightEdge ||
-        top < headRoom ||
-        top + h > height - (height > 340 ? 64 : 32) ||
-        collide(left, top, w, h, regions)
-      )
-        continue;
+    const nw = ctx.measureText(g.id).width;
+    const animate = opt.motion && !reduced.matches;
+    const now = performance.now();
+    const prev = g.label;
+    for (const slot of labelSlots(prev, g.pref, g.busy ? 27 : compact ? 16 : 21)) {
+      const {side, gap, dy} = slot;
+      const small = compact || slot.short;
+      const w = Math.ceil(max(nw, small ? 0 : sw)) + 6;
+      const h = small ? 20 : 34;
+      const left = Math.round(g.x + (side > 0 ? gap : -gap - w));
+      const top = Math.round(g.y + dy - h / 2);
+      if (left < leftEdge || left + w > rightEdge || top < headRoom ||
+          top + h > height - (height > 340 ? 64 : 32) || collide(left, top, w, h, regions)) continue;
+      const changed = !prev || prev.side !== side || Math.abs(dy - prev.dy) > 20 ||
+        Math.abs(gap - prev.gap) > 20 || now - prev.last > 250;
+      const start = changed ? now : prev.start;
+      g.label = { ...slot, start, last: now };
+      const alpha = animate && !g.busy && hover !== g && role !== g.id
+        ? clamp(0.25 + (now - start) / 160, 0.25, 1) : 1;
       const rect = { left, top, right: left + w, bottom: top + h, item: g };
       regions.push(rect);
       hud.push(rect);
-      path(
-        tx + side * 9,
-        ty + Math.sign(v) * 8,
-        ex,
-        ey,
-        left + (side > 0 ? w : 0),
-        ey,
-        color,
-        dim ? 0.25 : 0.76,
-        0.8,
-      );
+      const end = side > 0 ? left : left + w;
+      path(g.x + side * 9, g.y + Math.sign(dy) * 8, end, top + h / 2,
+        end, top + h / 2, g.color, alpha * (dim ? 0.25 : 0.76), 0.8);
       ctx.fillStyle = '#020304';
-      ctx.globalAlpha = dim ? 0.28 : 0.93;
+      ctx.globalAlpha = alpha * (dim ? 0.28 : 0.93);
       ctx.fillRect(left, top, w, h);
-      ctx.globalAlpha = dim ? 0.42 : 1;
+      ctx.globalAlpha = alpha * (dim ? 0.42 : 1);
       ctx.fillStyle = '#f2f5fc';
       ctx.textAlign = side > 0 ? 'left' : 'right';
-      const x = side > 0 ? left + 2 : left + w - 2;
-      ctx.fillText(name, x, ey - 4);
-      if (!compact) {
-        ctx.font = size - 2 + 'px ' + font;
-        const sw = subWidth,
-          subX = side > 0 ? left : left + w - sw;
-        ctx.strokeStyle = color + '77';
-        ctx.strokeRect(subX + 0.5, ey + 2.5, sw, 14);
-        ctx.fillStyle = g.busy ? color : '#d2d7df';
-        ctx.fillText(sub, x + side * 2, ey + 13);
+      const x = end + side * 3;
+      ctx.fillText(g.id, x, top + (small ? 14 : 13));
+      if (!small) {
+        ctx.font = subFont;
+        ctx.strokeStyle = g.color + '77';
+        ctx.strokeRect((side > 0 ? left : left + w - sw) + 0.5, top + 18.5, sw, 14);
+        ctx.fillStyle = g.busy ? g.color : '#d2d7df';
+        ctx.fillText(sub, x + side * 2, top + 29);
       }
       ctx.textAlign = 'left';
-      return;
-    }
-    // Keep the full name reachable when neighbouring sectors overlap.
-    const near = [];
-    for (const d of [18, 43, 68, 93])
-      for (const offset of [0, -23, 23, -46, 46, -69, 69]) {
-        for (const side of [1, -1])
-          near.push([side > 0 ? tx + d : tx - d - w, ty + offset - 10, d * d + offset * offset]);
-      }
-    for (const [x, y] of near.sort((a, b) => a[2] - b[2])) {
-      if (y < headRoom || y + 20 > height - (height > 340 ? 64 : 32)) continue;
-      if (x < leftEdge || x + w > rightEdge || collide(x, y, w, 20, regions)) continue;
-      const rect = { left: x, top: y, right: x + w, bottom: y + 20, item: g };
-      regions.push(rect);
-      hud.push(rect);
-      const end = x > tx ? x : x + w;
-      path(tx, ty, end, y + 10, end, y + 10, color, 0.65, 0.8);
-      ctx.globalAlpha = 0.92;
-      ctx.fillStyle = '#080d17';
-      ctx.fillRect(x, y, w, 20);
-      ctx.fillStyle = color;
-      ctx.textAlign = 'left';
-      ctx.fillText(name, x + 2, y + 14);
       return;
     }
   }
