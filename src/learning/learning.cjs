@@ -1,6 +1,7 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
+const { owner } = require('../memory/knowledge-owner.cjs');
 const focus = require('./learning-topics.cjs');
 const sources = {
   Systeem: [
@@ -362,7 +363,7 @@ function create(
           const r = lookup.get(f.key) || f.page;
           return {
             ...f,
-            agent: f.agent || 'Onderzoeker',
+            agent: owner(r, f.text, f.agent),
             type: 'Bron',
             root: '@knowledge',
             model: r.area,
@@ -373,7 +374,7 @@ function create(
       function designs() {
         return (data.design || []).map((d) => ({
           ...d,
-          agent: d.area === 'Webdesign' ? 'Designer' : 'Frontend',
+          agent: owner(d, d.text, d.area === 'Webdesign' ? 'Designer' : 'Frontend'),
           type: 'Bron',
           root: '@knowledge',
           model: d.area,
@@ -644,7 +645,7 @@ function create(
                 key: src.key,
                 ...(src.extra ? { page: src } : {}),
                 at: now(),
-                agent: opinions.find((x) => x.keep)?.role || 'Onderzoeker',
+                agent: owner(src, summary, opinions.find((x) => x.keep)?.role),
                 text: summary,
               };
               if (existing) Object.assign(existing, fact);
