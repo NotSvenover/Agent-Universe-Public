@@ -1,6 +1,6 @@
 // Routing and verdicts are restricted to the eligible models and supplied evidence.
 function rank(models, complex) {
-  const score = (m) => {
+  function score(m) {
     if (m.includes('gpt-6.3-astra')) return 1;
     if (m.includes('Opus')) return 2;
     if (m.includes('Sonnet')) return 3;
@@ -10,7 +10,7 @@ function rank(models, complex) {
     if (m.includes('Lite')) return 8;
     if (m.includes('Gemini')) return 7;
     return 99;
-  };
+  }
   return complex ? models.slice().sort((a, b) => score(a) - score(b)) : models;
 }
 function needsImage(task) {

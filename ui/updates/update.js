@@ -20,6 +20,13 @@
     applying = false,
     timer,
     checking = false;
+  const defer = q('Defer');
+  let queued = '';
+  defer.onclick = () => {
+    queued = queued ? '' : state.target;
+    render();
+    schedule();
+  };
   function clientBlock() {
     if (sending || sendingRoots.size || preparing.size) return 'Wacht tot je bericht is verstuurd.';
     if ([...pendingMedia.values()].some((list) => list.length))
@@ -60,7 +67,7 @@
     q('Help').textContent =
       state.zip && state.pending
         ? 'Universe maakt een reservekopie van de gewijzigde programmabestanden. Je gesprekken en kennis blijven bewaard.'
-        : 'Je gesprekken en kennis blijven bewaard. Na je klik laadt dit tabblad de nieuwe versie.';
+        : 'Je gesprekken en kennis blijven bewaard. Universe opent de nieuwe versie zodra de update klaar is.';
     apply.textContent = state.target?.startsWith('local-code-')
       ? 'Lokale wijzigingen laden'
       : restart
@@ -69,6 +76,13 @@
     apply.hidden = !state.pending;
     apply.disabled = !!reason || checking;
     check.disabled = checking;
+    if (state.target && state.target !== queued) queued = '';
+    defer.hidden = !state.pending || (!queued && !state.blocked);
+    defer.disabled = checking || applying;
+    defer.textContent = queued ? 'Geplande update annuleren' : 'Bijwerken zodra het kan';
+    if (queued)
+      q('Help').textContent =
+        'Houd dit venster open. De update wacht op je taken en leerrondes. Je kunt de planning hier annuleren.';
   }
   async function request(key, id) {
     const res = await fetch(url + '/action', {
@@ -83,7 +97,7 @@
     clearTimeout(timer);
     timer = setTimeout(
       () => {
-        if (document.hidden) schedule();
+        if (document.hidden && !queued) schedule();
         else probe(dialog.open || state.pending ? 'status' : 'auto');
       },
       dialog.open ? 3000 : state.pending ? 10000 : 60000,
@@ -114,7 +128,16 @@
       if (seq === serial) {
         checking = false;
         render();
-        schedule();
+        if (
+          queued &&
+          queued === state.target &&
+          state.pending &&
+          !state.blocked &&
+          !clientBlock()
+        ) {
+          queued = '';
+          apply.click();
+        } else schedule();
       }
     }
   }

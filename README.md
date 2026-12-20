@@ -2,7 +2,7 @@
 
 [Versiegeschiedenis en eerdere downloads](VERSIES.md) · [Welk bestand moet ik aanpassen?](docs/WEGWIJZER.md) · [Talen](docs/TALEN.md) · [Frameworks en tools](docs/FRAMEWORKS.md)
 
-Agent Universe is een Windows-app waarin je losse gesprekken of projectchats voert, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. Je start de app op je eigen pc en bedient hem in je browser.
+Agent Universe is een Windows-app waarin je losse gesprekken of projectchats voert, AI-modellen laat samenwerken en ziet welke agent wat heeft gedaan. De app draait in een eigen venster op je Windows-pc.
 
 **[Download de nieuwste versie voor Windows (ZIP)](https://github.com/NotSvenover/Agent-Universe-Public/archive/refs/heads/main.zip)** · [Bestaande installatie bijwerken](#bijwerken-op-windows) · [Hulp bij problemen](#hulp-bij-problemen)
 
@@ -20,7 +20,7 @@ Download [Node.js voor Windows](https://nodejs.org/en/download) en kies de **LTS
 
 ### 3. Start Universe
 
-Dubbelklik op **Start Universe.cmd**. Laat het geminimaliseerde venster open. De browser opent vanzelf. Het adres begint met `http://127.0.0.1:` en hoort bij je eigen pc. Houd het volledige adres privé. Start een volgende keer weer met het startbestand.
+Dubbelklik op **Start Universe.cmd**. De eerste keer wordt Electron gedownload. Laat het venster open tot de app verschijnt. Daarna kun je hetzelfde startbestand gebruiken zonder die download.
 
 ### 4. Kies je AI’s en lokale modellen
 
@@ -56,7 +56,7 @@ Ga naar **AI-netwerk → Koppelingen** en klik bij **GitHub Copilot** op **Insta
 
 1. Klik links op **Updates** en kies **Controleren**. Universe controleert ook af en toe op de achtergrond of er een nieuwe versie is.
 2. Bij **Update wacht** kun je zien welk werk nog loopt. Laat de leerronde, opdrachten en synchronisatie afronden. Bewaar je conceptbericht of verstuur het eerst.
-3. Kies **Bijwerken en herstarten** om de aangeboden versie op te halen. Staat de versie al op je pc, kies dan **Nieuwe versie laden**. Hetzelfde tabblad opent de nieuwe versie. Universe installeert een update alleen na je klik.
+3. Kies **Bijwerken en herstarten** om de aangeboden versie op te halen. Staat de versie al op je pc, kies dan **Nieuwe versie laden**. Bij de overstap naar de desktopapp blijft het tabblad even open om concepten en voorkeuren over te dragen. Houd het open tot je de gegevens in de app ziet. Bewaar vóór deze eerste update niet-verzonden bestanden apart, want de oude versie ververst het tabblad. Gebruik dezelfde installatiemap en hetzelfde Windows-account. [Overstappen en teruggaan](docs/DESKTOP-PREVIEW.md).
 
 ### Met Bijwerken.cmd
 
@@ -75,7 +75,7 @@ De updater vereist Node.js 24+ en internet. Hij gebruikt de openbare main-versie
 | Wat zie je?                               | Wat kun je doen?                                                                                                                                                                             |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Het zwarte venster verdwijnt meteen       | Open de uitgepakte map, typ `cmd` in de adresbalk en druk op Enter. Voer `node -v` uit. Installeer bij een ontbrekende of te oude versie Node.js 24 of hoger. Open daarna een nieuw venster. |
-| De browser opent niet                     | Voer vanuit de programmamap `node universe.cjs` uit in een opdrachtprompt. Als een lokaal adres verschijnt, open dat op dezelfde pc. Laat dit venster open.                                  |
+| De app opent niet                         | Voer vanuit de programmamap `node universe.cjs` uit in een opdrachtprompt. Als een lokaal adres verschijnt, open dat op dezelfde pc. Laat dit venster open.                                  |
 | Universe opent, maar geeft geen antwoord  | Open **AI-netwerk → Overzicht**. Controleer of een dienst beschikbaar is en of je onder **Team** een passend model hebt geselecteerd. In **Lokaal** moet een model op de pc staan.           |
 | Copilot kan het opgegeven pad niet vinden | Controleer of de uitgepakte map **providers** naast het startbestand staat. Kies onder **Koppelingen** bij GitHub Copilot eerst **Installeren** en daarna **Aanmelden**.                     |
 | De updater stopt bij eigen wijzigingen    | Bewaar je wijzigingen en maak eerst een kopie. Bij een Git-installatie werkt de updater alleen op de hoofdbranch `main` wanneer deze zonder conflicten kan worden bijgewerkt.                |

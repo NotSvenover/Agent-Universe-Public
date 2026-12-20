@@ -324,3 +324,51 @@ test('Spreektaal en randvoorwaarden houden de bewerkopdracht intact', () => {
   ])
     assert.equal(edit(s), false, s);
 });
+
+test('Eco bewaart de voorkeur, spaart adviezen en telt de werkelijke promptlengte', async (t) => {
+  const prompts = [];
+  const { j, c, prefs, dir } = make(
+    t,
+    async (model, input) => {
+      prompts.push(input);
+      return 'De mascotte is oranje met witte stippen.';
+    },
+    {},
+    () => 'herinnering '.repeat(700),
+  );
+  prefs.set('default', { mode: 'auto', eco: 'auto' });
+  assert.equal(fleet.createPreferences(dir).read(j.rootId).eco, 'auto');
+  assert.throws(() => prefs.set('default', { eco: 'invalid' }));
+  council.configure(j, prefs.read(j.rootId));
+  await c.run(j);
+  assert.equal(j.state, 'Klaar');
+  assert.equal(prompts.length, 2);
+  assert.equal(j.council.eco.calls, prompts.length);
+  assert.equal(
+    j.council.eco.characters,
+    prompts.reduce((a, b) => a + b.length, 0),
+  );
+  assert.ok(prompts.every((p) => p.length < 5500 && p.includes(j.task)));
+});
+test('Eco kiest één antwoord voor een begroeting, respecteert expliciete teams en houdt zware taken intact', () => {
+  const setup = (task, mode, eco, extra = {}) => {
+    const j = { task, ...extra };
+    council.configure(j, { mode, eco });
+    const inventory = { models: [...models, 'Gemini 3.5 Flash-Lite'] };
+    return { policy: j.council.eco, team: council.organize(j, inventory, j.council).team };
+  };
+  assert.equal(setup('Hoi', 'auto', 'auto').team.length, 1);
+  assert.equal(setup('Wat is CSS?', 'auto', 'auto').policy.omitted, 1);
+  assert.equal(setup('Wat is CSS?', 'auto', 'off').team.length, 3);
+  assert.equal(setup('Wat is CSS?', 'all', 'auto').policy, null);
+  assert.equal(setup('Analyseer de API', 'auto', 'auto', { edit: true }).policy, null);
+  assert.equal(setup('test', 'auto', 'on', { teamRequested: true }).policy, null);
+  const on = setup('Wijzig code', 'all', 'on', { edit: true, withoutCodex: true });
+  assert.equal(on.policy.compact, false);
+  assert.equal(on.team.at(-1).name, 'Developer');
+  assert.ok(on.team.every((a) => !a.model.startsWith('gpt-')));
+  assert.equal(
+    setup('Hallo', 'offline', 'on').team.some((a) => a.model === 'Gemini'),
+    false,
+  );
+});

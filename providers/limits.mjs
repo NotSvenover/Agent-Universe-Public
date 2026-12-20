@@ -1,5 +1,5 @@
 import { CopilotClient } from '@microsoft/copilot-sdk';
-import slots from '../copilot-models.cjs';
+import slots from '../src/ai/copilot-models.cjs';
 const client = new CopilotClient({ mode: 'coding-agent' });
 try {
   await client.start();
