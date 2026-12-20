@@ -700,6 +700,7 @@
       }
       const born = recentChanges(d.rows);
       data = d;
+      scores = new Map((d.scores || []).map(s => [s.id,s]));
       revision = next;
       error = '';
       if (!displayReady) {
@@ -877,27 +878,37 @@
       (found.length > pageSize ? button('more', 'Meer laden') : '');
     scene.filter('', query || filter ? new Set(found.map((r) => r.key)) : null);
   }
+  let scores = new Map();
   function levelData(id) {
     const items = rows.filter((r) => r.agent === id && r.type === 'Resultaat');
     const sources = [...new Map(items.map((r) => [r.source, r])).values()];
     const good = sources.filter((r) => r.review === 'good').sort((a, b) => b.at - a.at);
     const fix = sources.filter((r) => r.review === 'fix');
-    const level = Math.floor(Math.sqrt(good.length)),
-      next = (level + 1) ** 2;
-    return { items, sources, good, fix, level, next };
+    return { items, sources, good, fix, ...scoreOf(id) };
+  }
+  function scoreOf(id) {
+    return scores.get(id) || { xp: 0, level: 0, floor: 0, next: 20, points: {} };
+  }
+  function levelBar(d) {
+    const progress = d.xp - d.floor, target = d.next - d.floor;
+    return `<div class="amTiny">${fmt(d.xp)} XP · nog ${fmt(d.next - d.xp)} tot level ${d.level + 1}</div>
+      <span class="amLevel" role="progressbar" aria-label="XP binnen level ${d.level}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="${target}"><i style="width:${progress / target * 100}%"></i></span>`;
+  }
+  function breakdown(d) {
+    const categories = {knowledge:'Nieuwe kennis',tasks:'Opdrachten',repairs:'Herstelde fouten',tests:'Tests',reuse:'Kennis hergebruikt',approvals:'Goedkeuringen'};
+    return levelBar(d) + '<div class="amReview">' + Object.entries(categories).map(([key,label]) =>
+      '<div><b>' + fmt(d.points[key] || 0) + ' XP</b>' + label + '</div>').join('') + '</div>';
   }
   function groupList(levels) {
-    const items = groups.filter(
-      (g) => !levels || rows.some((r) => r.agent === g.id && r.type === 'Resultaat'),
-    );
-    return `<div class="amList">${
-      items
-        .map((g) => {
-          const d = levelData(g.id);
-          return `<button data-group="${groups.indexOf(g)}" data-detail="${levels ? 'level' : 'agent'}" style="--c:${g.color}"><b><span>${esc(g.id)}</span><i>${levels ? 'Level ' + d.level : fmt(g.work.length || g.count)}</i></b><div class="amTiny">${levels ? d.good.length + ' goedgekeurd · ' + (d.next - d.good.length) + ' tot level ' + (d.level + 1) : g.label}</div>${levels ? `<span class="amLevel"><i style="width:${(d.good.length / d.next) * 100}%"></i></span>` : ''}</button>`;
-        })
-        .join('') || '<p>Nog geen afgerond werk in deze weergave.</p>'
-    }</div>`;
+    const items = levels
+      ? [...new Set([...scores.keys(), ...groups.map(g=>g.id)])].filter(id=>id !== 'Jij' && id !== 'Universe')
+        .sort((a,b)=>scoreOf(b).xp-scoreOf(a).xp || a.localeCompare(b))
+      : groups;
+    return '<div class="amList">' + (items.map((g,i) => {
+      if (!levels) return `<button data-group="${i}" data-detail="agent" style="--c:${g.color}"><b><span>${esc(g.id)}</span><i>${fmt(g.work.length || g.count)}</i></b><div class="amTiny">${esc(g.label || g.subtitle)}</div></button>`;
+      const d = scoreOf(g);
+      return `<button data-xp="${encodeURIComponent(g)}" style="--c:${palette(g)[0]}"><b><span>${esc(g)}</span><i>Level ${d.level}</i></b>${levelBar(d)}</button>`;
+    }).join('') || '<p>Nog geen afgerond werk in deze weergave.</p>') + '</div>';
   }
   const check = (name, label, on) =>
     `<label class="amCheck"><input type="checkbox" data-pref="${name}" ${on ? 'checked' : ''}>${label}</label>`;
@@ -1039,7 +1050,7 @@
        level
          ? `<div class="amSub"><h3>Beoordeel dit resultaat</h3><p>Je beoordeling geldt voor de hele bijdrage van ${esc(r.agent)}. Klik opnieuw om haar in te trekken.</p>
      <div class="amRow">${button('good', 'Goedgekeurd', '', 'aria-pressed="' + (r.review === 'good') + '"')}${button('fix', 'Moet beter', '', 'aria-pressed="' + (r.review === 'fix') + '"')}</div>
-     ${r.review ? `<div class="amResultMark">${r.review === 'good' ? 'Telt mee voor het level van deze agent.' : 'Deze bijdrage gaat niet mee in het extra geheugen.'}</div>` : ''}</div>`
+     ${r.review ? `<div class="amResultMark">${r.review === 'good' ? 'Goedkeuring telt één keer mee voor 20 XP.' : 'Deze bijdrage gaat niet mee in het extra geheugen.'}</div>` : ''}</div>`
          : ''
      }
      ${group.length ? `<h3>Uit hetzelfde antwoord</h3>${list(group, 5)}` : ''}
@@ -1450,8 +1461,9 @@
     all('#amAgents [data-group]').forEach((b) =>
       b.setAttribute('aria-pressed', groups[b.dataset.group]?.id === role),
     );
-    scene.filter(role, null);
-    if (selected || role) scene.focus(selected || role, !keep);
+    const present = role && groups.some(g => g.id === role);
+    scene.filter(present ? role : '', null);
+    if (selected || present) scene.focus(selected || role, !keep);
     else if (!keep) {
       scene.focus('');
       scene.home();
@@ -1544,7 +1556,7 @@
       title.textContent = levels ? 'Levels' : 'Agents';
       box.innerHTML =
         (levels
-          ? '<p>Een goedgekeurd resultaat telt één keer. Bij 1, 4, 9 en 16 goedkeuringen stijgt een agent naar het volgende level. Je kunt je beoordeling altijd intrekken.</p>'
+          ? '<p>XP voor alle gesprekken en leerrondes. Open een agent voor de verdeling.</p><p>Nieuwe kennis +2 · opdracht +10 · herstel +15 · test +5 · hergebruik +5 · goedkeuring +20. Levels beginnen bij 20, 80, 180 en 320 XP en lopen onbeperkt door.</p>'
           : '<p>Bekijk per agent de afgeronde stappen en de kernpunten in het geheugen.</p>') +
         groupList(levels);
     }
@@ -1565,6 +1577,7 @@
     ${
       param !== 'Jij'
         ? `<div class="amReview">${stats.map(([label, n]) => `<div><b>${fmt(n)}</b>${label}</div>`).join('')}</div>
+     <div style="--c:${c[0]}">${breakdown(d)}</div>
      <div class="amRow">${button(levels ? 'results' : 'proof', levels ? 'Alle bijdragen' : 'Bekijk bewijs')}${button('levels', 'Alle levels')}</div>`
         : ''
     }
@@ -1585,7 +1598,7 @@
     }
     ${
       levels
-        ? `<h3>Goedgekeurd werk</h3><div class="amTiny">Nog ${d.next - d.good.length} tot level ${d.level + 1}</div>${list(d.good, pageSize, 'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length ? `<h3>Moet beter</h3>${list(d.fix)}` : ''}`
+        ? `<h3>Goedgekeurd werk in deze weergave</h3>${list(d.good, pageSize, 'Open een resultaat en kies Goedgekeurd om bewijs toe te voegen.')}${d.fix.length ? `<h3>Moet beter</h3>${list(d.fix)}` : ''}`
         : `${
             work.length
               ? `<h3>Afgeronde stappen · ${fmt(work.length)}</h3>${work
@@ -1745,6 +1758,7 @@
       open('detail', d.point);
       return;
     }
+    if (d.xp !== undefined) return open('level', decodeURIComponent(d.xp));
     if (d.group !== undefined) {
       open(d.detail || 'agent', groups[d.group].id);
       return;

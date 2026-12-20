@@ -985,6 +985,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           if (reason && !edits.length && !gained) throw Error(reason);
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
           if (fix) {
+            const id = fix.system || step.repairs[0].file;
+            if (id && !step.resolvedIssues?.some(r => r.id === id))
+              (step.resolvedIssues ??= []).push({id, author: credits.get(reply)?.author});
             step.repairs.shift();
             if (!step.repairs.length) repair.resumeAfterRepair(steps, !!fix.system);
             refreshRepairs = true;

@@ -58,7 +58,7 @@ function create(dir, clean, hash) {
       return;
     }
   }
-  return function lessons(list, rows, roots) {
+  return function lessons(list, rows, roots, owners) {
     const known = new Set(rows.map((r) => fold(r.text))),
       added = new Map();
     for (const j of list) {
@@ -89,6 +89,7 @@ function create(dir, clean, hash) {
           row.contributors = [
             ...new Set([...row.contributors, e.author, ...(e.helpers || [])].filter(Boolean)),
           ];
+          owners?.set(e, row.agent);
           added.set(key, row);
         }
     }

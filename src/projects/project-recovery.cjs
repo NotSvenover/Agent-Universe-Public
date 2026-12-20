@@ -96,7 +96,13 @@ function session() {
   };
 }
 
-async function verify(root, changes, signal) {
+function testIds(output, passed) {
+  const pattern = passed ? /^ *ok \d+ - (.+)$/gm : /^ *not ok \d+ - (.+)$/gm;
+  return [...new Set([...String(output).matchAll(pattern)].map(([,name]) =>
+    require('node:crypto').createHash('sha256').update(name.trim()).digest('hex').slice(0,24)
+  ))];
+}
+async function verify(root, changes, signal, record) {
   signal.throwIfAborted();
   const names = new Set();
   for (const f of changes) {
@@ -254,6 +260,7 @@ async function verify(root, changes, signal) {
       out = (await run(args)).stdout;
     } catch (e) {
       signal.throwIfAborted();
+      record?.(false, testIds(e.stdout || '', false));
       const log = String(e.stdout || '') + String(e.stderr || '');
       const file = tests.find((t) =>
         log
@@ -281,9 +288,10 @@ async function verify(root, changes, signal) {
     const passed = Number(out.match(/^# pass (\d+)/m)?.[1]);
     if (!passed || !/^# fail 0\s*$/m.test(out) || /^# (?:cancelled|skipped|todo) [1-9]/m.test(out))
       throw issue('Testuitvoering onvolledig. Controleer de Node-testomgeving.', true);
+    record?.(true, testIds(out, true).slice(0, passed));
     return passed + ' Node-tests geslaagd op een tijdelijke kopie.';
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
   }
 }
-module.exports = { parse, session, verify };
+module.exports = { parse, session, verify, testIds };

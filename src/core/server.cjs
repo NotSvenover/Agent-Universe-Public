@@ -561,6 +561,7 @@ const projectFiles = require('../projects/project-files.cjs').create({
   prefs: fleet.prefs,
 });
 const collaboration = council.create({
+  experience: () => atlas.experience(allJobs()),
   studioChat,
   fleet,
   files: projectFiles,
