@@ -1180,6 +1180,41 @@ function duration(ms) {
 function timing(j, now) {
   return UniverseETA.estimate(j, jobs, now);
 }
+function updateMeter(j) {
+  if (!j?.updateProgress) return '';
+  const { proven, total } = j.updateProgress;
+  if (
+    !Number.isInteger(total) ||
+    total < 1 ||
+    !Number.isInteger(proven) ||
+    proven < 0 ||
+    proven > total
+  )
+    return '';
+  const percent = proven === total ? 100 : Math.min(99, Math.round((proven * 100) / total));
+  const status = j.state === 'Fout' ? 'Gestopt bij fout' : j.state === 'Bezig' ? 'Bezig' : j.state;
+  return (
+    '<div class="updateMeter"><div><strong>' +
+    percent +
+    '%</strong> ' +
+    proven +
+    ' van ' +
+    total +
+    ' testgroepen bewezen</div>' +
+    '<progress aria-label="Bewezen testgroepen" value="' +
+    proven +
+    '" max="' +
+    total +
+    '"></progress>' +
+    '<div>' +
+    esc(status) +
+    ' · ' +
+    j.council.steps.filter((s) => s.state === 'Getest').length +
+    ' van ' +
+    j.council.steps.length +
+    ' hoofdstukken getest</div></div>'
+  );
+}
 function progressClock(j) {
   if (j.state === 'Klaar' && j.clock?.active)
     return '<small class="workedFor">Afgerond in ' + duration(j.clock.active) + '</small>';
@@ -2190,6 +2225,9 @@ function chatRender() {
             t.id +
             t.state +
             (t.council?.phase || '') +
+            (t.updateProgress
+              ? JSON.stringify([t.updateProgress, t.council.steps.map((s) => s.state)])
+              : '') +
             (t.studio?.tests?.length || 0) +
             ':' +
             (t.studio?.steps?.map((step) => (step.checked ? 'c' : 'p')).join('') || '') +
@@ -2270,6 +2308,7 @@ function chatRender() {
           ) +
           '</small>' +
           (window.projectDesk?.trace(t) || '') +
+          updateMeter(t) +
           progressClock(t) +
           (t.studio?.steps?.length
             ? '<details class="rbSteps"' +
