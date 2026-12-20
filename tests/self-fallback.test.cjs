@@ -51,3 +51,21 @@ test('Stop tijdens een time-out sluit ook de uitwijkroute', async (t) => {
   await assert.rejects(run(args), { name: 'AbortError' });
   assert.equal(calls, 1);
 });
+test('Bij de daggrens wijken alle Codex-varianten in dezelfde poging uit', async (t) => {
+  const args = setup(t),
+    calls = [];
+  args.j.withoutCodex = false;
+  args.models = ['gpt-6.3-astra', 'gpt-6.1-sol', 'Gemini'];
+  args.ask = async (m) => {
+    calls.push([m, args.j.council.steps[0].attempts]);
+    if (m.startsWith('gpt-')) throw Error('Codex-reserve voor vandaag');
+    return '{"edits":[]}';
+  };
+  await assert.rejects(run(args), /0\/2/);
+  assert.equal(args.j.council.daySkipped, true);
+  assert.deepEqual(calls.slice(0, 2), [
+    ['gpt-6.3-astra', 1],
+    ['Gemini', 1],
+  ]);
+  assert.ok(calls.slice(1).every(([name]) => name === 'Gemini'));
+});

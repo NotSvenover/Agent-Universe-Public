@@ -342,3 +342,30 @@ test('Zaterdagavond tot zaterdagavond raakt acht dagen. Zondag resteren zeven.',
   const renewed = day.describe(day.advance(last, w(0, reset + week), reset));
   assert.deepEqual([renewed.days, renewed.limit, renewed.used], [8, 12.5, 0]);
 });
+test('Vooraf extra ruimte voor uitsluitend deze zelfupdate, nooit voorbij de accountreserve', async (t) => {
+  let used = 30;
+  const meter = usage.create(
+    temp(t),
+    () => {},
+    async () => ({
+      rateLimits: {
+        primary: {
+          usedPercent: used,
+          windowDurationMins: 10080,
+          resetsAt: Math.floor(Date.now() / 1000) + 5 * 86400,
+        },
+      },
+    }),
+  );
+  const job = { selfEdit: true, council: {} };
+  const q = await meter.check();
+  assert.throws(() => meter.permit({}, q.daily.day, true));
+  meter.permit(job, q.daily.day, true);
+  used = 49;
+  await meter.check();
+  assert.equal(meter.get(job).allowedOnce, true);
+  assert.equal(meter.get({ ...job }).hold, true);
+  used = 99;
+  await meter.check();
+  assert.equal(meter.get(job).hold, true);
+});
