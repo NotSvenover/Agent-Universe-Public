@@ -4,7 +4,8 @@
     inset: 0;
     z-index: 2147483647;
     display: grid;
-    place-items: center;
+    place-items: safe center;
+    overflow: auto;
     background: radial-gradient(ellipse at 50% 40%, #102d34 0%, #09131d 38%, #05090f 76%);
     color: #f1faf9;
     font:
@@ -18,14 +19,14 @@
     padding: 24px 0;
   }
   #uvLaunch svg {
-    width: 150px;
+    width: min(340px, 72vw, 46vh);
     display: block;
-    margin: 0 auto 16px;
+    margin: 0 auto 4px;
     filter: drop-shadow(0 0 15px #48f4d94a);
   }
   #uvLaunch .orbit {
-    transform-origin: 90px 90px;
-    animation: uvOrbit 12s linear infinite;
+    transform-origin: 0 0;
+    animation: uvOrbit 28s linear infinite;
   }
   #uvLaunch .core {
     animation: uvBreathe 2.8s ease-in-out infinite;
@@ -42,7 +43,7 @@
   }
   #uvLaunch small {
     display: block;
-    color: #86a9b5;
+    color: #a4c4d2;
     font:
       12px/1.5 Consolas,
       monospace;
@@ -77,6 +78,10 @@
   #uvLaunch [data-note] {
     font-size: 13px;
     color: #9eb6c5;
+  }
+  #uvLaunch[data-done] .orbit,
+  #uvLaunch[data-done] .core {
+    animation: none;
   }
   #uvLaunch button {
     padding: 10px 18px;
@@ -114,7 +119,7 @@
 </style>
 <div id="uvLaunch" role="status" aria-live="polite">
   <section>
-    <svg viewBox="0 0 180 180" aria-hidden="true">
+    <svg viewBox="-172 -105 344 210" aria-hidden="true">
       <defs>
         <radialGradient id="uvStar">
           <stop stop-color="#fff" />
@@ -122,19 +127,25 @@
           <stop offset="1" stop-color="#41ccda" stop-opacity="0" />
         </radialGradient>
       </defs>
-      <g class="orbit" fill="none" stroke="#62cccb">
-        <circle cx="90" cy="90" r="75" stroke-dasharray="1 9" opacity=".52" />
-        <ellipse cx="90" cy="90" rx="68" ry="28" transform="rotate(-28 90 90)" />
-        <ellipse cx="90" cy="90" rx="68" ry="28" transform="rotate(32 90 90)" opacity=".55" />
-        <ellipse cx="90" cy="90" rx="28" ry="68" stroke="#9caff8" opacity=".78" />
-        <g stroke="none">
-          <circle cx="30" cy="122" r="5" fill="#85ffe0" />
-          <circle cx="147" cy="126" r="4" fill="#93b9ff" />
-          <circle cx="90" cy="22" r="5" fill="#c2abff" />
+      <circle r="104" fill="url(#uvStar)" opacity=".13" />
+      <g transform="rotate(-18) scale(1 .46)">
+        <g fill="none" stroke="#92bbff" opacity=".34">
+          <circle r="153" stroke-dasharray="1 9" />
+          <circle r="118" stroke-width=".7" />
+          <circle r="88" stroke-dasharray="2 7" />
+        </g>
+        <g class="orbit">
+          <path transform="rotate(0)" d="M5 0 C22 -66 103 -76 138 -18 S132 123 61 146" stroke="#7fffe4" fill="none" stroke-linecap="round" stroke-width="3" stroke-dasharray=".1 8 .1 4 .1 12" />
+          <path transform="rotate(72)" d="M5 0 C22 -66 103 -76 138 -18 S132 123 61 146" stroke="#87ceff" fill="none" stroke-linecap="round" stroke-width="3" stroke-dasharray=".1 8 .1 4 .1 12" />
+          <path transform="rotate(144)" d="M5 0 C22 -66 103 -76 138 -18 S132 123 61 146" stroke="#b3acff" fill="none" stroke-linecap="round" stroke-width="3" stroke-dasharray=".1 8 .1 4 .1 12" />
+          <path transform="rotate(216)" d="M5 0 C22 -66 103 -76 138 -18 S132 123 61 146" stroke="#74dbff" fill="none" stroke-linecap="round" stroke-width="3" stroke-dasharray=".1 8 .1 4 .1 12" />
+          <path transform="rotate(288)" d="M5 0 C22 -66 103 -76 138 -18 S132 123 61 146" stroke="#c6fff4" fill="none" stroke-linecap="round" stroke-width="3" stroke-dasharray=".1 8 .1 4 .1 12" />
+          <circle cx="118" r="5" fill="#adffec" />
+          <circle cx="-88" r="4" fill="#bcc4ff" />
         </g>
       </g>
-      <circle class="core" cx="90" cy="90" r="27" fill="url(#uvStar)" />
-      <circle cx="90" cy="90" r="6" fill="#efffff" />
+      <circle class="core" r="45" fill="url(#uvStar)" />
+      <path d="M0 -21 Q2 -2 23 0 Q2 2 0 21 Q-2 2 -23 0 Q-2 -2 0 -21" fill="white" />
     </svg>
     <h1>Agent <span>Universe</span></h1>
     <small data-stage>Desktop</small>

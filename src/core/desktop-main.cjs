@@ -137,7 +137,15 @@ function start() {
       app.exit(1);
     }
   });
-  worker.on('message', ({ ready, id, error, reply, relaunch }) => {
+  worker.on('message', ({ ready, id, error, reply, relaunch, startup }) => {
+    if (startup === 'team') {
+      if (!smoke && !win.isDestroyed()) {
+        win.webContents.executeJavaScript(
+          "document.querySelector('#uvLaunch [data-status]')?.replaceChildren('Je AI-team en gesprekken voorbereiden…')"
+        ).catch(() => {});
+      }
+      return;
+    }
     if (relaunch && live) {
       closing = true;
       app.relaunch();
