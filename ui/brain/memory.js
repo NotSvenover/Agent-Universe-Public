@@ -224,7 +224,7 @@
             .join('');
       } while (usedShades.has(color) && usedShades.size < 360);
       usedShades.add(color);
-      shades.set(name, [color, 'Specialist']);
+      shades.set(name, [color, name.endsWith(' Developer') ? 'Ontwikkeling' : 'Specialist']);
     }
     return shades.get(name);
   }
