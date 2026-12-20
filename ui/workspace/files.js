@@ -78,7 +78,7 @@ window.projectDesk = (() => {
     interviews.delete(r);
     if (r === focused) controls(r);
   }
-  async function permission(r, edit) {
+  async function permission(r, edit, universe = false) {
     if (!edit) return true;
     const access = pref(r).access;
     if (access === 'read') {
@@ -92,7 +92,7 @@ window.projectDesk = (() => {
         'toAgent',
         'Bestanden wijzigen?',
         'Universe mag voor deze opdracht schrijven in ' +
-          (picked(r).label || 'de projectmap') +
+          (universe ? 'Agent Universe zelf' : picked(r).label || 'de projectmap') +
           '.',
         'Toestaan',
       ))
