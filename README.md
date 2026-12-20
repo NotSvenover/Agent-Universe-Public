@@ -12,6 +12,12 @@ Gebruik je Universe al? Kies **Updates** in je bestaande installatie. Laat voor 
 
 [Broncode (ZIP)](https://github.com/NotSvenover/Agent-Universe-Public/archive/refs/heads/main.zip) · [Bestaande installatie bijwerken](#bijwerken-op-windows) · [Hulp bij problemen](#hulp-bij-problemen)
 
+## Eco 2.0 voor lokale AI
+
+Universe stemt de lokale wachtrij automatisch af op processorkernen, beschikbaar werkgeheugen en, waar Windows de meting levert, totale schijfactiviteit. Er lopen maximaal twee lokale opdrachten tegelijk. Vanaf 90% schijfactiviteit wacht een nieuwe modelstart 2,5 seconden en verwerkt de wachtrij één opdracht tegelijk. Deze meting zegt niets over de slijtage van een afzonderlijke SSD.
+
+De ingebouwde modellen blijven bij voldoende ruimte 30, 90 of 180 seconden beschikbaar. Een nieuw verzoek krijgt een eigen context. Bij weinig vrij geheugen geeft Universe ongebruikte modellen vrij. Ollama ontvangt een passende bewaartijd per verzoek. Dit beheer blijft actief, ook als je Eco voor het aantal chatadviezen uitzet.
+
 ## Handmatige installatie vanuit de broncode op Windows
 
 ### 1. Installeer Node.js
