@@ -1061,7 +1061,7 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     if (senders.has(g.id)) return 850;
     const coreRole = ['Manager', 'Developer', 'Assistent', 'Assistant'].indexOf(g.id);
     if (coreRole >= 0) return 800 - coreRole;
-    const last = Number(g.work?.[0]?.at || 0);
+    const last = Math.max(g.latest || 0, Number(g.work?.[0]?.at || 0));
     const recent = Math.max(0, 1 - Math.max(0, now - last) / 3600000);
     return (
       100 * recent +

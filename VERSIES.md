@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.25
+
+Verbeteren deelt bestaande en nieuwe kennis in op vakgebied. Geslaagde controles uit een lopende update krijgen een eigen plek in het projectgeheugen. Het brein vermeldt welke specialisten meewerkten als die gegevens beschikbaar zijn. Bij oudere controles staat de indeling op vakgebied vermeld.
+
 ## v0.50.24
 
 Doorlopende updates wisselen automatisch tussen open eisen en bewaren hun voortgang. De wachttijd neemt toe als een ronde geen nieuw bewijs oplevert. Pauzeren blijft mogelijk.

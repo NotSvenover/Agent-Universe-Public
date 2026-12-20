@@ -492,6 +492,7 @@
     );
     rows = rows.map((r) => ({ ...r, agent: roleName(r.agent) }));
     keys = new Map(data.rows.map((r) => [r.key, r]));
+    const latest = new Map();
     const counts = new Map(),
       history = new Map();
     for (const j of jobs) {
@@ -503,7 +504,10 @@
         history.get(a.name).push({ project: rootOf(j), model: a.model, at: a.end || j.created });
       }
     }
-    for (const row of rows) counts.set(row.agent, (counts.get(row.agent) || 0) + 1);
+    for (const row of rows) {
+      counts.set(row.agent, (counts.get(row.agent) || 0) + 1);
+      latest.set(row.agent, Math.max(latest.get(row.agent) || 0, Number(row.at) || 0));
+    }
     const signal = currentSignal();
     showSignal(signal);
     const activeJobs = signal.active;
@@ -519,6 +523,7 @@
         id,
         count,
         work: history.get(id) || [],
+        latest: latest.get(id) || 0,
         color: palette(id)[0],
         subtitle: palette(id)[1],
       }))
@@ -999,6 +1004,7 @@
     box.innerHTML = `<div class="amMeta" style="--c:${palette(r.agent)[0]}"><i class="amDot"></i>${esc(r.agent)}${r.pinned ? ' ★' : ''}</div>
    <div class="amTiny">${esc(projectName(r.root))} · ${when(r.at)}</div>
    ${r.model ? `<div class="amTiny">${esc(r.model)}</div>` : ''}
+   ${r.type === 'Update' ? '<div class="amTiny">' + (r.byTopic ? 'Ingedeeld op vakgebied' : 'Bijdrage van ' + esc(r.agent)) + (r.contributors?.length ? ' · Team ' + esc(r.contributors.join(', ')) : '') + '</div>' : ''}
    ${r.photo ? `<img class="amPhoto" src="${url}/atlas/image/${r.key}" alt="Eigen afbeelding">${button('shape', 'Gebruik als vorm')}` : ''}
    <div class="amProse">${esc(r.text)}</div>
    ${

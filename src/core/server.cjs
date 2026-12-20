@@ -146,9 +146,17 @@ if (previousJobs !== cleanJobs) {
   fs.writeFileSync(file + '.redacted', cleanJobs);
   fs.renameSync(file + '.redacted', file);
 }
+const proofVersions = new WeakMap();
 function save() {
   const now = Date.now();
   for (const j of jobs) {
+    if (j.selfEdit && j.council?.steps) {
+      const version = j.council.steps.map((t) => Object.keys(t.evidence || {}).length).join(',');
+      if (proofVersions.get(j) !== version) {
+        proofVersions.set(j, version);
+        atlas.changed();
+      }
+    }
     if (j.state === 'Bezig' && running.has(j.id)) {
       eta.begin(j, now);
       j.clock.latest = now;

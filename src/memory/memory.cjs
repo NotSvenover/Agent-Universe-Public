@@ -338,6 +338,7 @@ function create(dir, learning) {
   function visible(list) {
     return new Set(list.filter((j) => !j.rootId).map((j) => j.id));
   }
+  const lessons = require('./update-lessons.cjs').create(dir, clean, hash);
   const excerpts = new Map();
   function index(list, includeLibrary = true) {
     if (includeLibrary) library.check();
@@ -424,6 +425,7 @@ function create(dir, learning) {
       if (roots.has(note.root)) push({ ...note, photo: !!photo });
     for (const entry of learning?.rows() || []) push(entry);
     if (includeLibrary) for (const entry of library.rows) push(entry);
+    for (const entry of lessons(list, rows, roots)) push(entry);
     return rows.sort((a, b) => a.at - b.at);
   }
   function view(list, version) {
@@ -581,9 +583,10 @@ function create(dir, learning) {
     ).filter(
       (r) =>
         !r.hidden &&
-        r.turn !== j.id &&
+        (r.turn !== j.id || (live && r.type === 'Update')) &&
         r.review !== 'fix' &&
-        (r.at <= j.created || (live && r.type === 'Bron' && r.at <= Date.now())) &&
+        (r.at <= j.created ||
+          (live && (r.type === 'Bron' || r.type === 'Update') && r.at <= Date.now())) &&
         (r.pinned || r.note || !recent.includes(r.text)) &&
         !r.text.includes('[sleutel verwijderd]') &&
         !r.text.includes('[privé]'),

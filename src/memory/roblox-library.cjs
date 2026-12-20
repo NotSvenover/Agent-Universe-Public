@@ -3,6 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path');
 const { createHash } = require('node:crypto');
 const name = 'LihFolk Vault V2';
+const { owner } = require('./knowledge-owner.cjs');
 const agents = new Set(
   'Integratie Developer Architect Gegevensbeheer Frontend Designer Analist Optimalisatie Manager Onderzoeker Reviewer Tester Toegankelijkheid'.split(
     ' ',
@@ -159,7 +160,7 @@ function readLibrary(file, clean) {
       root: '@knowledge',
       library: 'roblox',
       type: 'Bron',
-      agent,
+      agent: owner({ title, topic }, text, agent),
       model: name + ' · ' + topic,
       at: data.at,
       text,
@@ -217,7 +218,11 @@ function readLibrary(file, clean) {
     if (text === title) text = (title + '\n' + ranked[0].s).slice(0, size - 1) + '…';
     return { ...best, text };
   }
-  return { rows, search, version: createHash('sha256').update(raw).digest('hex') };
+  return {
+    rows,
+    search,
+    version: createHash('sha256').update('ownership-v1').update(raw).digest('hex'),
+  };
 }
 function create(dir, clean, changed = () => {}) {
   const file = path.join(dir, 'roblox-vault.json');
