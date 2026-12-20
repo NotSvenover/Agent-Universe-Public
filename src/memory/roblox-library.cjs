@@ -221,7 +221,7 @@ function readLibrary(file, clean) {
   return {
     rows,
     search,
-    version: createHash('sha256').update('ownership-v1').update(raw).digest('hex'),
+    version: createHash('sha256').update('ownership-v2-frameworks').update(raw).digest('hex'),
   };
 }
 function create(dir, clean, changed = () => {}) {

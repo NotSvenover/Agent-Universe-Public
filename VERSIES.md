@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.50.32
+
+- De woorden Spring en Recoil in lessen over spelfysica wijzen alleen bij passende technische context op een softwareframework.
+
 ## v0.50.31
 
 - [587 framework-, engine- en toolprofielen](docs/FRAMEWORKS.md). Acht bestaande rollen delen hun naam met een taalprofiel. Universe kiest specialisten binnen het bestaande team.

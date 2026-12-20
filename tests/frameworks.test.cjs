@@ -110,3 +110,15 @@ test('Bestaande taalpunten krijgen één eigenaar en dezelfde sleutel', (t) => {
     [rows[0].key],
   );
 });
+
+test('Spelfysica blijft gescheiden van Java Spring en React Recoil', () => {
+  for (const t of [
+    'Tween vs Spring',
+    'Recoil in a game, from a gun',
+    'Use a spring in the suspension.',
+    'Gun Feel - Recoil, Spread, Bloom and Headshot Multipliers',
+  ])
+    assert.deepEqual(fw.find(t), []);
+  assert.ok(fw.find('Gebruik Spring in Java').includes('Spring Framework Developer'));
+  assert.ok(fw.find('Gebruik Recoil in React').includes('Recoil Developer'));
+});
