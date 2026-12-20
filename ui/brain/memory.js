@@ -999,6 +999,7 @@
     box.innerHTML = `<div class="amMeta" style="--c:${palette(r.agent)[0]}"><i class="amDot"></i>${esc(r.agent)}${r.pinned ? ' ★' : ''}</div>
    <div class="amTiny">${esc(projectName(r.root))} · ${when(r.at)}</div>
    ${r.model ? `<div class="amTiny">${esc(r.model)}</div>` : ''}
+   ${r.type === 'Update' ? '<div class="amTiny">' + (r.byTopic ? 'Ingedeeld op vakgebied' : 'Bijdrage van ' + esc(r.agent)) + (r.contributors?.length ? ' · Team ' + esc(r.contributors.join(', ')) : '') + '</div>' : ''}
    ${r.photo ? `<img class="amPhoto" src="${url}/atlas/image/${r.key}" alt="Eigen afbeelding">${button('shape', 'Gebruik als vorm')}` : ''}
    <div class="amProse">${esc(r.text)}</div>
    ${

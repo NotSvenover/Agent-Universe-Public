@@ -94,7 +94,7 @@ function create(c, save, ask, local, codex) {
       helpers = replies.filter((r) => r.status === 'fulfilled').map((r) => r.value);
       return helpers.length > 0;
     },
-    write(model, input, background, fn) {
+    write(model, input, background, fn, credit) {
       const review = input.startsWith('Independent code review.');
       const role = review ? 'Reviewer' : background ? 'Integratie' : author;
       if (helpers.length) {
@@ -106,6 +106,7 @@ function create(c, save, ask, local, codex) {
           '\nEnd notes.\n' +
           input.slice(at);
       }
+      credit?.({ author: role, helpers: helpers.map((h) => h.name) });
       return track(role, model, input, fn);
     },
   };
