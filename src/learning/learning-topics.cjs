@@ -442,7 +442,7 @@ async function plan(terms, catalog, signal, get = request, recent = new Set()) {
   signal.throwIfAborted();
   const docs = [...catalog],
     ids = new Set(catalog.map((s) => s.key));
-  for (const item of extra.flat())
+  for (const item of [...extra.flat(), ...guides.discover(terms,new Set(),source)])
     if (!ids.has(item.key)) {
       ids.add(item.key);
       docs.push(item);
@@ -451,7 +451,8 @@ async function plan(terms, catalog, signal, get = request, recent = new Set()) {
     picks = [],
     missing = [];
   for (const term of terms) {
-    let items = rank(term, docs).filter((d) => suitable(term, d));
+    const exactGuides=docs.filter(d=>guides.trusted(d.area,d.url)&&normalize(d.area)===normalize(term));
+    let items = [...new Set([...exactGuides,...rank(term, docs).filter((d) => suitable(term, d))])];
     if (!items.length && !group(term) && !tokens(term).includes('coding'))
       items = (await wiki(term, signal, get)).filter((d) => suitable(term, d));
     if (!items.length) missing.push(term);

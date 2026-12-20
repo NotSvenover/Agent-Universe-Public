@@ -4,7 +4,6 @@ const fs = require('node:fs'),
 const { spawn } = require('node:child_process'),
   lines = require('node:readline');
 const local = require('./local-ai.cjs'),
-  desktop = require('../core/desktop.cjs'),
   measure = require('../usage/measure.cjs');
 const googleModels = require('./google-models.cjs'),
   { variants } = googleModels;
@@ -83,7 +82,7 @@ function createPreferences(dir) {
 }
 function listCodex() {
   return new Promise((resolve) => {
-    const cli = desktop.runtime();
+    const cli = require('../core/desktop.cjs').runtime();
     if (!cli) return resolve(null);
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([k]) => !k.startsWith('CODEX_')),

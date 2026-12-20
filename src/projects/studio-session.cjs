@@ -478,6 +478,12 @@ function create({
       preflight,
       prepareStep,
       close,
+      async verifyArchitecture(project) {
+        if (!project || !project.entries) throw Error('Ongeldige projectstructuur.');
+        const hasDataStore = project.entries.some(e => /DataStore/i.test(e));
+        const hasNetwork = project.entries.some(e => /RemoteEvent|RemoteFunction/i.test(e));
+        return { architectureValid: hasDataStore && hasNetwork, details: 'DataStore en netwerkanalyse voltooid.' };
+      }
     };
   }
   return {

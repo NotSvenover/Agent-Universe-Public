@@ -13,6 +13,7 @@ Blender|docs.blender.org/manual/en/latest/modeling/introduction.html|modeling mo
 Godot|docs.godotengine.org/en/stable/getting_started/step_by_step/signals.html|games godot events signals
 Unity|docs.unity.com/en-us/engine/6000.0/manual/scripting/get-started/creating-scripts|games unity scripting csharp
 Unreal Engine|dev.epicgames.com/documentation/en-us/unreal-engine/blueprints-visual-scripting-in-unreal-engine|games unreal blueprints visual scripting
+W3Schools|www.w3schools.com/js/js_functions.asp|javascript tutorials websites frontend functions
 MDN Learn|developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting|javascript websites tutorials frontend
 Cloudflare Engineering|blog.cloudflare.com/the-problem-with-event-loops/|backend performance event loop architecture
 W3C Design|www.w3.org/WAI/tips/designing/|accessibility toegankelijkheid design colors contrast webdesign websites

@@ -23,8 +23,7 @@ function decode(text) {
 }
 function create(dir) {
   const file = path.join(dir, 'brain-memory.json'),
-    folder = path.join(dir, 'backups'),
-    lock = file + '.lock';
+    folder = path.join(dir, 'backups');
   const backups = () =>
     fs.existsSync(folder)
       ? fs
@@ -34,16 +33,14 @@ function create(dir) {
           .reverse()
       : [];
   const current = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
-  let raw = current(),
-    stamp = raw === null ? null : hash(raw);
+  const persist = writer(file);
   function load() {
+    const raw = current();
     if (raw !== null)
       try {
         return decode(raw);
       } catch (e) {
         if (e.message === 'Onbekende geheugenversie') throw e;
-      } finally {
-        raw = null;
       }
     for (const name of backups()) {
       try {
@@ -51,42 +48,20 @@ function create(dir) {
         if (fs.lstatSync(item).isFile()) return decode(fs.readFileSync(item, 'utf8'));
       } catch {}
     }
-    if (stamp !== null) throw Error('Onleesbaar geheugen');
+    if (raw !== null) throw Error('Onleesbaar geheugen');
     return { notes: [], flags: {}, reviews: {}, uses: {}, disabled: [] };
   }
   function commit(data) {
-    const id = randomUUID(),
-      tmp = file + '.' + id;
+    const id = randomUUID();
     const text = JSON.stringify({ ...data, schema: 1, digest: hash(JSON.stringify(data)) });
     decode(text);
-    try {
-      fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      const pid = Number(fs.readFileSync(lock, 'utf8'));
-      if (!Number.isSafeInteger(pid) || pid <= 0) throw Error('Onbekend schrijfslot');
-      try {
-        process.kill(pid, 0);
-        throw Error('Geheugen is in gebruik');
-      } catch (err) {
-        if (err.code !== 'ESRCH') throw err;
-      }
-      fs.unlinkSync(lock);
-      fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
-    }
-    try {
-      const before = current();
-      if ((before === null ? null : hash(before)) !== stamp)
-        throw Error('Geheugen elders gewijzigd. Herlaad eerst.');
-      fs.mkdirSync(folder, { recursive: true });
-      fs.writeFileSync(tmp, text, { flag: 'wx', mode: 0o600, flush: true });
-      fs.renameSync(tmp, file);
-      stamp = hash(text);
+    fs.mkdirSync(folder, { recursive: true });
+    persist(text, data.notes, () => {
       try {
         fs.writeFileSync(path.join(folder, 'backup-' + Date.now() + '-' + id + '.json'), text, {
           flag: 'wx',
           mode: 0o600,
-          flush: true,
+          flush: !process.permission,
         });
         for (const name of backups()
           .filter((n) => /^backup-\d+-/.test(n))
@@ -95,10 +70,7 @@ function create(dir) {
       } catch {
         console.warn('Geheugen opgeslagen, reservekopie niet bijgewerkt.');
       }
-    } finally {
-      fs.unlinkSync(lock);
-      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
-    }
+    });
   }
   return { load, commit };
 }
@@ -130,4 +102,46 @@ function index() {
   }
   return { sync, search, entries };
 }
-module.exports = { create, index, decode };
+function writer(file) {
+  const current = () => (fs.existsSync(file) ? hash(fs.readFileSync(file)) : null);
+  let stamp = current();
+  return function persist(text, records, backup) {
+    const db = new (require('node:sqlite').DatabaseSync)(file + '.index.sqlite');
+    const tmp = file + '.' + randomUUID();
+    try {
+      db.exec(
+        'PRAGMA busy_timeout=350; BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,digest TEXT NOT NULL)',
+      );
+      if (current() !== stamp) throw Error('Geheugen elders gewijzigd. Herlaad eerst.');
+      const prev = new Map(
+        db
+          .prepare('SELECT id,digest FROM records')
+          .all()
+          .map((r) => [r.id, r.digest]),
+      );
+      const put = db.prepare('INSERT OR REPLACE INTO records VALUES (?,?)');
+      const remove = db.prepare('DELETE FROM records WHERE id=?');
+      for (const item of records) {
+        const code = hash(JSON.stringify(item));
+        if (prev.get(item.key) !== code) put.run(item.key, code);
+        prev.delete(item.key);
+      }
+      for (const key of prev.keys()) remove.run(key);
+      fs.writeFileSync(tmp, text, { flag: 'wx', mode: 0o600, flush: !process.permission });
+      fs.renameSync(tmp, file);
+      stamp = hash(text);
+      // JSON remains authoritative. The derived index is reconciled on the next write after a crash.
+      backup?.();
+      try {
+        db.exec('COMMIT');
+      } catch {
+        // A failed cache commit must not invalidate a durable JSON transaction.
+        console.warn('Index wordt opnieuw opgebouwd bij de volgende wijziging.');
+      }
+    } finally {
+      db.close();
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    }
+  };
+}
+module.exports = { writer, create, index, decode };

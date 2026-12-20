@@ -70,21 +70,22 @@ function advance(previous, window, at) {
       previous.spent > previous.high ||
       (previous.high > previous.spent && used < previous.spent && previous.since === start));
   if (previousWeek || mixed) {
-    return {
-      v: 2,
-      day,
-      since: weekBeganToday ? start : at,
-      at,
-      weekEnd: window.reset,
-      high: used,
-      spent: used,
-      carry: 0,
-    };
+    since = weekBeganToday ? start : at;
+    spent = weekBeganToday ? used : 0;
   } else if (rolling || nearMidnight) {
     high = Math.max(used, previous.high);
     spent += high - previous.high;
   } else if (weekBeganToday) spent = used;
-  return { v: 2, day, since, at, weekEnd: window.reset, high, spent: round(spent), carry: 0 };
+  return {
+    v: 2,
+    day,
+    since,
+    at,
+    weekEnd: window.reset,
+    high,
+    spent: round(Math.min(high, Math.max(0, spent))),
+    carry: 0,
+  };
 }
 function describe(s) {
   const { start, reset } = bounds(s.at);

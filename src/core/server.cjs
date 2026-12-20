@@ -349,14 +349,14 @@ const meter = require('../usage/usage.cjs').create(dir, (q) => {
 // Short hand-offs, alternate providers and normal chats all pass through this boundary.
 const prepared = new WeakMap();
 function memoryFor(j, input) {
-  if (!j.rootId || j.canva) return input;
+  if (j.canva || (!j.rootId && !j.id)) return input;
   learning.sync();
   const cached = prepared.get(j);
   let extra = cached?.text;
   if (!cached || cached.revision !== atlas.revision) {
     const list = allJobs(),
       compact = !!(j.council || j.localReason || j.coordinated || j.quickTeam);
-    const { history } = chat.recent(list, j, compact);
+    const { history } = j.rootId?chat.recent(list, j, compact):{history:''};
     extra = atlas.recall(list, j, history, compact);
     prepared.set(j, { text: extra, revision: atlas.revision });
   }
@@ -868,7 +868,7 @@ async function programUpdate(key, id, res) {
     res.once('finish', () =>
       service.handover(server, url, () => {
         updating = false;
-      }),
+      },context.undoInstall),
     );
     res.once('close', () => {
       if (!res.writableFinished) updating = false;
@@ -1265,10 +1265,9 @@ const server = http
           studioChat.attach(next, items?.studio, items?.studioTest);
         }
         const selfTask =
-          next.standalone &&
-          !next.studio &&
-          require('../projects/self-edit.cjs').resolve(
-            task,
+          !selection?.length && !scope &&
+          require('../projects/self-edit.cjs').resolveFor(
+            next, task,
             allJobs().filter((j) => j.rootId === next.rootId),
           );
         if (selfTask) {

@@ -52,3 +52,47 @@ test('Onbekende verdiepende bronnen volgen na bekende basisstof', async () => {
   assert.ok(more.some((d) => d.url.includes('Web_Workers')));
   assert.ok(more.every((d) => !seen.has(d.key)));
 });
+
+test('Lespagina en open appcode zijn tijdens de eerste selectie beschikbaar', async () => {
+  covers(['W3Schools', 'MDN Learn']);
+  const plan = await focus.plan(['W3Schools'], [], new AbortController().signal, async () => ({}));
+  assert.ok(plan.queue.some((s) => s.area === 'W3Schools'));
+  const docs = require('../src/learning/design-discovery.cjs').discover(
+    '### Bookmarks\n- [Example](https://example.org/) useful [Source Code](https://github.com/example/bookmarks)',
+    '',
+  );
+  assert.ok(JSON.stringify(docs).includes('example/bookmarks'));
+  for (const item of all) {
+    const lesson =
+      'The ' + item.area + ' example processes validated requests in a separate worker thread.';
+    assert.ok(
+      require('../src/learning/learning.cjs')
+        .passage(guides.content('<main><p>' + lesson + '</p></main>'))
+        .includes(item.area),
+    );
+  }
+});
+
+test('Elke lesgever is bereikbaar via de echte planning en verwerking van een HTML-antwoord', async (t) => {
+  const learning = require('../src/learning/learning.cjs');
+  const signal = new AbortController().signal;
+  const response = t.mock.method(
+    globalThis,
+    'fetch',
+    async (url) =>
+      new Response(
+        '<main><p>Technical documentation explains how to process the incoming requests without blocking the main thread.</p><script>unexpected()</script></main>',
+      ),
+  );
+  for (const item of all) {
+    const plan = await focus.plan([item.area], [], signal, async () => ({}));
+    assert.ok(
+      plan.queue.some((s) => s.url === item.url),
+      item.area,
+    );
+    const lesson = learning.passage(await learning.download(item, signal));
+    assert.match(lesson, /incoming requests/);
+    assert.doesNotMatch(lesson, /unexpected/);
+  }
+  assert.equal(response.mock.callCount(), all.length);
+});

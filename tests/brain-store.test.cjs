@@ -16,6 +16,18 @@ test('Transacties weigeren gelijktijdige verouderde schrijvers en behouden ongew
     state = one.load(),
     old = other.load();
   one.commit(state);
+  assert.deepEqual(one.load(), state);
+  assert.deepEqual(one.load(), state);
+  const dbLock = new (require('node:sqlite').DatabaseSync)(
+    path.join(dir, 'brain-memory.json.index.sqlite'),
+  );
+  try {
+    dbLock.exec('BEGIN IMMEDIATE');
+    assert.throws(() => one.commit(state), /locked/);
+  } finally {
+    dbLock.close();
+  }
+  one.commit(state);
   assert.throws(() => other.commit(old), /elders/);
   const ix = db.index(),
     a = { key: 'a', text: 'a' },
@@ -51,4 +63,50 @@ test('Oud geheugen migreert bij schrijven, toekomstige versies blijven intact en
   ix.search(data, 'x', find);
   assert.deepEqual(ix.search(data, 'x', find), [0, 1]);
   assert.deepEqual(ix.search({ facts: [{ key: 'a' }] }, 'x', find), [1, 2]);
+});
+
+test('De index herstelt na een afgebroken transactie en wijzigt alleen gewijzigde rijen', (t) => {
+  const dir = setup(t),
+    file = path.join(dir, 'brain-memory.json.index.sqlite');
+  const { DatabaseSync } = require('node:sqlite'),
+    store = db.create(dir),
+    state = store.load();
+  state.notes = [
+    { key: 'a', text: 'one' },
+    { key: 'b', text: 'two' },
+  ];
+  store.commit(state);
+  const entries = () => {
+    const sql = new DatabaseSync(file);
+    try {
+      return sql.prepare('SELECT rowid,id,digest FROM records ORDER BY id').all();
+    } finally {
+      sql.close();
+    }
+  };
+  const [one, two] = entries();
+  state.notes[1].text = 'changed';
+  state.notes.push({ key: 'c', text: 'new' });
+  store.commit(state);
+  assert.deepEqual(entries()[0], one);
+  assert.notEqual(entries()[1].digest, two.digest);
+  state.notes.splice(1, 1);
+  const original = DatabaseSync.prototype.exec;
+  const fail = t.mock.method(DatabaseSync.prototype, 'exec', function (query) {
+    if (query === 'COMMIT') throw Error('interrupted');
+    return original.call(this, query);
+  });
+  try {
+    store.commit(state);
+  } finally {
+    fail.mock.restore();
+  }
+  const fresh = db.create(dir);
+  assert.deepEqual(fresh.load(), state);
+  fresh.commit(state);
+  assert.deepEqual(
+    entries().map((x) => x.id),
+    ['a', 'c'],
+  );
+  assert.deepEqual(entries()[0], one);
 });

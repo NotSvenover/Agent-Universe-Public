@@ -135,10 +135,12 @@ function example(names) {
   return '';
 }
 function requirements(goal) {
+  const phase = /^(?:[-*][ \t]+)?(?:Phase|Fase)[ \t]+\d+[ \t]*[—–:.-][ \t]*[^\r\n]+/i.exec(goal);
   const entries = goal
     .split(/\r?\n/)
     .map((x) => x.trim())
-    .filter((x) => /^[-*] +\S/.test(x));
+    .filter((x) => /^[-*] +\S/.test(x) && x !== phase?.[0]);
+  if (phase && entries.length) return entries.map((item) => phase[0] + '\n' + item);
   if (!entries.length) {
     const numbered = goal
       .split(/\r?\n/)
@@ -241,14 +243,62 @@ function chooseModel(choices, index, avoid) {
   const pool = others.length ? others : choices;
   return pool[index % pool.length];
 }
+function evaluateWork(parts, steps, passed, changed = []) {
+  const requirements = parts.map((part, index) => {
+    const step = steps[index];
+    const isVerified = step?.state === 'Getest';
+    return {
+      title: part.title,
+      requested: part.goal,
+      actual: isVerified ? 'Getest' : 'Niet bewezen',
+      verified: isVerified,
+      outstanding: isVerified ? [] : Array.isArray(step?.todo) ? [...step.todo] : [],
+    };
+  });
+  const mistakes = [];
+  const techniques = [];
+  for (const [index, requirement] of requirements.entries()) {
+    const step = steps[index];
+    if (!requirement.verified)
+      mistakes.push({
+        title: requirement.title,
+        reason: step?.reason || 'Het gevraagde resultaat is niet bewezen.',
+      });
+    if (step?.failedChecks > 0)
+      mistakes.push({
+        title: requirement.title,
+        reason: step.failedChecks + ' eerdere pogingen mislukt.',
+      });
+  }
+  const verified = requirements.filter((item) => item.verified).length;
+  if (verified > 0) techniques.push('Afzonderlijke onderdelen met bewijs controleren');
+  if (Number.isInteger(passed) && passed > 0)
+    techniques.push('Regressietests uitvoeren in de testkopie');
+  if (changed.length > 0 && verified === requirements.length)
+    techniques.push('Bronwijzigingen vóór het opslaan vergelijken met de testkopie');
+  return {
+    requirements,
+    actual: {
+      requested: requirements.length,
+      verified,
+      pending: requirements.length - verified,
+      passed,
+      changed: [...changed],
+    },
+    mistakes,
+    techniques,
+  };
+}
 async function run({ j, dir, models, signal, ask, save, allowed, recall, specialists }) {
   const plan = require('../projects/self-plan.cjs');
   const parts = plan.split(j.selfTask || j.task),
     c = j.council,
     leader = j.team.at(-1);
   const credits = new WeakMap();
-  const steps = (c.steps ??= parts.map((p) => ({ title: p.title, state: 'Wacht', attempts: 0 })));
-  if (parts.length !== steps.length) throw Error('Opdracht gewijzigd.');
+  const steps = (c.steps ??= parts.map((p) => ({ title: p.title, state: 'Wacht', attempts: 0, todo: [p.title] })));
+  if (parts.length !== steps.length || parts.some((p, i) => p.phase && steps[i].title !== p.title))
+    throw Error('Opdracht gewijzigd. Controleer de opgeslagen fasen voordat je verdergaat.');
+  delete c.evaluation;
   let resumeAt = steps.findIndex((s) => s.state === 'Bezig');
   const dest = check.stage(dir, j.id),
     files = plan.inventory(),
@@ -285,6 +335,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   }
   if (fs.existsSync(record)) {
     const previous = JSON.parse(fs.readFileSync(record, 'utf8'));
+    if (!Array.isArray(previous.steps) || previous.steps.length !== parts.length ||
+        parts.some((p, i) => p.phase && previous.steps[i]?.title !== p.title))
+      throw Error('De opgeslagen controlelijst hoort bij een andere fase-indeling.');
     Object.assign(cycle, previous.cycle);
     for (const f of previous.edits) {
       if (files.get(f.name)?.hash !== f.hash)
@@ -315,7 +368,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       outstanding(requirements(parts[i].goal), step.evidence || {}).length
     ) {
       step.state = 'Open';
-      step.reason = 'Verify actual results for each group. Keyword matching alone is insufficient.';
+      step.reason = 'Controleer het werkelijke resultaat van elk onderdeel. Alleen trefwoorden zijn onvoldoende.';
     }
   }
   persist();
@@ -347,6 +400,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     }
     const online = available.filter((m) => !localModel(m));
     const choices = online.length ? online : available;
+    if(step.submission && typeof input==='string' && input.startsWith('Independent code review.')){
+      const order=m=>/^Gemini .*Flash-Lite/.test(m)?0:/^gpt-/.test(m)?1:2;
+      choices.sort((a,b)=>order(a)-order(b));
+    }
     const last = [...tried].at(-1);
     const alternate =
       /^Gemini/.test(last) && choices.find((name) => /^Gemini/.test(name) && name !== avoid);
@@ -516,7 +573,18 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   // A gain elsewhere must never refill a stalled step's retry allowance.
   // Legacy attempts do not distinguish successful reviews from rejections.
   const exhausted = (s) => (s.unproductive || 0) >= 4;
-  const eligible = (s) => s.state !== 'Getest' && !exhausted(s);
+  const phaseIndex = new Map(steps.map((s, i) => [s, i]));
+  const eligible = (s) => {
+    if (s.state === 'Getest' || exhausted(s)) return false;
+    const i = phaseIndex.get(s);
+    const phase = parts[i]?.phase;
+    if (!phase) return true;
+    for (let k = i - phase + 1; k < i; k++) {
+      if (steps[k].state !== 'Getest') return false;
+    }
+    return true;
+  };
+  let submittedPassed=false;
   // One migration handoff for old stalled chapters. Never replenish on resume.
   for (const step of steps) {
     if (!step.chapterFirst && exhausted(step) && step.state !== 'Getest' && candidates.length > 1) {
@@ -526,8 +594,44 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     step.chapterFirst = true;
     repair.finishRead(step);
   }
+  if(steps.some(s=>s.submission)){
+    // Test externally supplied changes without allowing a failed review to start another rewrite loop.
+    for(const [index,step] of steps.entries()){
+      if(!step.submission)continue;
+      guard();
+      const {checks,files:paths}=step.submission;
+      const title=parts[index].title;
+      update((index+1)+'/'+steps.length+' · Ingeleverde wijzigingen toetsen · '+title);
+      const evidence={...step.evidence,...checks};
+      const review=require('./chapter-review.cjs');
+      const names=[...new Set([...paths.filter(n=>files.has(n)),...plan.rank(parts[index],files)])];
+      const result=await review.review({dest,index,step:{...step,evidence},targets:goals[index],signal,runTest:check.runTests,body:context(files,names,parts[index]).body,
+       ask:input=>invoke(input,0,title,step,step.submission.authorModel || step.lastAuthor)});
+      guard();
+      if(result?.passed){
+        step.evidence=evidence;
+        step.state='Getest';
+        step.reason='';
+        step.files=[...new Set([...(step.files||[]),...paths])];
+        step.model=leader.model;
+        delete step.submission;
+      }else{
+        step.state='Open';
+        step.reason=result?.missing||'Onvoldoende testbewijs';
+      }
+      persist();
+    }
+    update('Volledige regressietest van de ingeleverde wijzigingen');
+    submittedPassed=steps.every(s=>s.state==='Getest');
+    c.passed=await check.runTests(dest,signal);
+    guard();
+    for(const s of steps)if(s.repairs?.length)s.repairs=[];
+    persist();
+    if(steps.some(s=>s.submission))throw Error('Beoordeling open bij '+steps.filter(s=>s.submission).map(s=>s.title+' · '+s.reason).join(' / ').slice(0,600));
+  }
   function nextPass() {
     if (!continuous || !continuation.prepare(steps, goals, cycle)) return false;
+    if(cycle.stalled>=3)throw Error('Drie rondes zonder nieuw bewijs. Testkopie bewaard voor gerichte reparatie.');
     c.recoveryRound = cycle.round;
     persist();
     return true;
@@ -535,7 +639,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   if (continuous && !cycle.round && steps.every((s) => s.state === 'Getest' || exhausted(s)))
     nextPass();
   persist();
-  for (;;) {
+  while(!submittedPassed) {
     if (continuous) {
       guard();
       await continuation.wait(cycle, signal, update);
@@ -669,6 +773,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         const avoidAuthor = attempt || fix ? step.lastAuthor : undefined;
         step.state = 'Bezig';
         persist();
+        if(continuous)continuation.attempt(step);
         step.attempts++;
         step.unproductive = (step.unproductive || 0) + 1;
         const goalNow = recovery.current(step, targets);
@@ -697,6 +802,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           ...selected.slice(0, 3),
         ].join(' ');
         const rollback = [];
+        let proposalKey;
         try {
           let reply;
           if (queued?.i === i) {
@@ -745,6 +851,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             }
             ({ shown, body } = job.source());
           }
+          if(continuous)proposalKey=continuation.proposal(step,reply);
           previousProposal =
             'Previous proposed changes for correction (NOT applied): ' +
             JSON.stringify(reply).slice(0, 6500);
@@ -804,21 +911,19 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               )
             )
               throw Error('Avoid adding process, environment, deletion or external access.');
-            rollback.push(files.get(f.name));
-            put(f.name, f.text);
           }
-          update(prefix + ' · Gedrag testen');
-          if (fix) {
-            update(prefix + ' · Oorspronkelijke test opnieuw uitvoeren');
-            await check.runTests(
-              dest,
-              signal,
-              fix.system ? undefined : fix.test,
-              fix.system ? [fix.system] : undefined,
-            );
+          const count = await validateCandidate(files, edits, put, rollback, async () => {
+            update(prefix + ' · Gedrag testen');
+            if (fix) {
+              update(prefix + ' · Oorspronkelijke test opnieuw uitvoeren');
+              requirePassedTests(await check.runTests(dest,signal,fix.system?undefined:fix.test,fix.system?[fix.system]:undefined));
+              guard();
+            }
+            const passed = await check.runTests(dest, signal, reply.test);
             guard();
-          }
-          const count = await check.runTests(dest, signal, reply.test);
+            return passed;
+          }, (name) => source.read(dest, name)?.text);
+
           guard();
           await require('./affected-tests.cjs').verify(
             dest,
@@ -908,7 +1013,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           persist();
           break;
         } catch (e) {
-          for (const f of rollback) put(f.name, f.text);
+          restoreCandidate(rollback, put, (name) => source.read(dest, name)?.text);
           guard();
           feedback = String(e.message).replaceAll(dest, '[test]').slice(0, 1200);
           if (fix && step.repairs.length > 1 && !step.requests?.length) {
@@ -918,6 +1023,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             feedback = step.repairs[0].message;
           }
           step.reason = feedback.slice(0, 280);
+          if(proposalKey && !/timeout|429|quota/i.test(feedback))step.guard.rejected.push(proposalKey);
+          step.failedChecks = (step.failedChecks || 0) + 1;
           repair.finishRead(step);
           step.state = 'Open';
           persist();
@@ -984,8 +1091,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     }
   }
   guard();
+  requirePassedTests(c.passed);
   const pending = steps.filter((s) => s.state !== 'Getest');
   const changes = [...files.values()].filter((f) => f.text !== original.get(f.name).text);
+  c.evaluation = evaluateWork(parts, steps, c.passed);
+  save();
   if (pending.length)
     throw Error(
       steps.length -
@@ -1008,7 +1118,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   for (const f of changes)
     if (source.read(dest, f.name)?.text !== f.text) throw Error('Testkopie wijkt af.');
   const result = source.apply({ root, dir, id: j.rootId, files: changes, verifiedBatch: true });
+  if (!Array.isArray(result?.changed) || changes.some((f) => !result.changed.includes(f.name)))
+    throw Error('Niet alle geteste bronwijzigingen zijn bevestigd. Controleer de opgeslagen bestanden.');
   c.changed = result.changed;
+  c.evaluation = evaluateWork(parts, steps, c.passed, result.changed);
+  save();
   return (
     steps.length +
     ' onderdelen gecontroleerd. ' +
@@ -1018,7 +1132,53 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     '.'
   );
 }
+function requirePassedTests(count) {
+  if (!Number.isSafeInteger(count) || count < 1)
+    throw Error('Geen geslaagde gedragstests aangetoond.');
+  return count;
+}
+function restoreCandidate(rollback, put, read) {
+  const failed = [];
+  for (const f of rollback) {
+    try {
+      put(f.name, f.text);
+      if (read(f.name) !== f.text) failed.push(f.name);
+    } catch {
+      failed.push(f.name);
+    }
+  }
+  if (failed.length)
+    throw Error('Automatisch herstel mislukt voor ' + failed.join(', ') + '. Werk onderbroken.');
+  rollback.length = 0;
+}
+async function validateCandidate(files, edits, put, rollback, validate, read) {
+  const originals = edits.map((edit) => {
+    const original = files.get(edit.name);
+    if (!original || typeof original.text !== 'string')
+      throw Error('Geen reservekopie beschikbaar voor ' + edit.name + '.');
+    return { ...original };
+  });
+  rollback.push(...originals);
+  try {
+    for (const edit of edits) put(edit.name, edit.text);
+    for (const edit of edits)
+      if (read(edit.name) !== edit.text)
+        throw Error('Geschreven wijziging wijkt af voor ' + edit.name + '.');
+    const count = requirePassedTests(await validate());
+    for (const edit of edits)
+      if (read(edit.name) !== edit.text)
+        throw Error('Testkopie tijdens controle gewijzigd voor ' + edit.name + '.');
+    return count;
+  } catch (error) {
+    restoreCandidate(rollback, put, read);
+    throw error;
+  }
+}
 module.exports = {
+  validateCandidate,
+  restoreCandidate,
+  requirePassedTests,
+  evaluateWork,
   focusGroups,
   chooseModel,
   run,
