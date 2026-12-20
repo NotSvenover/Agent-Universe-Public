@@ -21,7 +21,11 @@ test('The local page assembles all UI modules in dependency order', () => {
   assert.equal((html.match(/id="rbWindow"/g) || []).length, 1);
   assert.equal((html.match(/id="uvStart"/g) || []).length, 1);
   for (const [, body] of scripts) new vm.Script(body);
-  assert.equal((html.match(/<style>/g) || []).length, 9);
+  const launch = html.match(/<template id="uvLaunchTemplate">([\s\S]*?)<\/template>/);
+  assert.ok(launch);
+  assert.match(launch[1], /id="uvLaunch"/);
+  assert.equal((launch[1].match(/<style>/g) || []).length, 1);
+  assert.equal((html.replace(launch[0], '').match(/<style>/g) || []).length, 9);
   assert.match(html, /id="rbActive"/);
   assert.match(html, /id="rbConnect"/);
   assert.match(html, /id="rbChecks"/);

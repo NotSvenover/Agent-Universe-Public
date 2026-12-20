@@ -34,6 +34,7 @@ function render() {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   const css = styles.map((name) => '<style>\n' + read('ui/' + name + '.css') + '\n</style>');
   const markup = panels.map((name) => read('ui/' + name + '.html'));
+  markup.push('<template id="uvLaunchTemplate">' + read('ui/updates/launch.html') + '</template>');
   const geometry = read('ui/brain/cortex.b64').replace(/\s/g, '');
   const code = ['<script type="application/octet-stream" id="cortex">' + geometry + '</script>'];
   for (const name of [

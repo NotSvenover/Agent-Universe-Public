@@ -52,7 +52,14 @@
         ? 'Update wacht'
         : 'Bijwerken'
       : 'Updates';
-    button.title = state.pending ? reason || 'Er staat een update klaar' : 'Programma-updates';
+    button.title = queued
+      ? 'Update gepland · bekijk of annuleer'
+      : state.pending
+        ? reason
+          ? 'Bijwerken zodra het kan'
+          : 'Update downloaden en openen'
+        : 'Programma-updates';
+    button.setAttribute('aria-label', button.title);
     q('Version').textContent = state.appVersion ? 'Geïnstalleerd · ' + state.appVersion : '';
     q('Status').textContent =
       state.message ||
@@ -136,7 +143,7 @@
           !clientBlock()
         ) {
           queued = '';
-          apply.click();
+          await apply.onclick();
         } else schedule();
       }
     }
@@ -168,6 +175,17 @@
     clearTimeout(timer);
     applying = true;
     close.disabled = check.disabled = apply.disabled = true;
+    const launch = document.getElementById('uvLaunchTemplate')?.content?.cloneNode(true);
+    const overlay = launch?.querySelector('#uvLaunch');
+    if (overlay) {
+      overlay.querySelector('[data-status]').textContent = state.target.startsWith('local-')
+        ? 'De nieuwe versie laden…'
+        : 'De update downloaden en controleren…';
+      overlay.querySelector('[data-note]').textContent =
+        'Houd Universe open tot de update klaar is.';
+      if (!dialog.open) dialog.showModal();
+      dialog.append(launch);
+    }
     q('Status').textContent = 'Bestanden controleren en Universe bijwerken…';
     try {
       const result = await request('apply', state.target);
@@ -175,6 +193,7 @@
       q('Status').textContent = 'Universe wordt opnieuw geopend…';
       await reconnect(result.generation);
     } catch (e) {
+      overlay?.remove();
       applying = false;
       close.disabled = false;
       state = { message: e.message };
@@ -182,10 +201,20 @@
       schedule();
     }
   };
-  button.onclick = () => {
-    dialog.showModal();
+  button.onclick = async () => {
+    if (applying || checking) return;
+    if (!dialog.open) dialog.showModal();
     render();
-    probe('auto');
+    if (queued) return;
+    if (!state.pending) await probe('check');
+    if (!state.pending || !state.target || applying) return;
+    if (state.blocked || clientBlock()) {
+      queued = state.target;
+      render();
+      schedule();
+      return;
+    }
+    return apply.onclick();
   };
   check.onclick = () => probe('check');
   close.onclick = () => dialog.close();

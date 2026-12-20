@@ -1,6 +1,11 @@
 // Restore before the normal page scripts read user preferences.
 (() => {
   const saved = window.universeSaved;
+  const launch = document.getElementById('uvLaunchTemplate')?.content.cloneNode(true);
+  if (launch) document.body.append(launch);
+  const overlay = document.getElementById('uvLaunch');
+  if (overlay)
+    overlay.querySelector('[data-status]').textContent = 'Voorkeuren en concepten herstellen…';
   delete window.universeSaved;
   const restore = (store, entries) => {
     for (const [key, value] of entries) {
@@ -15,6 +20,7 @@
     restore(localStorage, saved.local);
     restore(sessionStorage, saved.session);
   } catch (e) {
+    overlay?.remove();
     alert(e.message);
     return;
   }
@@ -39,6 +45,8 @@
         if (!ack.ok) throw Error();
       } catch {
         alert('De overdracht is nog niet bevestigd. De lokale kopie blijft bewaard.');
+      } finally {
+        overlay?.remove();
       }
     },
     { once: true },
