@@ -88,7 +88,7 @@ function words(v) {
   return [...new Set(tokens.filter((w) => !stop.has(w)).map((w) => aliases.get(w) || w))];
 }
 const domain =
-  /\b(?:roblox|luau|r15|r6|robux|obby|remoteevents?|remotefunctions?|unreliableremoteevent|datastoreservice|ordereddataStores?|bindtoclose|memoryStoreservice|gamepass(?:es)?|screenGui|playerGui|humanoidrootpart|pathfindingservice|tweenservice|replicatedstorage|robloxstudio|serverscriptservice|lihfolk)\b/i;
+  /\b(?:roblox|r15|r6|robux|obby|remoteevents?|remotefunctions?|unreliableremoteevent|datastoreservice|ordereddataStores?|bindtoclose|memoryStoreservice|gamepass(?:es)?|screenGui|playerGui|humanoidrootpart|pathfindingservice|tweenservice|replicatedstorage|robloxstudio|serverscriptservice|lihfolk)\b/i;
 const elsewhere =
   /\b(?:tiktok|youtube|clipverse|spotify|schoolwerk|minecraft|wordpress|shopify|premiere|chatgpt|excel)\b/i;
 function readLibrary(file, clean) {

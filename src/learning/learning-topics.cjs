@@ -49,7 +49,6 @@ function parse(s = '') {
 }
 const aliases = new Map();
 for (const phrase of [
-  'roblox luau',
   'coding programmeren programmeer programmering programming coderen code coden scripting scripten script scripts',
   'variable variables variabele variabelen',
   'function functions functie functies',
@@ -116,8 +115,12 @@ function tokens(text) {
     ),
   ];
 }
+function generalLuau(text) {
+  return /\bluau\b/i.test(text) && !require('../ai/languages.cjs').robloxContext(text);
+}
 function group(focus) {
-  if (/\broblox\b|\bluau\b/i.test(focus)) return 'Roblox';
+  if (generalLuau(focus)) return '';
+  if (/\broblox\b/i.test(focus)) return 'Roblox';
   if (/\b(?:websites?|sites?|web|css|html|javascript|mdn)\b/i.test(focus)) return 'Websites';
   if (/\b(?:apps?|react[ -]native)\b/i.test(focus)) return 'Apps';
   if (/\b(?:godot|games?)\b/i.test(focus)) return 'Games';
@@ -395,6 +398,7 @@ function softwareTopic(term) {
   );
 }
 function suitable(term, doc) {
+  if (generalLuau(term) && /^Roblox\b/i.test(doc.area)) return false;
   const title = normalize(doc.title);
   const exact = normalize(term);
   if (title === exact) return true;
@@ -423,6 +427,7 @@ async function plan(terms, catalog, signal, get = request, recent = new Set()) {
   terms = [...new Set(terms.flatMap(subjects))];
   const areas = new Set();
   for (const text of terms) {
+    if (generalLuau(text)) continue;
     const area = group(text);
     if (area && indexes[area]) areas.add(area);
     else if (!area && tokens(text).includes('coding')) areas.add('Websites');

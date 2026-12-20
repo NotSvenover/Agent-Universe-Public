@@ -148,7 +148,7 @@ function organize(j, inventory, prefs, vision = false) {
       'Controleer de spelregels, besturing, voortgang en prestaties. Beschrijf een reproduceerbare speeltest met beginconditie, actie en verwacht resultaat.',
     ],
     [
-      /\b(?:roblox(?: studio)?|luau|serverscriptservice|replicatedstorage|remoteevents?)\b/i,
+      { test: require('./languages.cjs').robloxContext },
       'Roblox Studio-ontwikkelaar',
       'Controleer de Luau-code, plaatsing van scripts en scheiding tussen client en server. Toets RemoteEvents aan servervalidatie en geef een concrete Studio-speeltest. Claim alleen uitgevoerde controles waarvoor bewijs beschikbaar is.',
     ],
