@@ -87,4 +87,18 @@ function create(dir, now, slot = 0) {
   }
   return { make, persist, read };
 }
-module.exports = { create };
+// Explicit update only. A normal stop must still forget topics and stay stopped.
+function resumeCheckpoint(active, stopped, now = Date.now()) {
+  if (
+    active.reason !== 'active' ||
+    stopped.reason !== 'stopped' ||
+    active.end <= now ||
+    ['id', 'start', 'end', 'withoutCodex', 'auto', 'design'].some(
+      (k) => active[k] !== stopped[k],
+    ) ||
+    ['checked', 'added', 'updated', 'failed', 'reviews'].some((k) => stopped[k] < active[k])
+  )
+    throw Error('De ronde komt niet overeen met het herstelpunt.');
+  return { ...stopped, reason: 'active', topics: active.topics?.slice() };
+}
+module.exports = { create, resumeCheckpoint };
