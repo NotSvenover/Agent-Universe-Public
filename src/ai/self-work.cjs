@@ -514,6 +514,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         update(i + 1 + '/' + parts.length + ' · Hersteltests controleren');
         await repair.refresh(dest, step, i, files, signal, check.runTests);
         guard();
+        if (!step.repairs.length) repair.resumeAfterRepair(steps);
         persist();
       }
       if (step.state === 'Getest' || (!eligible(step) && (!specialists || step.specialistPass)))
@@ -745,6 +746,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
           if (fix) {
             step.repairs.shift();
+            if (!step.repairs.length) repair.resumeAfterRepair(steps);
             refreshRepairs = true;
           }
           if (gained || fix) step.unproductive = 0;
@@ -798,6 +800,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     update('Volledige regressietest in testkopie');
     try {
       c.passed = await check.runTests(dest, signal);
+      if (steps.some(eligible)) continue;
       break;
     } catch (error) {
       guard();
