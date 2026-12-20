@@ -107,3 +107,23 @@ test('An idle role behind the toolbar does not consume the last name slot', () =
   assert.ok(result.named.has(middle));
   assert.equal(result.visible.length, 2);
 });
+
+test('More than 360 specialists keep distinct, stable colors', () => {
+  const source = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '../ui/brain/memory.js'),
+    'utf8',
+  );
+  const palette = require('node:vm').runInNewContext(
+    source.slice(
+      source.indexOf('const colours ='),
+      source.indexOf('const fmt =', source.indexOf('const colours =')),
+    ) + ';palette',
+  );
+  const names = Array.from({ length: 1400 }, (_, i) => 'Agent ' + i + ' Developer');
+  const colors = names.map((n) => palette(n)[0]);
+  assert.equal(new Set(colors).size, names.length);
+  for (const [i, n] of names.entries()) {
+    assert.match(colors[i], /^#[a-f0-9]{6}$/);
+    assert.equal(palette(n)[0], colors[i]);
+  }
+});
