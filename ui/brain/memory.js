@@ -1,7 +1,14 @@
 (() => {
   // Use only observed stages. A queued advisor has not started yet.
   function chatSignal(turns, approval) {
-    const active = turns.filter((j) => j.state === 'Bezig');
+    const active = turns
+      .filter((j) => j.state === 'Bezig')
+      .map((j) => ({
+        ...j,
+        team: (j.council?.workers || j.team).map((a) =>
+          typeof roleName === 'function' ? { ...a, name: roleName(a.name) } : a,
+        ),
+      }));
     const agents = active.flatMap((j) => {
       const working = j.team.filter((a) => a.state === 'Bezig');
       if (working.length) return working;
@@ -37,6 +44,14 @@
   }
 
   const roundViewer = location.hash === '#live-verbeteren';
+  const roleName = (name) =>
+    ({
+      Frontendontwikkelaar: 'Frontend',
+      Backendontwikkelaar: 'Backend',
+      'Roblox Studio-ontwikkelaar': 'Roblox',
+      AI: 'AI-ontwikkeling',
+      Database: 'Gegevensbeheer',
+    })[name] || name;
   if (roundViewer) {
     document.body.classList.add('roundViewer');
     document.title = 'Live · Verbeteren — Agent Universe';
@@ -176,6 +191,10 @@
     Assistent: ['#be9eff', 'Gesprekken'],
     Reviewer: ['#82e3fb', 'Beoordeling'],
     Frontend: ['#66f280', 'Interface'],
+    Backend: ['#dfa3ff', 'Server'],
+    'AI-ontwikkeling': ['#84eff1', 'Modellen'],
+    Beveiliging: ['#ffc28a', 'Veiligheid'],
+    Roblox: ['#afafff', 'Studio'],
     Integratie: ['#ffaf50', 'Koppelingen'],
     Architect: ['#7a92ff', 'Opbouw'],
     Onderzoeker: ['#caff41', 'Bronnen'],
@@ -471,12 +490,14 @@
         !r.hidden &&
         (!scope || r.root === scope || (r.type === 'Bron' && !data.disabled.includes(scope))),
     );
+    rows = rows.map((r) => ({ ...r, agent: roleName(r.agent) }));
     keys = new Map(data.rows.map((r) => [r.key, r]));
     const counts = new Map(),
       history = new Map();
     for (const j of jobs) {
       if (scope && scope !== rootOf(j)) continue;
-      for (const a of j.team) {
+      for (const worker of [...j.team, ...(j.council?.workers || [])]) {
+        const a = { ...worker, name: roleName(worker.name) };
         if (a.state !== 'Klaar' || !a.name || a.model === 'Universe') continue;
         if (!history.has(a.name)) history.set(a.name, []);
         history.get(a.name).push({ project: rootOf(j), model: a.model, at: a.end || j.created });
@@ -605,7 +626,7 @@
         j.id,
         j.council?.phase,
         j.updateProgress,
-        j.team.map((a) => [a.name, a.state, a.model, a.sources]),
+        (j.council?.workers || j.team).map((a) => [a.name, a.state, a.model, a.sources]),
       ]),
     ]);
     if (key !== liveKey) {
@@ -1512,7 +1533,7 @@
         ? `<h3>Nu bezig</h3>${researchRoles.includes(param) ? esc(researchInfo) : ''}${jobs
             .filter((j) => !scope || scope === rootOf(j))
             .flatMap((j) =>
-              j.team
+              (j.council?.workers || j.team)
                 .filter((a) => a.name === param && a.state === 'Bezig')
                 .map(
                   (a) =>

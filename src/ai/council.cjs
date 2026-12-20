@@ -437,7 +437,9 @@ function create({
         /^(Implement this part of a larger Agent Universe request|Independent code review\. Original goal:)/.test(
           input,
         );
-      const timeout = AbortSignal.timeout(drafting ? Math.min(limit, 45000) : limit),
+      const timeout = AbortSignal.timeout(
+          a.specialistAdvice ? 18000 : drafting ? Math.min(limit, 45000) : limit,
+        ),
         stop = new AbortController();
       if (codex(model)) {
         if (blocked) throw Error(j.codexAssist ? 'Codex-quota' : 'Codex-reserve');
@@ -536,6 +538,17 @@ function create({
         j.team = [leader];
         c.withoutCodex = !!j.withoutCodex;
         const result = await require('./self-work.cjs').run({
+          specialists: require('./specialist-team.cjs').create(
+            c,
+            save,
+            (model, input, worker) =>
+              invoke(
+                { ...leader, ...worker, model, stage: 1, readOnly: true, specialistAdvice: true },
+                input,
+              ),
+            isLocal,
+            codex,
+          ),
           j,
           dir,
           models: j.codexAssist
@@ -548,9 +561,9 @@ function create({
             fleet.prefs.read(root).access !== 'read' &&
             (fleet.prefs.read(root).access !== 'ask' || j.approved),
           recall: (query) => remember?.(j, query),
-          ask: (model, input) =>
+          ask: (model, input, worker) =>
             invoke(
-              { ...leader, model },
+              { ...leader, ...worker, model },
               input,
               isLocal(model)
                 ? input.startsWith('Independent code review.')
