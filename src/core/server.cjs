@@ -1302,8 +1302,14 @@ const handleRequest = async (req, res) => {
           (intent === 'edit' || intent === 'auto') && items?.studio === undefined &&
           current?.standalone && !studioChat.has(chat.rootId(current)) &&
           fleet.prefs.read(chat.rootId(current)).access !== 'read';
-        const next = chat.follow(allJobs(), id, task, build === true, base, workspace);
-        next.withoutCodex = items?.withoutCodex === true || /\b(?:zonder codex|without codex)\b/i.test(task);
+        const projectEdit = require('../chat/project-edit.cjs');
+        const confirmation = projectEdit.folderConfirmation(task) && !items?.studio;
+        const retry = confirmation && build === true && approved === true && intent !== 'ask'
+          ? projectEdit.retry(task, current, scope) : '';
+        const next = chat.follow(allJobs(), id, retry || task,
+          build === true && (!confirmation || !!retry), base, workspace);
+        if (retry) next.retryOf = id;
+        next.withoutCodex = (!!retry && !!(current.withoutCodex || current.council?.withoutCodex)) || items?.withoutCodex === true || /\b(?:zonder codex|without codex)\b/i.test(task);
         meter.permit(next, codexOnce);
         const q = meter.get(next);
         const mode = routing.modeFor(next);
@@ -1445,6 +1451,13 @@ const handleRequest = async (req, res) => {
               result,
             },
           ];
+          return acceptMessage();
+        }
+        if (confirmation && !retry && !next.studio && !next.selfEdit) {
+          next.state = 'Klaar';
+          next.toolAnswer = true;
+          next.team = [{ name: 'Assistent', model: 'Universe', stage: 0, state: 'Klaar', end: Date.now(),
+            result: next.project ? 'Welke wijziging wil je in deze map uitvoeren? Je kunt ook je vorige opdracht opnieuw sturen.' : 'Kies Bewerken en geef aan wat je wilt maken.' }];
           return acceptMessage();
         }
         if (prepareTeam(next)) return acceptMessage();

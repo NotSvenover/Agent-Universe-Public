@@ -41,7 +41,7 @@ const script = [
   'OutFile "Agent-Universe-Setup.exe"',
   'InstallDir "$LOCALAPPDATA\\Programs\\Agent Universe"',
   'RequestExecutionLevel user',
-  'SetCompressor lzma',
+  'SetCompressor /SOLID zlib',
   '!include "MUI2.nsh"',
   '!insertmacro MUI_PAGE_WELCOME',
   '!insertmacro MUI_PAGE_INSTFILES',

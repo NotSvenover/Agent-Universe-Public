@@ -94,6 +94,15 @@
     }
     return '';
   };
+  projectEdit.folderConfirmation = (text) =>
+    /^(?:(?:ik heb|heb ik)\s+)?(?:nu\s+)?(?:(?:de|een|mijn)\s+)?(?:project\s*)?(?:map|folder)\s+(?:nu\s+)?(?:geselecteerd|gekoppeld|gekozen|toegevoegd)[.! ]*$/i.test(String(text).trim());
+  projectEdit.retry = (text, previous, scope) => {
+    if (!projectEdit.folderConfirmation(text) || !previous?.edit || previous.state !== 'Fout' ||
+        previous.selfEdit || previous.studio || previous.media?.length || previous.council?.changed?.length ||
+        previous.files?.length || (previous.folder || '') !== (scope || '') ||
+        projectEdit.folderConfirmation(previous.task) || !previous.task?.trim()) return '';
+    return previous.task;
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = projectEdit;
   else window.projectEdit = projectEdit;
 })();

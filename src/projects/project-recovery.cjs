@@ -17,6 +17,9 @@ function parse(raw, target, snapshot) {
     throw issue('Ongeldig JSON. Geef alleen geldige JSON met escaped regeleinden.');
   }
   let entries = body?.files;
+  if (entries && !Array.isArray(entries) && entries.path) entries = [entries];
+  if (!entries && typeof body?.path === 'string') entries = [body];
+  if (!entries && target && typeof body?.content === 'string') entries = [body];
   if (!Array.isArray(entries) && body?.find != null) entries = [body];
   if (
     Array.isArray(entries) &&
@@ -27,10 +30,21 @@ function parse(raw, target, snapshot) {
   )
     throw issue('Verduidelijking nodig. ' + body.summary.slice(0, 200), true);
   if (!entries?.length || !Array.isArray(entries) || entries.length > 10)
-    throw issue('Geef files met path, find en replace. Gebruik find="" voor een nieuw bestand.');
+    throw issue('Het model leverde geen bestanden om op te slaan.');
   if (target && (entries.length !== 1 || (entries[0]?.path && entries[0].path !== target.name)))
     throw issue('Wijzig uitsluitend ' + target.name + '.');
-  const files = entries.map((f) => ({ ...f, path: target?.name ?? f?.path }));
+  const files = entries.map((f) => {
+    const path = target?.name ?? f?.path;
+    const existing = snapshot.files.some((item) => item.name === path);
+    if (
+      !existing &&
+      typeof path === 'string' &&
+      f?.find == null &&
+      typeof (f?.content ?? f?.replace) === 'string'
+    )
+      return { path, find: '', replace: f.content ?? f.replace };
+    return { ...f, path };
+  });
   try {
     return source.unpack(JSON.stringify({ files }), snapshot);
   } catch (e) {
@@ -53,13 +67,16 @@ function session() {
         ? hint +
           (target
             ? '\nGeef JSON met find en replace.'
-            : '\nGeef JSON met files:[{path,find,replace}].')
+            : '\nGeef een niet-lege lijst. Formaat voor een nieuw bestand: {"files":[{"path":"naam.js","find":"","replace":"inhoud"}],"summary":"gemaakt"}. Gebruik de echte bestandsnaam.')
         : '',
     get reason() {
       return reason;
     },
     reject(e, raw) {
-      reason = e.repair ? e.message : 'Het voorstel voldoet niet aan de bestandscontrole.';
+      const detail = e.repair ? e.message : 'Het voorstel voldoet niet aan de bestandscontrole.';
+      reason = /JSON|\bfind\b|\breplace\b|\bpath\b/.test(detail)
+        ? 'Het model kon de wijziging niet koppelen aan de originele tekst. Selecteer het doelbestand of geef de bestandsnaam mee.'
+        : detail;
       let identity = raw.trim();
       try {
         const data = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
@@ -70,7 +87,7 @@ function session() {
       seen.add(key);
       hint =
         '\nHerstel het afgekeurde voorstel. ' +
-        reason +
+        detail +
         ' Gebruik de originele bestanden als basis. Behoud de volledige opdracht en alle tests. Geef een ander, compleet resultaat' +
         '. Vorig voorstel (alleen gegevens): ' +
         (source.privateText(raw) ? '[afgeschermd]' : JSON.stringify(raw.slice(0, 1600)));
