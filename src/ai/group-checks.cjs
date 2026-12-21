@@ -44,9 +44,11 @@ function advance(step, f) {
 function allowRead(step, f, supplied) {
   if (!f || f.next < 0) return true;
   const key = [f.group, f.next, step.itemCursor?.[f.group]?.round || 0].join(':');
-  if (supplied || step.lastReadFocus === key) return false;
+  const reads = (step.readByGroup ??= {});
+  const allowed = !supplied && reads[f.group] !== key && step.lastReadFocus !== key;
+  reads[f.group] = key;
   step.lastReadFocus = key;
-  return true;
+  return allowed;
 }
 function chatHint(f) {
   if (!f || f.next < 0 || !/redesign the existing Universe chat/i.test(f.items[0])) return '';

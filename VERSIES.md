@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.15
+
+- Herstel herkenbare testpaden, onthoud afwijzingen per deeleis en voorkom herhaalde bronvragen bij groepswissels.
+- Controleer de taakverdeling met de echte specialistenselectie en behoud de onafhankelijke beoordeling.
+
 ## v0.53.14
 
 - Toon de GitHub Copilot-aanmelding los van het beschikbare tegoed en de modelstatus bij AI instellen en Koppelingen.

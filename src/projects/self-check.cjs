@@ -136,6 +136,14 @@ function readsInterface(cwd, probe) {
   }
   return false;
 }
+function probeIssue(cwd,probe) {
+  if (/child_process|\bfetch\s*\(|node:(?:net|http|tls|dns|dgram)|\.skip\(|\.todo\(|process\.exit/.test(
+          probe,
+        )) return 'Remove prohibited shell, external services, skip, todo or exit calls.';
+  if (!/\b(?:assert\.|assert\()/.test(probe)) return 'Use const assert=require("node:assert/strict") and a real assert.equal or assert.deepEqual call.';
+  if ((!/\brequire\(\s*['"]\.\.\/(?:src|ui)\//.test(probe) && !readsInterface(cwd, probe))) return 'Import the actual module with a literal require("../src/...") from tests/ or read the existing UI file with fs.readFileSync("ui/app/index.html","utf8").';
+  return '';
+}
 async function runTests(cwd, signal, probe, only) {
   signal.throwIfAborted();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'universe-check-'));
@@ -166,6 +174,8 @@ async function runTests(cwd, signal, probe, only) {
   try {
     let verified = 0;
     const args = ['--test', '--test-reporter=spec'];
+    // Leave capacity for the app and the server restart exercised by the handover tests.
+    if (!probe) args.push('--test-concurrency=' + Math.min(3, require('node:os').availableParallelism()));
     if (only !== undefined) {
       if (probe || !Array.isArray(only) || !only.length) throw Error('Ongeldige systeemtest');
       for (const name of new Set(only)) {
@@ -174,16 +184,8 @@ async function runTests(cwd, signal, probe, only) {
         args.push('tests/' + name);
       }
     } else if (probe) {
-      if (
-        !/\b(?:assert\.|assert\()/.test(probe) ||
-        (!/\brequire\(\s*['"]\.\.\/(?:src|ui)\//.test(probe) && !readsInterface(cwd, probe)) ||
-        /child_process|\bfetch\s*\(|node:(?:net|http|tls|dns|dgram)|\.skip\(|\.todo\(|process\.exit/.test(
-          probe,
-        )
-      )
-        throw Error(
-          'Supply a real node:test assertion importing a source module or reading an existing UI file with fs.readFileSync("ui/app/index.html","utf8"). No shell, external services or skip.',
-        );
+      const issue = probeIssue(cwd,probe);
+      if (issue) throw Error('Supply a real node:test assertion. '+issue);
       const file = 'tests/standalone-check-' + require('node:crypto').randomUUID() + '.cjs';
       fs.writeFileSync(path.join(cwd, file), probe, {flag:'wx'});
       probePath = path.join(cwd, file);
@@ -263,4 +265,4 @@ async function runTests(cwd, signal, probe, only) {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
   }
 }
-module.exports = { stage, patch, runTests, diagnostic };
+module.exports = { probeIssue, stage, patch, runTests, diagnostic };

@@ -1,5 +1,6 @@
 const fs = require('node:fs'),
   path = require('node:path');
+const probes = require('./probe-recovery.cjs');
 const lanes = require('./parallel-items.cjs');
 const chapter = require('./chapter-checks.cjs');
 const repair = require('./repair-tests.cjs');
@@ -415,6 +416,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   for (const s of steps)
     if (s.attempts >= 4 && s.requests?.length && s.requestAt == null) s.requests = [];
   const { down, record: recordLimit } = chapter.cooldowns(cycle, candidates, c);
+  const transportFailures = new WeakSet();
   const invoke = async (input, index, query, step, avoid, background, tried = new Set()) => {
     const originalInput = input;
     guard();
@@ -495,6 +497,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       const reason = String(err.message);
       const timeout = /timeout|timed out|operation was aborted/i.test(reason);
       if (!recordLimit(m, err)) throw err;
+      if (err && typeof err === 'object') transportFailures.add(err);
       tried.add(m);
       // A transport failure isn't a rejected proposal. Rebuild the prompt for
       // the replacement (including compact local context) without stacking memory.
@@ -867,6 +870,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
         }
       }
+      const activeGroup = focusGroups(targets, step)[0];
+      const activeItem = singleGroup && !step.repairs?.length && groupChecks.focus(step, targets, activeGroup);
+      const route = activeItem && probes.target(part,activeItem);
       const initialRank = plan.rank(
         focus ? { title: part.title + ' ' + focus, goal: focus } : part,
         files,
@@ -881,12 +887,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             )
           : null;
       guard();
-      const ranked = hints?.paths || initialRank,
+      const ranked = [...new Set([...(route?.files || []).filter(n=>files.has(n)), ...(hints?.paths || initialRank)])],
         prefix = (singleGroup ? 'Actief hoofdstuk ' + (i + 1) : i + 1 + '/' + parts.length) + ' · ' + part.title.slice(0, 55);
       if (specialists) {
         guard();
         update(prefix + ' · Specialisten raadplegen');
-        const goal = focusGroups(targets, step)[0] || part.goal;
+        const goal = route?.goal || activeGroup || part.goal;
         const code = context(files, ranked, { ...part, goal }, [], true).body;
         const helped = await specialists.plan(
           part.title,
@@ -950,6 +956,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         if (fix) pendingGroups.unshift(fix.goal);
         let checklist = singleGroup && !fix ? groupChecks.focus(step,targets,pendingGroups[0]) : undefined;
         if (checklist) step.lastFocus = pendingGroups[0];
+        const dispatch = probes.target(part, checklist);
+        if (dispatch && !requests.length) selected.splice(0,selected.length,...new Set([...dispatch.files.filter(n=>files.has(n)),...selected]));
         const chatHint = groupChecks.chatHint(checklist);
         if (chatHint && !requests.length) {
           const order = /Dutch|navigation/.test(chatHint) ? ['index.html','app.js','app.css'] : ['app.js','index.html','app.css'];
@@ -958,6 +966,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         }
         let query = [
           part.title,
+          ...(dispatch ? [dispatch.goal] : []),
           ...(chatHint ? [chatHint] : []),
           (pendingGroups[0] || part.goal).slice(0, 450),
           ...selected.slice(0, 3),
@@ -975,7 +984,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           if (continuous && !groupChecks.allowRead(step, checklist, suppliedContext))
             throw Error('Context already supplied. Use only visible lines. Return a focused behavioral test and edits, or edits: [] for existing behavior. Do not request more lines.');
         };
-        let proposalKey, received = false;
+        let proposalKey, invalidKeys, roleCheck = false, received = false;
         try {
           let reply;
           if (queued?.i === i && !(queued.lane && requests.length && !fix)) {
@@ -1014,8 +1023,16 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               guard();
             }
           }
+          if (!reply && continuous && dispatch && !requests.length && !step.roleProbes?.[checklist.group+':'+checklist.next]) {
+            const slot=checklist.group+':'+checklist.next;
+            (step.roleProbes ??= {})[slot]=true;
+            roleCheck = true;
+            reply={edits:[],test:probes.roleProbe(dispatch.field),remaining:''};
+            ({shown,body}=context(files,selected,{...part,goal:dispatch.goal}));
+            update(prefix+' · Taakverdeling testen · '+dispatch.field[0]);
+          }
           if (!reply) {
-            const lane = !fix && !requests.length && independent(i, checklist, selected[0], attempt, avoidAuthor);
+            const lane = !fix && !dispatch && !requests.length && independent(i, checklist, selected[0], attempt, avoidAuthor);
             const job = draft(
               chatHint ? { ...part, title: part.title + ' · message rendering', goal: chatHint } : goalNow && !fix ? { ...part, goal: goalNow } : part,
               pendingGroups,
@@ -1023,7 +1040,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               requests,
               hints && goalNow === focus ? feedback.slice(0, 360) + '\n' + hints.message : feedback,
               previousProposal,
-              groupChecks.instruction(checklist) + (continuous && checklist && suppliedContext
+              groupChecks.instruction(checklist) + '\n' + (dispatch?.goal || '') + '\n' + probes.advise(step,checklist,selected) + (continuous && checklist && suppliedContext
                 ? '\nAdditional context supplied. Do not request more lines. Test a concrete behavior for the selected item now.' : ''),
             );
             if (!attempt && !fix && !lane && !(continuous && checklist?.items.length > 1)) {
@@ -1042,6 +1059,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           }
           received = true;
           if (continuous && checklist) requests = step.requests = [];
+          if (continuous && reply?.test) reply.test = probes.normalize(reply.test, files);
           if(continuous)proposalKey=continuation.proposal(step,reply);
           previousProposal =
             'Previous proposed changes for correction (NOT applied): ' +
@@ -1092,6 +1110,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             throw Error(
               'Missing context added. Correct the line numbers and use only visible lines.',
             );
+          }
+          if (continuous && checklist) {
+            invalidKeys = probes.fingerprints(reply,files);
+            probes.guard(step,invalidKeys);
           }
           const edits = check.patch(files, reply.edits, shown);
           for (const f of edits) {
@@ -1149,6 +1171,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             (reviewer) =>
               [
                 'Independent code review. Original goal:',
+                ...(probes.target(part,checklist) ? [probes.target(part,checklist).goal] : []),
                  ...(checklist?.next >= 0 ? ['Assess item ' + checklist.next + ' independently: ' + checklist.items[checklist.next]] : []),
                 singleGroup && !fix
                   ? part.title + '\n' + pendingGroups[0]
@@ -1172,7 +1195,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
                 'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
                 ...(singleGroup && !fix ? [] : pendingGroups.slice(1)),
                 'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate or a rerun test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
-                checklist ? groupChecks.review(checklist) : 'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
+                roleCheck ? groupChecks.review(checklist) + '\nOnly consider item ' + checklist.next + ' here. Quote the exact role and duty assertion when proven.' : checklist ? groupChecks.review(checklist) : 'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
               ].join('\n'),
             attempt,
             query,
@@ -1187,6 +1210,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           }
           if (singleGroup && fix) proof.evidence = [];
           const evidence = evidenceFor(targets, step.evidence, proof, reply.test, testName, replay);
+          if (roleCheck && Array.isArray(proof.items)) {
+            proof.items = proof.items.filter(x => x?.item === checklist.next && typeof x.assertion === 'string' && x.assertion.includes(dispatch.field[2]) && (!x.filename || x.filename === testName));
+          }
           const partial = groupChecks.collect(checklist,proof,reply.test,testName,replay);
           if(checklist && evidence[checklist.group] && checklist.items.length>1){
             const checks=partial || checklist.prior;
@@ -1206,6 +1232,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           if (proof.safe !== true) throw Error(reason || 'Unconfirmed safety');
           const gained = Object.keys(evidence).length > Object.keys(step.evidence || {}).length;
           if (reason && !edits.length && !gained && !partial) throw Error(reason);
+          if (continuous && checklist && !partial && !gained) probes.record(step,checklist,'Missing behavioral evidence: '+reason);
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
           if (fix) {
             const id = fix.system || step.repairs[0].file;
@@ -1216,6 +1243,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             refreshRepairs = true;
           }
           if (partial) {
+            for(const item of Object.keys(partial)) if(step.probeFailures) delete step.probeFailures[checklist.group+':'+item];
             (step.itemChecks ??= {})[checklist.group] = partial;
             step.focusIndex = checklist.group;
             step.requests = requests = [];
@@ -1276,11 +1304,27 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           }
           step.reason = feedback.slice(0, 600);
           if(checklist) (step.groupFeedback ??= {})[checklist.group] = step.reason;
-          if (proposalKey && !requests.length && !/timeout|429|quota/i.test(feedback)) {
+          if (proposalKey && !requests.length && !transportFailures.has(e)) {
             step.guard.rejected.push(proposalKey);
             step.guard.rejected = step.guard.rejected.slice(-128);
           }
-          if ((received || proposalKey || /Eerder afgewezen voorstel/.test(feedback)) && !requests.length && !/timeout|429|quota/i.test(feedback)) rotate();
+          if (invalidKeys && !transportFailures.has(e)) probes.reject(step,invalidKeys,feedback);
+          if (continuous && !received && probes.parseFailure(feedback)) {
+            received = true;
+            requests = step.requests = [];
+          }
+          if (continuous && received && !transportFailures.has(e) && !requests.length) {
+            probes.record(step,checklist,feedback);
+            const history = step.probeFailures?.[checklist?.group + ':' + checklist?.next];
+            if (history?.count >= 2 && checklist) {
+              // Yield a stalled item immediately instead of consuming another identical pass.
+              (step.itemCursor ??= {})[checklist.group] = {
+                ...step.itemCursor[checklist.group], index: checklist.next, count: 1
+              };
+              step.unproductive = Math.max(4, step.unproductive);
+            }
+          }
+          if ((received || proposalKey || /Eerder afgewezen voorstel/.test(feedback)) && !requests.length && !transportFailures.has(e)) rotate();
           step.failedChecks = (step.failedChecks || 0) + 1;
           repair.finishRead(step);
           step.state = 'Open';
