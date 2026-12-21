@@ -103,6 +103,18 @@ function diagnostic(stdout) {
   return (frame ? 'Assertion line ' + frame[1] + '\n' : '') + detail.slice(0, 1950);
 }
 const system = require('./system-tests.cjs');
+// UI assets aren't CommonJS modules. Only allow direct references to
+// existing interface sources. All probes still run in the same sandbox.
+function readsInterface(cwd, probe) {
+  if (!/\brequire\(\s*['"](?:node:)?fs['"]\s*\)/.test(probe)) return false;
+  const reads = /\breadFileSync\s*\(\s*(['"])(ui\/(?:[\w-]+\/)*[\w.-]+\.(?:html|css|js))\1\s*,/g;
+  for (const [, , name] of probe.matchAll(reads)) {
+    try {
+      if (source.read(cwd, name)) return true;
+    } catch { /* Missing, unreadable and linked files cannot establish coverage. */ }
+  }
+  return false;
+}
 async function runTests(cwd, signal, probe, only) {
   signal.throwIfAborted();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'universe-check-'));
@@ -130,13 +142,13 @@ async function runTests(cwd, signal, probe, only) {
     } else if (probe) {
       if (
         !/\b(?:assert\.|assert\()/.test(probe) ||
-        !/\brequire\(['"]\.\.\/(?:src|ui)\//.test(probe) ||
+        (!/\brequire\(\s*['"]\.\.\/(?:src|ui)\//.test(probe) && !readsInterface(cwd, probe)) ||
         /child_process|\bfetch\s*\(|node:(?:net|http|tls|dns|dgram)|\.skip\(|\.todo\(|process\.exit/.test(
           probe,
         )
       )
         throw Error(
-          'Supply a real node:test assertion importing a source module. No shell, external services or skip.',
+          'Supply a real node:test assertion importing a source module or reading an existing UI file with fs.readFileSync("ui/app/index.html","utf8"). No shell, external services or skip.',
         );
       const file = 'tests/standalone-check.cjs';
       fs.writeFileSync(path.join(cwd, file), probe);

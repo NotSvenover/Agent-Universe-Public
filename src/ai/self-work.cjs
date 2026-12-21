@@ -97,6 +97,10 @@ const gemmaCloud = (m) => /^Gemma 4 .* · Google$/.test(m);
 function localModel(m) {
   return /^(Qwen|DeepSeek|Mistral|Gemma 3 4B|Ollama ·)/i.test(m);
 }
+function uiTestHint(names) {
+  const ui = names.find(name => /^ui\/.+\.(?:html|css|js)$/.test(name));
+  return ui ? 'For interface tests use const fs=require("node:fs"); const text=fs.readFileSync("' + ui + '","utf8"); from the staged root, with node:test and strict assertions. Load the relevant real files. Check actual style values, layout rules or event behavior. Never use a token search as proof of interaction.' : '';
+}
 function compactPrompt(part, body, names, feedback) {
   return [
     'Implement one small behavior for ' +
@@ -107,6 +111,7 @@ function compactPrompt(part, body, names, feedback) {
     'Numbered source, gaps omitted:',
     body,
     'Only change visible lines. Return JSON with edits array of {path,start,end,code} replacing inclusive 1-based lines, test (node:test JavaScript string using assert and require("../src/...") from tests/), remaining (unmet work). No markdown. Small patch and real behavior test under 450 tokens. If more context needed set read to [{path,line}], otherwise read: [].',
+    uiTestHint(names),
     feedback.slice(0, 650),
   ].join('\n');
 }
@@ -228,8 +233,9 @@ function prompt(part, body, catalog, feedback) {
     'The model workspace is isolated. The numbered excerpts below are the real project snapshot. Use them directly. Do not inspect a shell working directory. Return read requests for missing lines. The host applies edits and runs tests in a separate copy.',
     'Source excerpts with 1-based line numbers. Gaps are omitted. For additional context return {"read":[{"path":"...","line":123}]}.',
     body,
-    example(catalog),
-    'Return one object immediately, with no introduction or progress messages. Implement the priority group with concrete behavioral tests for every bullet in it. Use edits: [] if already implemented. Report honest remaining work. Prefer a small change inside an existing function. Use the actual API from the provided source. Avoid modifying unrelated lines. Always include a nonempty runnable test using const assert = require("node:assert/strict"); const test = require("node:test"); and require("../src/...") with the real path. For UI code test a related data function or the actual UI source in a VM. Never import network or launch command processes.',
+    uiTestHint(catalog),
+    catalog[0]?.startsWith('ui/') ? '' : example(catalog),
+    'Return one object immediately, with no introduction or progress messages. Implement the priority group with concrete behavioral tests for every bullet in it. Use edits: [] if already implemented. Report honest remaining work. Prefer a small change inside an existing function. Use the actual API from the provided source. Avoid modifying unrelated lines. Always include a nonempty runnable test using const assert = require("node:assert/strict"); const test = require("node:test"); and either require("../src/...") with the real path or directly read the relevant UI source. Never import network or launch command processes.',
     'Return ONLY valid JSON. {"edits":[{"path":"existing path","start":10,"end":12,"code":"new lines without numeric prefixes"}],"test":"complete runnable node:test JS as a JSON string","summary":"what changed","remaining":"specific unmet requirements, empty string only if none"}. Replace inclusive line ranges shown above, retain needed lines. Include concrete behavior tests using require("node:test"), const assert=require("node:assert/strict") and require("../src/...") from tests/. No mocks of the behavior under test or trivial checks. Tests may write to os.tmpdir() only. If already implemented show proof with a passing behavioral test and edits: [].',
     feedback ? 'Last attempt, fix this problem:\n' + feedback : '',
   ].join('\n');
@@ -318,6 +324,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   const continuous = j.selfEdit && c.continueUntilTested === true && !!specialists;
   const continuation = require('./continuous-update.cjs');
   const goals = parts.map((p) => requirements(p.goal));
+  const singleGroup = parts.length > 1 && previewOnly(j.task);
   const cycle = {};
   const persist = () => {
     fs.writeFileSync(
@@ -512,8 +519,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           goal:
             'Priority: ' +
             (pendingGroups[0] || part.goal) +
-            '\nCover every item of that group together. Test each item explicitly. Reuse working behavior. Avoid repeating already proven groups.\nFull goal: ' +
-            part.goal,
+            '\nCover every item of that group together. Test each item explicitly. Reuse working behavior. Avoid repeating already proven groups.' +
+            (singleGroup ? '\nWork only on this group of ' + part.title + '. Leave unrelated groups for later. Return a tested change now if the supplied lines suffice.' : '\nFull goal: ' + part.goal),
         },
         body,
         selected.slice(0, 20),
@@ -601,6 +608,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     if (!step.chapterFirst && exhausted(step) && step.state !== 'Getest' && candidates.length > 1) {
       step.unproductive = 3;
       step.lastAuthor = step.model || candidates[0];
+    }
+    if (singleGroup && !step.uiProbeRetry && step.state !== 'Getest' &&
+        /Supply a real node:test assertion importing a source module\. No shell/.test(step.reason || '')) {
+      step.uiProbeRetry = true;
+      if (exhausted(step)) step.unproductive = 3;
+      step.reason = 'Retry with a direct read of the real UI file and behavioral assertions. No shell, external services or skip.';
     }
     step.chapterFirst = true;
     repair.finishRead(step);
@@ -953,7 +966,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             (reviewer) =>
               [
                 'Independent code review. Original goal:',
-                gemmaCloud(reviewer) || step.focusRound
+                singleGroup && !fix
+                  ? part.title + '\n' + pendingGroups[0]
+                  : gemmaCloud(reviewer) || step.focusRound
                   ? part.title + '\n' + targets.map((g, i) => 'Group ' + i + ' ' + g).join('\n')
                   : part.goal,
                 'Already verified assertions (recheck relevance, never assume untested integration):',
@@ -971,7 +986,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
                 ),
                 'Use cumulative coverage, including the rerun tests. For an assertion from a rerun test include its exact filename in the evidence item.',
                 'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
-                ...pendingGroups.slice(1),
+                ...(singleGroup && !fix ? [] : pendingGroups.slice(1)),
                 'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate or a rerun test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
                 'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
               ].join('\n'),
@@ -982,6 +997,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           );
           guard();
           const testName = 'self-' + i + '-' + step.attempts + '.test.cjs';
+          if (singleGroup && !fix && Array.isArray(proof.evidence)) {
+            const active = targets.findIndex((g, index) => pendingGroups[0] === 'Group ' + index + ' ' + g);
+            proof.evidence = proof.evidence.filter(item => active >= 0 && item?.group === active);
+          }
           const evidence = evidenceFor(targets, step.evidence, proof, reply.test, testName, replay);
           const missingProof = outstanding(targets, evidence);
           const reason = [
