@@ -161,7 +161,7 @@
       }
     });
   }
-  function account(box, id, claude) {
+  function account(box, id, claude, family) {
     if (id === 'gemini') {
       const input = make(box, 'input');
       input.type = 'password';
@@ -201,10 +201,12 @@
       return;
     }
     const ready = state.setup[id];
+    const linked = id === 'pilot' && family?.linked;
+    if (linked && !family.enabled) make(box, 'p', family.detail);
     const key = ready ? 'login-' + id : id === 'pilot' ? 'install-extras' : 'install-codex';
     const b = button(
       box,
-      ready ? 'Aanmelden in de browser' : 'Onderdelen installeren',
+      ready ? linked ? 'Account wisselen' : 'Aanmelden in de browser' : 'Onderdelen installeren',
       async () => {
         await post({ op: 'providerSetup', key });
         update(await act('status'));
@@ -258,7 +260,7 @@
           'De dienst kan ook varianten tonen waarvoor je geen toegang of tegoed hebt.',
         );
       }
-      account(box, id, c);
+      account(box, id, c, f);
     }
   }
   function manage() {

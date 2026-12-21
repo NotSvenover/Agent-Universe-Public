@@ -62,3 +62,37 @@ test('Copilot toont Auto eenmaal en accepteert uitsluitend bevestigde gratis mod
     assert.throws(() => model.flags('GitHub Copilot', { ...account, chat }));
   assert.ok(model.capacity({ isUnlimitedEntitlement: true, remainingPercentage: 0 }));
 });
+
+test('Een aangemelde Copilot blijft gekoppeld zonder tegoed of modellen', () => {
+  function describe(copilot) {
+    const inventory = require('../src/ai/fleet.cjs').describe({
+      catalog: [],
+      available: [],
+      quota: { windows: [] },
+      gemini: { models: [] },
+      offline: [],
+      extras: [],
+      copilot,
+    });
+    const family = inventory.families.find((f) => f.id === 'pilot');
+    assert.equal(inventory.models.includes('GitHub Copilot'), family.enabled);
+    return family;
+  }
+  const chat = {
+    hasQuota: false,
+    usedRequests: 200,
+    entitlementRequests: 200,
+    resetDate: '2027-01-01T00:00:00Z',
+  };
+  const empty = describe({ chat, models: ['auto'] });
+  assert.equal(empty.linked, true);
+  assert.equal(empty.enabled, false);
+  assert.match(empty.status, /Aangemeld.*limiet/);
+  assert.match(empty.detail, /2027/);
+  assert.equal(describe(null).linked, false);
+  assert.equal(describe({ chat: { hasQuota: true }, models: ['auto'] }).enabled, true);
+  const unavailable = describe({ chat: { hasQuota: true }, modelsUnavailable: true, models: [] });
+  assert.equal(unavailable.linked, true);
+  assert.equal(unavailable.enabled, false);
+  assert.match(unavailable.status, /niet opgehaald/);
+});

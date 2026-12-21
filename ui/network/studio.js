@@ -537,7 +537,7 @@
           '<small>Auto laat GitHub kiezen. Universe toont extra varianten alleen als Copilot ze voor dit account zonder meerkosten aanbiedt.</small>';
       } else
         body +=
-          '<small>Kies Aanmelden onder AI-netwerk → Koppelingen en vernieuw de verbindingen.</small>';
+          '<small>De aanmelding kon niet worden gecontroleerd. Vernieuw eerst de verbindingen.</small>';
       body +=
         '<a href="https://github.com/settings/billing" target="_blank" rel="noreferrer">Verbruik bij GitHub ↗</a>';
     } else if (f.id === 'claude') {
@@ -949,7 +949,9 @@
     function account(id, name, detail, box) {
       const f = groups.find((g) => g.id === id),
         installed = info?.[id],
-        ready = f?.enabled && f.models.length;
+        ready = id === 'pilot' ? f?.linked && f.status !== 'Uitgeschakeld' : f?.enabled && f.models.length;
+      if (id === 'pilot' && ready)
+        detail = f.enabled ? 'Je bent aangemeld bij GitHub Copilot.' : f.detail;
       let status = f?.status || (snapshot ? 'Niet gekoppeld' : 'Controleren…'),
         action;
       if (id === 'claude' || f?.status === 'Uitgeschakeld') {
@@ -982,7 +984,7 @@
               : !installed
                 ? 'Installeren'
                 : ready
-                  ? 'Opnieuw aanmelden'
+                  ? id === 'pilot' ? 'Account wisselen' : 'Opnieuw aanmelden'
                   : 'Aanmelden';
         action =
           '<button type="button" data-setup="' +

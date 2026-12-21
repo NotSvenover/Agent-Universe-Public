@@ -231,11 +231,13 @@ function describe({
     'Copilot',
     !q
       ? 'Aanmelding controleren'
-      : !slots.length
-        ? 'Geen gratis model'
-        : hasCapacity
-          ? 'Gekoppeld'
-          : 'Limiet bereikt',
+      : !hasCapacity
+        ? 'Aangemeld · limiet bereikt'
+        : copilot.modelsUnavailable
+          ? 'Aangemeld · modellen niet opgehaald'
+          : !slots.length
+            ? 'Aangemeld · geen gratis model'
+            : 'Gekoppeld',
     !q
       ? 'Open Koppelingen'
       : q.isUnlimitedEntitlement
@@ -246,6 +248,14 @@ function describe({
     slots,
     hasCapacity,
   );
+  // Signing in and having quota to perform a request are separate states.
+  const github = families.at(-1);
+  github.linked = !!q;
+  if (q && !hasCapacity) {
+    const reset = Date.parse(q.resetDate);
+    github.detail = 'Opnieuw aanmelden is niet nodig.' +
+      (Number.isFinite(reset) ? ' Nieuw tegoed op ' + new Date(reset).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : '');
+  }
   const rest = googleUsage
     .filter((x) => x.reason && gemini.models.includes(x.model))
     .map((x) => x.model);
