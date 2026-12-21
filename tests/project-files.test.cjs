@@ -99,3 +99,30 @@ test('Read-only, outstanding jobs and removed folder grants are checked server s
   assert.throws(() => app.pathFor(id, 'invalid'));
   assert.throws(() => action('connect', { path: os.homedir() }));
 });
+
+test('Context blijft begrensd, slaat geheimen over en beantwoordt geen echte keuzevraag',t=>{
+  const {root}=fixture(t);
+  fs.writeFileSync(path.join(root,'start.cmd'),'echo hallo');
+  fs.writeFileSync(path.join(root,'lang.txt'),'A'.repeat(50000));
+  fs.writeFileSync(path.join(root,'hidden.py'),'password="abcdefghijk"');
+  const snapshot=files.select(root,'start.cmd lang.txt',[],true);
+  assert.equal(snapshot.body.find(f=>f.pad==='lang.txt').tekst.length,9490);
+  const read=require('../src/projects/project-context.cjs').reader(root,snapshot);
+  assert.equal(read('Welke kleur wil je?'),'');
+  assert.equal(read('Kun je hidden.py aanleveren?'),'');
+  for(let i=0;i<3;i++)assert.ok(read('De code in lang.txt is afgekapt?').includes('A'.repeat(100)));
+  assert.equal(read('De code in lang.txt is afgekapt?'),'');
+  assert.ok(!snapshot.files.some(f=>f.name==='hidden.py'));
+});
+
+test('Een foutpad in de chat wijzigt de projectmap niet en ontbrekende bestanden worden benoemd',t=>{
+  const {root}=fixture(t);
+  const {launcherReport}=require('../src/projects/project-context.cjs');
+  const task='Ontbrekende bestanden: jarvis.py requirements.txt\nGeopend startbestand: C:\\AndereMap\\Start-JARVIS.cmd';
+  fs.writeFileSync(path.join(root,'Start-JARVIS.cmd'),'@echo off');
+  fs.writeFileSync(path.join(root,'jarvis.py'),'pass');
+  assert.match(launcherReport(root,task),/niet toegankelijk: requirements.txt/);
+  fs.writeFileSync(path.join(root,'requirements.txt'),'');
+  assert.match(launcherReport(root,task),/staan samen/);
+  assert.equal(launcherReport(root,'Maak een starter'),'');
+});
