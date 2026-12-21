@@ -28,7 +28,15 @@ function parse(raw, target, snapshot) {
     body.summary.includes('?') &&
     !source.privateText(body.summary)
   )
-    throw issue('Verduidelijking nodig. ' + body.summary.slice(0, 200), true);
+  {
+    const summary = body.summary.trim();
+    const question = summary.match(/[^.!?\n]*\?/g)?.at(-1)?.trim();
+    const message = summary.length <= 260 ? summary : question && question.length <= 260 && question.length > 1
+      ? question : 'De opdracht is nog onduidelijk. Geef aan welk bestand moet veranderen en wat je wilt bereiken.';
+    throw Object.assign(issue('Verduidelijking nodig. ' + message, true), {
+      question: summary,
+    });
+  }
   if (!entries?.length || !Array.isArray(entries) || entries.length > 10)
     throw issue('Het model leverde geen bestanden om op te slaan.');
   if (target && (entries.length !== 1 || (entries[0]?.path && entries[0].path !== target.name)))

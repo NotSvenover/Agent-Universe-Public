@@ -519,3 +519,41 @@ test('Een leeg antwoord blijft modelinstructie, nieuwe inhoud wordt alleen voor 
   assert.equal(parse(text, null, { files: [] })[0].text, 'const x=1;');
   assert.throws(() => parse(text, null, { files: [{ name: 'kleur.js', text: 'gebruikerscode' }] }));
 });
+
+test('Jarvis gebruikt de gekoppelde map en bewerkt de Windows-starter zonder Codex', async t=>{
+  const prompts=[];
+  const {j,c,project}=make(t,async(m,p,s,d,ro,plan,a)=>{
+    if(a.stage===1)return 'advies';
+    prompts.push(p);
+    if(prompts.length===1)return JSON.stringify({files:[],summary:'Wat is het exacte Windows-pad van de JARVIS-map waarin Start-JARVIS.cmd moet staan?'});
+    return JSON.stringify({files:[{path:'Start-JARVIS.cmd',find:'python jarvis.py',replace:'cd /d "%~dp0"\r\npython jarvis.py'}]});
+  },{folder:'jarvis',edit:true,withoutCodex:true,task:'Herstel Start-JARVIS.cmd. Ontbrekende bestanden: jarvis.py requirements.txt'});
+  for(const [name,text] of Object.entries({'Start-JARVIS.cmd':'@echo off\r\npython jarvis.py','jarvis.py':'print("ok")','requirements.txt':'requests'}))
+    fs.writeFileSync(path.join(project,name),text);
+  await c.run(j);
+  assert.equal(j.state,'Klaar',j.team.at(-1).error);
+  assert.equal(prompts.length,2);
+  assert.match(prompts[0],/python jarvis.py/);
+  assert.match(prompts[1],/al gekoppeld/);
+  assert.ok(!prompts[1].includes(project));
+  assert.match(fs.readFileSync(path.join(project,'Start-JARVIS.cmd'),'utf8'),/%~dp0/);
+});
+test('Een model kan ontbrekende code in dezelfde werkmap bijlezen, ook na de eerste selectie', async t=>{
+  const prompts=[];
+  const {j,c,project}=make(t,async(m,p,s,d,ro,plan,a)=>{
+    if(a.stage===1)return 'advies';
+    prompts.push(p);
+    if(prompts.length===1)return JSON.stringify({files:[],summary:'De code is afgekapt. Kun je de volledige bestanden web/app.js en ai_network.py aanleveren?'});
+    return JSON.stringify({files:[{path:'web/app.js',find:'const eind = 0;',replace:'const eind = 1;'}]});
+  },{edit:true,withoutCodex:true,task:'Herstel web/app.js en web/index.html'});
+  fs.mkdirSync(path.join(project,'web'));
+  fs.writeFileSync(path.join(project,'web/app.js'),'//'+ 'x'.repeat(12000)+'\nconst eind = 0;');
+  fs.writeFileSync(path.join(project,'web/index.html'),'<html></html>');
+  fs.writeFileSync(path.join(project,'ai_network.py'),'print("netwerk")');
+  await c.run(j);
+  assert.equal(j.state,'Klaar',j.team.at(-1).error);
+  assert.doesNotMatch(prompts[0],/const eind/);
+  assert.match(prompts[1],/const eind/);
+  assert.match(prompts[1],/netwerk/);
+  assert.ok(fs.readFileSync(path.join(project,'web/app.js'),'utf8').endsWith('const eind = 1;'));
+});
