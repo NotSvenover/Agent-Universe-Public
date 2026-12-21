@@ -1314,16 +1314,38 @@ function tickMission() {
     );
   });
 }
+// Begin live agents
+function liveAgents(j) {
+  const specialists = Array.isArray(j.council?.workers);
+  const rows = (specialists ? j.council.workers : j.team).map((a) => ({
+    ...a,
+    state: a.state === 'Bezig' && j.state !== 'Bezig'
+      ? (j.state === 'Gepauzeerd' ? 'Gepauzeerd' : 'Onderbroken') : a.state,
+  }));
+  const count = (state) => rows.filter((a) => a.state === state).length;
+  const busy = count('Bezig'), done = count('Klaar'), skipped = count('Overgeslagen');
+  const label = [busy + ' bezig', done + ' klaar'];
+  if (skipped) label.push(skipped + ' overgeslagen');
+  if (count('Fout')) label.push(count('Fout') + ' fout');
+  if (count('Wacht')) label.push(count('Wacht') + ' wachtend');
+  const summary = '<small>' + esc(j.state) + (specialists ? ' · Huidige ronde' : ' · Team') +
+    '</small><strong class="agentCounts" role="status">' + label.join(' · ') + '</strong>';
+  if (!specialists) return summary;
+  const list = rows.sort((a,b) => Number(b.state === 'Bezig') - Number(a.state === 'Bezig'))
+    .map(a => '<li><b>' + esc(a.name) + '</b><span>' +
+      esc(a.state === 'Bezig' && a.activity ? a.activity : a.state) +
+      '</span><small>' + esc(a.model || 'Model nog onbekend') + '</small></li>').join('');
+  return summary + (list ? '<ul class="agentRoster">' + list + '</ul>' : '') +
+    (specialists && !busy && j.state === 'Bezig'
+      ? '<small>Geen AI-aanroep actief · ' + esc(j.council.phase || 'Voorbereiden') + '</small>' : '');
+}
 function missionPanel(j) {
-  let m = timing(j, Date.now());
+  const header = '<div class="clockbox" id="missionTime">' + liveAgents(j);
+  if (Array.isArray(j.council?.workers))
+    return header + '<small>Verstreken · <span id="elapsed"></span></small></div>';
   return (
-    '<div class="clockbox" id="missionTime"><small>Missie · ' +
-    esc(j.state) +
-    ' &nbsp; / &nbsp; ' +
-    m.done +
-    ' van ' +
-    j.team.length +
-    ' agents klaar</small><div class="track">' +
+    header + '<div class="track">' +
+    // End live agents
     j.team.map((a) => '<i class="' + a.state + '"></i>').join('') +
     '</div><div class="times"><div><small>Verstreken</small><b id="elapsed"></b></div><div><small>Nog ±</small><b id="remain"></b></div><div><small>Totaal ±</small><b id="overall"></b></div></div><div class="timeline">' +
     j.team
@@ -1340,7 +1362,7 @@ function missionPanel(j) {
           '" class="' +
           a.state +
           '"></span>' +
-          (a.why ? '<small>' + esc(a.model) + '</small>' : '') +
+          (a.model ? '<small>' + esc(a.model) + '</small>' : '') +
           (a.state === 'Bezig' ? '<small id="doing' + i + '"></small>' : '') +
           '</button>',
       )
@@ -2651,7 +2673,7 @@ function render() {
         '>Hervatten</button> '
       : '') +
     (active || retry ? '<button id="stop">Stop</button>' : '') +
-    '<h3>AGENT ' +
+    (Array.isArray(j.council?.workers) ? '<h3>Hoofdtaak ' : '<h3>AGENT ') +
     (index + 1) +
     ' / ' +
     j.team.length +

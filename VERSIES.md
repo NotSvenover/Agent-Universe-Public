@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.10
+
+Agents toont per ronde wie bezig is, wie klaar is en welke modellen meedoen. Het brein toont de actieve modellen naast de voortgang.
+
 ## v0.53.9
 
 Hoofdstukken bewaren eerdere testverwachtingen, controleren wijzigingen gericht en voeren onafhankelijke gedragstests per twee uit. De volledige testset blijft verplicht bij hoofdstukafronding. Tijdelijke modelgrenzen blijven bij hervatten bewaard.

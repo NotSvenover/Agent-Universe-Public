@@ -1641,3 +1641,27 @@ body.roundViewer #atlasShell :is([data-am='dock'],
   #learnSetup) {
   display: none !important;
 }
+#missionTime .agentCounts {
+  display:block;
+  color:var(--mint);
+  font-size:14px;
+  margin:6px 0;
+  overflow-wrap:anywhere;
+}
+#missionTime .agentRoster {
+  list-style:none;
+  padding:0;
+  margin:10px 0;
+}
+#missionTime .agentRoster li {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:2px 8px;
+  padding:7px 0;
+  border-top:1px solid #293755;
+  overflow-wrap:anywhere;
+}
+#missionTime .agentRoster span {color:var(--mint);font-size:12px}
+#missionTime .agentRoster small {grid-column:1/-1;color:#aec8ca}
+
+#atlasShell #amChatLive .liveModels:not([hidden]) {white-space:normal;overflow-wrap:anywhere;color:var(--mint)}

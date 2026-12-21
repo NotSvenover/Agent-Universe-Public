@@ -129,7 +129,7 @@
   <canvas id="amField" aria-hidden="true"></canvas>
   <canvas id="amInk" tabindex="0" role="img" aria-label="Geheugen in 3D. Sleep om te draaien, scrol om in te zoomen. Gebruik de pijltjes, plus, min of Home. Alle punten zijn ook beschikbaar onder Geheugen."></canvas>
   <button hidden id="amResearchLive" data-am="learning"><i aria-hidden="true"></i><span><b></b><small></small></span><strong><span id="amBrainTotal"></span><small id="amRoundAdded"></small></strong></button>
-  <div id="amChatLive" role="status" aria-atomic="true" hidden><i aria-hidden="true"></i><span><b></b><small></small></span></div>
+  <div id="amChatLive" role="status" aria-atomic="true" hidden><i aria-hidden="true"></i><span><b></b><small></small><small class="liveModels" hidden></small></span></div>
   <div class="amBar">
    <button class="amHeading" data-am="brain" title="Overzicht herstellen">${icon('brain')}<span>Brein</span></button>
    <div class="spacer"></div>
@@ -485,11 +485,18 @@
     const text = finished
       ? [...new Set(done.team.filter((a) => a.state === 'Klaar').map((a) => a.name))].join(' · ')
       : signal.activity?.length ? signal.activity.join(' | '):details;
+    const workers = active.flatMap(j => j.council?.workers || []);
+    const running = workers.filter(a => a.state === 'Bezig');
+    const roster = active.some(j => Array.isArray(j.council?.workers))
+      ? running.length + ' bezig · ' + workers.filter(a => a.state === 'Klaar').length + ' klaar · ' +
+        running.map(a => [a.name, a.model].filter(Boolean).join(' · ')).join(' / ')
+      : '';
     liveBar.dataset.state = finished ? 'done' : waiting ? 'waiting' : 'busy';
     liveBar.dataset.motion = String(settings.motion);
     for (const [part, value] of [
       ['b', heading],
       ['small', summary + (text || '')],
+      ['.liveModels', roster.replace(/ · $/, '')],
     ]) {
       const el = liveBar.querySelector(part);
       if (el.textContent !== value) el.textContent = value;
@@ -1596,7 +1603,7 @@
                 .filter((a) => a.name === param && a.state === 'Bezig')
                 .map(
                   (a) =>
-                    `<p>${esc(projectName(rootOf(j)))} · ${esc(a.model)}<br>${esc(a.message || a.role)}</p>`,
+                    `<p>${esc(projectName(rootOf(j)))} · ${esc(a.model)}<br>${esc(a.activity || a.message || a.role || '')}</p>`,
                 ),
             )
             .join('')}`
@@ -2014,6 +2021,7 @@
     liveBar.dataset.motion = String(settings.motion);
     liveBar.querySelector('b').textContent = 'Bericht versturen…';
     liveBar.querySelector('small').hidden = true;
+    liveBar.querySelector('.liveModels').hidden = true;
     liveBar.hidden = false;
   });
   window.addEventListener('universe:state', () => refresh());
