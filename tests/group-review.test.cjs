@@ -97,3 +97,16 @@ test('Meter migration retains preview edits and refuses overlaps and unknown ver
   assert.equal(merge(edit, current), true);
   assert.equal(edit.text, current.text + '\n// staged change');
 });
+
+test('Reopen only a rejected item while keeping its sibling in the same file', async (t) => {
+  const input = setup(t);
+  input.ask = async () => ({
+    verified: false,
+    missing: 'Check submission',
+    rejectedItems: [1, 44, '0'],
+  });
+  assert.equal(await review.review(input), false);
+  assert.deepEqual(Object.keys(input.step.itemChecks[0]), ['0']);
+  assert.equal(input.step.evidence, undefined);
+  assert.equal(review.pending(input.step, targets).length, 0);
+});

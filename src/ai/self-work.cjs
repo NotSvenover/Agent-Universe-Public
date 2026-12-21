@@ -187,7 +187,7 @@ async function previousTests(dest, i, signal, focus, runTest = check.runTests, p
     })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score || b.name.localeCompare(a.name, 'en', { numeric: true }))
-    .slice(0, Math.max(2, preferred.length));
+    .slice(0, Math.max(2, preferred.length + 1));
   const passed = new Map();
   const results = await chapter.pairs(choices, async (x) => {
     signal.throwIfAborted();
@@ -967,7 +967,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           if (step.failedProbe && step.failedProbe.group === pendingGroups[0]) delete step.failedProbe;
           feedback = step.reason = ('Change approach. Work on the indicated item using a different behavior or integration test. Do not redo passing tests. Last gap: ' + feedback.replace(/^(?:Change approach.*?Last gap: )+/, '')).slice(0,600);
         };
-        let proposalKey;
+        const suppliedContext = requests.length > 0;
+        const requestContext = () => {
+          if (continuous && !groupChecks.allowRead(step, checklist, suppliedContext))
+            throw Error('Context already supplied. Use only visible lines. Return a focused behavioral test and edits, or edits: [] for existing behavior. Do not request more lines.');
+        };
+        let proposalKey, received = false;
         try {
           let reply;
           if (queued?.i === i && !(queued.lane && requests.length && !fix)) {
@@ -1015,7 +1020,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               requests,
               hints && goalNow === focus ? feedback.slice(0, 360) + '\n' + hints.message : feedback,
               previousProposal,
-              groupChecks.instruction(checklist),
+              groupChecks.instruction(checklist) + (continuous && checklist && suppliedContext
+                ? '\nAdditional context supplied. Do not request more lines. Test a concrete behavior for the selected item now.' : ''),
             );
             if (!attempt && !fix && !lane && !(continuous && checklist?.items.length > 1)) {
               const parallel = chatHint ? {
@@ -1031,12 +1037,15 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             }
             ({ shown, body } = job.source());
           }
+          received = true;
+          if (continuous && checklist) requests = step.requests = [];
           if(continuous)proposalKey=continuation.proposal(step,reply);
           previousProposal =
             'Previous proposed changes for correction (NOT applied): ' +
             JSON.stringify(reply).slice(0, 6500);
           guard();
           if (Array.isArray(reply.read) && reply.read.length && !reply.test) {
+            requestContext();
             requests = reply.read
               .filter((r) => files.has(r?.path) && Number.isInteger(r.line))
               .slice(0, 4);
@@ -1071,6 +1080,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               ),
           );
           if (missing?.length) {
+            requestContext();
             requests = missing
               .slice(0, 4)
               .map((e) => ({ path: e.path, line: Math.floor((e.start + e.end) / 2) }));
@@ -1128,7 +1138,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           );
           guard();
           const replay = step.tests
-            ? await previousTests(dest, i, signal, pendingGroups[0] || part.title, check.runTests, [...new Set(Object.values(checklist?.prior || {}).map(x=>x.filename))], verified)
+            ? await previousTests(dest, i, signal, checklist?.items[checklist.next] || pendingGroups[0] || part.title, check.runTests, [...new Set(Object.values(checklist?.prior || {}).map(x=>x.filename))], verified)
             : new Map();
           guard();
           const author = leader.model;
@@ -1136,6 +1146,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             (reviewer) =>
               [
                 'Independent code review. Original goal:',
+                 ...(checklist?.next >= 0 ? ['Assess item ' + checklist.next + ' independently: ' + checklist.items[checklist.next]] : []),
                 singleGroup && !fix
                   ? part.title + '\n' + pendingGroups[0]
                   : gemmaCloud(reviewer) || step.focusRound
@@ -1262,11 +1273,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           }
           step.reason = feedback.slice(0, 600);
           if(checklist) (step.groupFeedback ??= {})[checklist.group] = step.reason;
-          if (proposalKey && !/timeout|429|quota/i.test(feedback)) {
+          if (proposalKey && !requests.length && !/timeout|429|quota/i.test(feedback)) {
             step.guard.rejected.push(proposalKey);
             step.guard.rejected = step.guard.rejected.slice(-128);
           }
-          if ((proposalKey || /Eerder afgewezen voorstel/.test(feedback)) && !requests.length && !/timeout|429|quota/i.test(feedback)) rotate();
+          if ((received || proposalKey || /Eerder afgewezen voorstel/.test(feedback)) && !requests.length && !/timeout|429|quota/i.test(feedback)) rotate();
           step.failedChecks = (step.failedChecks || 0) + 1;
           repair.finishRead(step);
           step.state = 'Open';

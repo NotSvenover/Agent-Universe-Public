@@ -40,9 +40,21 @@ function advance(step, f) {
   cursors[f.group] = { index: index ?? -1, count: 0, round: (last?.round || 0) + 1 };
   return true;
 }
+// Consume a context request once, even across a saved checkpoint.
+function allowRead(step, f, supplied) {
+  if (!f || f.next < 0) return true;
+  const key = [f.group, f.next, step.itemCursor?.[f.group]?.round || 0].join(':');
+  if (supplied || step.lastReadFocus === key) return false;
+  step.lastReadFocus = key;
+  return true;
+}
 function chatHint(f) {
   if (!f || f.next < 0 || !/redesign the existing Universe chat/i.test(f.items[0])) return '';
   const item = f.items[f.next];
+  if (/clean, modern/i.test(item))
+    return 'Verify chatRender updates messages without losing scroll position or rebuilding unchanged turns. Test readable consistent spacing and responsive behavior in the live chat layout.';
+  if (/original Universe/i.test(item))
+    return 'Test the actual chat composer, send action, accessible feedback and response controls together in the Universe interface.';
   if (/one highly intelligent assistant|internal information|clutter/i.test(item))
     return 'Test the single assistant reply and collapsed internal agent details in chatRender across multi-agent conversations.';
   if (/Dutch/i.test(item))
@@ -78,9 +90,20 @@ function instruction(f) {
 function review(f) {
   if (!f) return '';
   return (
+    (f.next >= 0
+      ? 'First evaluate item ' +
+        f.next +
+        ' independently: ' +
+        f.items[f.next] +
+        '. ' +
+        chatHint(f) +
+        ' Match each assertion to its actual behavior, never assign an unrelated assertion to a missing item. Give the next concrete gap for this item first. '
+      : '') +
     'Review group ' +
     f.group +
-    ' only. Return JSON {"verified":false,"safe":true,"missing":"specific gaps","items":[{"item":0,"assertion":"exact assert call"}],"evidence":[]}. ' +
+    ' only. Return JSON {"verified":false,"safe":true,"missing":"specific gaps","items":[{"item":' +
+    Math.max(0, f.next) +
+    ',"assertion":"exact assert call"}],"evidence":[]}. ' +
     'Report all independently proven items even when verified is false. Do not withhold partial evidence solely because the whole group is incomplete. For each actually proven item include its zero-based item number and exact assertion, with filename only for a rerun. Set verified true and include evidence with group ' +
     f.group +
     ' only when ALL items pass together. Reject superficial checks. A useful passing test of existing behavior may be safe without edits.\n' +
@@ -148,6 +171,7 @@ module.exports = {
   parts,
   accepted,
   advance,
+  allowRead,
   chatHint,
   focus,
   instruction,

@@ -169,3 +169,22 @@ test('Rejected UI probes switch items inside a chapter without carrying stale la
   ]);
   assert.equal(steps[1].attempts, 0);
 });
+
+test('No endless reads across restarts and retries of the same item', () => {
+  const step = {};
+  const f = { group: 0, items: ['one', 'two'], next: 0 };
+  assert.ok(groups.allowRead(step, f, false));
+  const resumed = JSON.parse(JSON.stringify(step));
+  assert.equal(groups.allowRead(resumed, f, true), false);
+  assert.equal(groups.advance(resumed, f), false);
+  assert.equal(groups.allowRead(resumed, f, false), false);
+  assert.ok(groups.advance(resumed, f));
+  assert.equal(resumed.itemCursor[0].index, 1);
+  assert.ok(groups.allowRead(resumed, { ...f, next: 1 }, false));
+  assert.equal(resumed.evidence, undefined);
+});
+test('The review example follows the selected item rather than defaulting to zero', () => {
+  const msg = groups.review({ group: 0, items: ['one', 'two'], next: 1 });
+  assert.ok(msg.includes('item 1 independently: two'));
+  assert.ok(msg.includes('"item":1'));
+});
