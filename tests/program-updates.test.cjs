@@ -153,3 +153,42 @@ test('Zelfde versie met gewijzigde broncode kan lokaal worden geladen zonder Git
   assert.equal((await updates.check(ctx)).pending, false);
   assert.equal(calls.length, 0);
 });
+
+test('A Git installation already ahead of a cached GitHub release offers no downgrade', async (t) => {
+  const {
+    ctx: { root },
+  } = fixture(t);
+  const exec = (command, args) =>
+    require('node:child_process')
+      .execFileSync(command, args, { cwd: root, windowsHide: true, encoding: 'utf8' })
+      .trim();
+  const git = (...args) => exec('git', args);
+  fs.writeFileSync(path.join(root, 'universe.cjs'), '');
+  fs.writeFileSync(path.join(root, 'Start Universe.cmd'), '');
+  git('init', '-b', 'main');
+  const commit = () =>
+    git(
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '--allow-empty',
+      '-m',
+      'test',
+    );
+  commit();
+  const older = git('rev-parse', 'HEAD');
+  commit();
+  const updater = fs
+    .readFileSync(path.join(APP_ROOT, 'Bijwerken.cmd'), 'utf8')
+    .replace(/^.*?\/\/ NODE\r?\n/s, '');
+  const stub =
+    'global.fetch=async()=>({ok:true,arrayBuffer:async()=>Buffer.from(JSON.stringify({sha:"' +
+    older +
+    '"}))});';
+  const output = exec(process.execPath, ['-e', stub + updater, '--', '--app-check']);
+  assert.equal(JSON.parse(output.match(/UNIVERSE_UPDATE (.+)/)[1]).pending, false);
+});

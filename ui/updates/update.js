@@ -85,7 +85,7 @@
     apply.hidden = !state.pending;
     apply.disabled = !!reason || checking;
     check.disabled = checking;
-    if (state.target && state.target !== queued) queued = '';
+    if (!state.pending || state.target !== queued) queued = '';
     defer.hidden = !state.pending || (!queued && !state.blocked);
     defer.disabled = checking || applying;
     defer.textContent = queued ? 'Geplande update annuleren' : 'Bijwerken zodra het kan';
@@ -107,7 +107,14 @@
     timer = setTimeout(
       () => {
         if (document.hidden && !queued) schedule();
-        else probe(dialog.open || state.pending ? 'status' : 'auto');
+        else
+          probe(
+            state.pending && state.kind === 'github' && Date.now() - state.at > 60000
+              ? 'check'
+              : dialog.open || state.pending
+                ? 'status'
+                : 'auto',
+          );
       },
       dialog.open ? 3000 : state.pending ? 10000 : 60000,
     );
@@ -208,7 +215,7 @@
     if (!dialog.open) dialog.showModal();
     render();
     if (queued) return;
-    if (!state.pending) await probe('check');
+    await probe('check');
     if (!state.pending || !state.target || applying) return;
     if (state.blocked || clientBlock()) {
       queued = state.target;

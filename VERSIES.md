@@ -4,6 +4,11 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.13
+
+- Controleer de algemene eisen van Chat 2.0 na de bouwhoofdstukken. Bewaar alle testbewijzen en hoofdstuknummers.
+- Pauzeer een testversie zonder op een model te wachten en controleer verouderde updatemeldingen opnieuw.
+
 ## v0.53.12
 
 - Begrens herhaalde bronvragen per deeleis, toets gericht en heropen afgewezen deelbewijzen binnen hetzelfde hoofdstuk.

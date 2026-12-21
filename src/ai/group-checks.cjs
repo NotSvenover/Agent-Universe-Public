@@ -167,7 +167,23 @@ function accepted(step, k, n) {
     return true;
   });
 }
+// Keep stable chapter indices: saved tests and evidence refer to the original numbers.
+function nextChapter(steps) {
+  const overview =
+    steps.length >= 3 &&
+    steps[0].title === 'PRIMARY OBJECTIVE' &&
+    steps[1].title === 'EXECUTION RULES' &&
+    steps[2].title === 'AI MODEL AND AGENT MANAGEMENT';
+  const open = (s) => s.state !== 'Getest' || s.repairs?.length;
+  if (overview) {
+    const build = steps.findIndex((s, i) => i >= 2 && open(s));
+    if (build >= 0) return build;
+    if (open(steps[1])) return 1;
+  }
+  return steps.findIndex(open);
+}
 module.exports = {
+  nextChapter,
   parts,
   accepted,
   advance,

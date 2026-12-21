@@ -7,6 +7,7 @@ module.exports = function updateProgress(j) {
   if (!j.selfEdit || !steps?.length || !(j.selfTask || j.task)) return null;
   const parts = split(j.selfTask || j.task);
   if (parts.length !== steps.length) return null;
+  const active = groups.nextChapter(steps);
   let total = 0,
     proven = 0,
     checked = 0,
@@ -35,7 +36,7 @@ module.exports = function updateProgress(j) {
         else ready++;
       }
     }
-    if (!chapter && step.state !== 'Getest')
+    if (i === active)
       chapter = { number: i + 1, checked: count, items: size };
     items += size;
     checked += count;

@@ -333,7 +333,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   const goals = parts.map((p) => requirements(p.goal));
   const singleGroup = automatic;
   const sequential = j.selfEdit && steps.length > 1;
-  const firstOpen = () => steps.findIndex((s) => s.state !== 'Getest' || s.repairs?.length);
+  const firstOpen = () => groupChecks.nextChapter(steps);
   const cycle = {};
   const persist = () => {
     fs.writeFileSync(
@@ -508,6 +508,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   function draft(part, pendingGroups, selected, requests, feedback, previousProposal, checklist = '') {
     const index = parts.findIndex(p => p.title === part.title || part.title.startsWith(p.title + ' · '));
     const contracts = chapter.contracts(dest, index, selected, feedback);
+    if (index >= 2 && steps[0].title === 'PRIMARY OBJECTIVE' && steps[1].title === 'EXECUTION RULES') {
+      checklist += '\nProject constraints still apply. Observe provider budgets, keep the preview separate, preserve existing features, and never claim untested work. The overall design will be reviewed after implementation.';
+    }
     let shown, body;
     const build = (model) => {
       const compact = localModel(model) || gemmaCloud(model);
@@ -663,7 +666,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     resumeAt = -1;
     for (const [k, s] of steps.entries()) {
       if (s.repairs?.length) s.state = 'Open';
-      if (k > firstOpen() && s.state === 'Bezig') s.state = 'Wacht';
+      if (k !== firstOpen() && s.state === 'Bezig') s.state = 'Wacht';
     }
   }
   if(steps.some(s=>s.submission)){
@@ -1333,7 +1336,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       );
       if (retry) resumeAt = steps.findIndex((s) => s.repairs?.length && eligible(s));
       if (error.regressions) {
-        if (sequential && steps[cycle.awaitingSuite]?.state === 'Getest' && firstOpen() >= 0 && firstOpen() < cycle.awaitingSuite) delete cycle.awaitingSuite;
+        if (sequential && steps[cycle.awaitingSuite]?.state === 'Getest' && firstOpen() >= 0 && firstOpen() !== cycle.awaitingSuite) delete cycle.awaitingSuite;
         delete c.passed;
         persist();
       }

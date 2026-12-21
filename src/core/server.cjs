@@ -858,6 +858,8 @@ function updateBlock() {
   if (embedded && !liveDesktop) return 'Dit is de afzonderlijke testversie.';
   if (process.env.UNIVERSE_DATA) return 'Open je gewone Universe om bij te werken.';
   if (learning.busy()) return 'Wacht tot de leerronde klaar is.';
+  if (running.size && [...running.keys()].every(id => jobs.some(j => j.id === id && j.state === 'Gepauzeerd')))
+    return 'Pauze wordt opgeslagen. Bijwerken kan zodra de laatste stap is afgesloten.';
   if (
     running.size ||
     projects.hasWork() ||
@@ -1570,7 +1572,15 @@ const handleRequest = async (req, res) => {
         run(j);
       } else if (op === 'pause' && j.studio)
         throw Error('Stop een Studio-opdracht en geef daarna een nieuw bericht.');
-      else if (op === 'pause' && j.state === 'Bezig') j.state = 'Gepauzeerd';
+      else if (op === 'pause' && j.state === 'Bezig') {
+        j.state = 'Gepauzeerd';
+        // Stop waiting for the next provider or cooldown in an isolated preview.
+        // Leave the worker registered until rollback and checkpoint cleanup finish.
+        if (j.selfEdit && j.council && !j.studio) {
+          const { previewOnly } = require('../ai/self-work.cjs');
+          if (previewOnly(j.task) || previewOnly(j.selfTask)) running.get(id)?.abort();
+        }
+      }
       else if (op === 'stop' && ['Bezig', 'Gepauzeerd', 'Fout', intake.waiting].includes(j.state)) {
         j.state = 'Gestopt';
         running.get(id)?.abort();

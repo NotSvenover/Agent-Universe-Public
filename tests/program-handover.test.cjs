@@ -27,6 +27,15 @@ test('Busy, failed and successful updates preserve the original browser session'
   const write = (name, text = '') => fs.writeFileSync(file(name), text);
   write('universe.cjs', source);
   write('fixture.running');
+  fs.mkdirSync(file('AgentUniverse'), { recursive: true });
+  const checkpoint = {
+    id: require('node:crypto').randomUUID(),
+    state: 'Gepauzeerd',
+    task: 'test',
+    team: [{ state: 'Wacht' }],
+    council: { steps: [{ title: 'Test', attempts: 127 }] },
+  };
+  write('AgentUniverse/missions-v2.json', JSON.stringify([checkpoint]));
   write('VERSIES.md', '## v1.0.0');
   const env = { ...process.env, LOCALAPPDATA: root, GEMINI_API_KEY: '' };
   delete env.UNIVERSE_DATA;
@@ -104,6 +113,11 @@ test('Busy, failed and successful updates preserve the original browser session'
     const updated = await state();
     return updated.appVersion === 'v1.0.1' && updated;
   });
+  const restored = JSON.parse(fs.readFileSync(file('AgentUniverse/missions-v2.json'), 'utf8')).find(
+    (x) => x.id === checkpoint.id,
+  );
+  assert.equal(restored.state, 'Gepauzeerd');
+  assert.equal(restored.council.steps[0].attempts, 127);
   assert.notEqual(after.generation, before.generation);
   assert.equal(read().url, url);
   assert.notEqual(read().pid, pid);

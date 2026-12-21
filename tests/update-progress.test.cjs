@@ -56,3 +56,35 @@ test('Saved items count once, with separate review and repair status', () => {
   step.repairs = [{ file: proof.filename }];
   assert.equal(progress(job).checked, 0);
 });
+
+test('Chat 2.0 builds in order before final checks, preserving original evidence and totals', () => {
+  const titles = [
+    'PRIMARY OBJECTIVE',
+    'EXECUTION RULES',
+    'AI MODEL AND AGENT MANAGEMENT',
+    'CHAT VIEW',
+  ];
+  const steps = titles.map((title) => ({ title, state: 'Open' }));
+  const j = {
+    selfEdit: true,
+    task: titles.map((title, i) => i + 1 + '. ' + title + '\n- item').join('\n'),
+    council: { steps },
+  };
+  const next = require('../src/ai/group-checks.cjs').nextChapter;
+  assert.equal(next(steps), 2);
+  assert.equal(progress(j).chapter.number, 3);
+  assert.equal(progress(j).checked, 0);
+  assert.equal(progress(j).items, 4);
+  steps[2].state = 'Getest';
+  assert.equal(next(steps), 3);
+  steps[3].state = 'Getest';
+  assert.equal(next(steps), 1);
+  steps[1].state = 'Getest';
+  assert.equal(next(steps), 0);
+  steps[0].state = 'Getest';
+  assert.equal(next(steps), -1);
+  steps[2].repairs = [{}];
+  assert.equal(next(steps), 2);
+  assert.equal(progress(j).items, 4);
+  assert.equal(next([{ title: 'Other' }, ...steps]), 0);
+});

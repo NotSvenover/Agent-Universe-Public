@@ -151,7 +151,17 @@ async function update() {
       git('status', '--porcelain', '--untracked-files=no')
     )
       throw Error('Bewaar eerst je eigen wijzigingen en schakel naar main.');
-    if (git('rev-parse', 'HEAD') === sha) {
+    const head = git('rev-parse', 'HEAD');
+    // GitHub can still point at an earlier release during a local rollout.
+    let included = head === sha;
+    if (!included) {
+      try {
+        included = git('merge-base', 'HEAD', sha) === sha;
+      } catch {
+        // A new remote commit may not exist locally yet.
+      }
+    }
+    if (included) {
       result(false);
       return console.log('Je hebt de nieuwste versie.');
     }
