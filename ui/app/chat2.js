@@ -8,7 +8,7 @@
   const options = (r) => window.chatOptions?.[r] || {};
   const option = (key, items) => action({ op: 'chatOption', key, id: focused, items });
   const add = (parent, html) => $(parent).insertAdjacentHTML('beforeend', html);
-  add('#tabs', btn('Find', 'Zoeken') + btn('More', '•••'));
+  add('#tabs', btn('More', '•••'));
   $('#cxMore').setAttribute('aria-label', 'Gespreksopties');
   $('#tabs').insertAdjacentHTML(
     'afterend',
@@ -28,7 +28,7 @@
   );
   $('#cxNetwork').onclick = () => openNetwork('team');
   $('#cxUpdate').onclick = () => $('#programButton').click();
-  $('#cxMenu').append($('#rename'), $('#trash'));
+  $('#cxMenu').append($('#wide'), $('#rename'), $('#trash'));
   $('#cxMore').onclick = () => ($('#cxMenu').hidden = !$('#cxMenu').hidden);
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#cxMore,#cxMenu label')) $('#cxMenu').hidden = true;
@@ -137,7 +137,7 @@
       hits[match].scrollIntoView({ block: 'center' });
     }
   }
-  $('#cxFind').onclick = () => {
+  function openSearch() {
     $('#cxQuery').hidden = false;
     $('#cxQuery input').focus();
   };
@@ -155,7 +155,7 @@
     body.classList.toggle('cxWide', mode !== 'split');
     body.classList.toggle('cxFocus', mode === 'focus');
     localStorage.setItem('cx.layout', mode);
-    $('#wide').textContent = mode === 'split' ? 'Volledig' : 'Naast brein';
+    $('#wide').textContent = mode === 'split' ? 'Gesprek vergroten' : 'Naast brein';
     window.dispatchEvent(new Event('resize'));
   }
   const toggleLayout = () => layout(body.classList.contains('cxWide') ? 'split' : 'full');
@@ -170,7 +170,7 @@
     if (e.ctrlKey && e.key === 'f' && tab === 'chat' && job()) {
       e.preventDefault();
       panel(true);
-      $('#cxFind').click();
+      openSearch();
     }
   });
   $('#sidePanel').insertAdjacentHTML(

@@ -323,7 +323,7 @@ html body.atlasMode.panelOpen.cxWide main #sidePanel.threadMode:not(.showQuota) 
 }
 body.cxFocus.panelOpen:has(.threadMode) #atlasRail,
 body.cxFocus #threadState,
-body.cxFocus #tabs > :not(#wide, #cxMore) {
+body.cxFocus #tabs > :not(#chatControls, #cxMore) {
   display: none !important;
 }
 html body.cxFocus.panelOpen:has(.threadMode) main {
@@ -495,3 +495,18 @@ body.atlasMode #sidePanel #thread #dialog .cxActions button {
   padding: 10px;
   border-radius: 12px;
 }
+
+#chatControls:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+#chatControls [hidden], #chatControls[hidden] { display: none !important; }
+#chatControls #retry { max-width: min(185px, 55cqw); }
+body.atlasMode #sidePanel #thread #chatStop { color: #ffaba4; }
+body.atlasMode #sidePanel #thread #resume { color: #8af3d9; }
+#netAgents { max-width: 940px; margin: auto; overflow-wrap: anywhere; }
+#netAgents #monitor p { white-space: pre-wrap; }
+#dash #toAgent svg { margin-right: 5px; vertical-align: middle; }

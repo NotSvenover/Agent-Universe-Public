@@ -1127,12 +1127,11 @@ function draw() {
       'Aan het werk';
     b.title = a.name + ' · ' + a.model + ' · ' + a.role;
     b.onclick = () => {
-      panel(true);
-      tab = 'agent';
+      tab = 'chat';
       idle = a.slot === -1 ? a : null;
       if (!idle) index = a.slot ?? i;
       render();
-      if (innerWidth <= 900) $('aside').scrollIntoView({ behavior: 'smooth' });
+      openNetwork('agents');
     };
     let wire = wires[i],
       back = s === 'Klaar' && (demoStart || a.end > Date.now() - 3400);
@@ -1448,7 +1447,7 @@ function quotaUI() {
     codex &&
     (!q || (q.hold && !q.dayOnly)) &&
     !selfRequest($('#task').value.trim());
-  if ($('#resume'))
+  if (job() && !$('#resume').hidden)
     $('#resume').disabled =
       busy.includes(id) ||
       (!job()?.council &&
@@ -1876,7 +1875,6 @@ function viewTab() {
     show = active && tab === 'chat';
   $('#thread').hidden = !active;
   $('aside').classList.toggle('threadMode', show);
-  $('#toAgent').classList.toggle('on', !show);
   $('#toChat').classList.toggle('on', show);
   $('#dialog').hidden = !show;
   $('#composer').hidden = !show || job()?.state === 'Wacht op jou';
@@ -2204,7 +2202,19 @@ function chatRender() {
   $('#threadState').textContent = j.empty ? 'Nieuw' : j.state;
   $('#queueMsg').hidden =
     (!j.project && !j.standalone) || !!window.studioChat?.forRoot(r) || (!busy.includes(j.id) && !waiting.some((x) => x.root === r));
-  $('#chatStop').hidden = j.legacy || j.state !== 'Bezig';
+  const active = !j.legacy && j.state === 'Bezig';
+  const retry = !j.legacy && ['Gepauzeerd', 'Fout'].includes(j.state);
+  $('#chatControls').hidden = !active && !retry;
+  $('#chatStop').hidden = !active && !retry;
+  $('#pause').hidden = !active;
+  $('#resume').hidden = !retry;
+  $('#retryChoice').hidden = !retry || j.state !== 'Fout';
+  const picker = $('#retry');
+  const retryKey = JSON.stringify([j.id, j.state, models]);
+  if (picker.dataset.key !== retryKey) {
+    picker.dataset.key = retryKey;
+    picker.innerHTML = $('#retryChoice').hidden ? '' : '<option value="">Zelfde model</option>' + options();
+  }
   const list = threadJobs(r)
       .filter((x) => !x.empty)
       .reverse(),
@@ -2322,7 +2332,7 @@ function chatRender() {
   const blocked = busy.includes(j.id) || ['Bezig', 'Gepauzeerd', 'Wacht op jou'].includes(j.state);
   $('#chatNotice').textContent = blocked
     ? j.state === 'Gepauzeerd'
-      ? 'Hervat of stop de stap via Agents.'
+      ? j.pauseReason || 'Opdracht gepauzeerd.'
       : 'Je kunt alvast je volgende bericht typen.'
     : seen.get(r) ||
       (metering && !currentQuota
@@ -2398,10 +2408,9 @@ $('#toChat').onclick = () => {
   viewTab();
   $('#message').focus();
 };
-$('#toAgent').onclick = () => {
-  tab = 'agent';
-  viewTab();
-};
+$('#pause').onclick = () => action({ op: 'pause', id });
+$('#resume').onclick = () =>
+  action({ op: 'resume', id, model: $('#retry').value ? models[$('#retry').value] : undefined });
 $('#rename').onclick = () => {
   $('#renameBox').hidden = false;
   $('#projectName').value = projectName(focused);
@@ -2534,6 +2543,7 @@ function render() {
   $('#idleInfo').textContent = idle ? idle.name + ' · Stand-by. ' + idle.role : '';
   $('#edit').hidden = !!j;
   $('#monitor').hidden = !j;
+  $('#agentContext').textContent = j ? projectName(rootOf(j)) : 'Open een gesprek om de bijbehorende agents te bekijken.';
   if (!j) {
     settings();
     $('#agent').textContent = automatic()
@@ -2554,8 +2564,6 @@ function render() {
     $('#add').disabled = team.length >= 10;
     return;
   }
-  let active = !j.legacy && j.state === 'Bezig',
-    retry = !j.legacy && ['Gepauzeerd', 'Fout'].includes(j.state);
   $('#monitor').innerHTML =
     (j.pauseReason && j.state === 'Gepauzeerd'
       ? '<div class="hold">' +
@@ -2574,18 +2582,6 @@ function render() {
     '<details id="brief"><summary>Volledige opdracht</summary><p>' +
     esc(j.task) +
     '</p></details>' +
-    (active ? '<button id="pause">Pauze na deze stap</button> ' : '') +
-    (retry
-      ? (j.state === 'Fout'
-          ? '<label>Opnieuw proberen met<select id="retry"><option value="">Zelfde model</option>' +
-            options() +
-            '</select></label>'
-          : '') +
-        '<button id="resume" ' +
-        (busy.includes(id) ? 'disabled' : '') +
-        '>Hervatten</button> '
-      : '') +
-    (active || retry ? '<button id="stop">Stop</button>' : '') +
     (Array.isArray(j.council?.workers) ? '<h3>Hoofdtaak ' : '<h3>AGENT ') +
     (index + 1) +
     ' / ' +
@@ -2650,10 +2646,6 @@ function render() {
       }
     };
   }
-  for (let op of ['pause', 'resume', 'stop'])
-    if ($('#' + op))
-      $('#' + op).onclick = () =>
-        action({ op, id, model: $('#retry')?.value ? models[$('#retry').value] : undefined });
   if (a.result)
     $('#download').onclick = () => {
       let link = document.createElement('a');

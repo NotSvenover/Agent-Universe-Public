@@ -26,12 +26,26 @@ module.exports = async function verify(win) {
     messagesKey = '';
     chatRender();
     if (!document.querySelector('#dialog .snippet')) throw Error('Code block');
-    document.querySelector('#cxFind').click();
+    if (document.querySelector('#tabs #wide, #tabs #toAgent, #cxFind')) throw Error('Chat toolbar');
+    document.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'f' }));
     const q = document.querySelector('#cxQuery input');
     q.value = 'vierkante';
     q.dispatchEvent(new Event('input'));
     if (!document.querySelector('.cxHit')) throw Error('Find');
     document.querySelector('#cxClose').click();
+    t.state = 'Bezig';
+    render();
+    const visible = (s) => !!document.querySelector(s)?.getClientRects().length;
+    if (!visible('#tabs #pause') || !visible('#tabs #chatStop') || visible('#resume')) throw Error('Active controls');
+    openNetwork();
+    document.querySelector('#toAgent').click();
+    if (!visible('#netAgents #monitor') || document.querySelector('#monitor #resume, #monitor #stop')) throw Error('Agent panel');
+    document.querySelector('#netAgentMemory').click();
+    if (document.querySelector('#dash').open || document.querySelector('#amPanelTitle').textContent !== 'Agents') throw Error('Agent memory link');
+    document.querySelector('[data-am="close"]').click();
+    t.state = 'Gepauzeerd';
+    render();
+    if (!visible('#resume') || !visible('#chatStop') || visible('#pause')) throw Error('Paused controls');
     t.state = 'Bezig';
     t.updateProgress = { checked: 7, items: 24 };
     if (
@@ -73,7 +87,7 @@ module.exports = async function verify(win) {
       const sizes = await check(() => {
         document.querySelector('#uvStart').close();
         const el = (s) => document.querySelector(s);
-        const sizes = ['#dialog', '#message', '#composer', '#sendChat', '#wide'].map((s) => {
+        const sizes = ['#dialog', '#message', '#composer', '#sendChat', '#cxMore'].map((s) => {
           const r = el(s).getBoundingClientRect();
           return [
             s,

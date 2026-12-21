@@ -24,7 +24,7 @@
   </div>
   <nav id="netTabs" aria-label="AI-netwerk">
     <button data-panel="overview">Overzicht</button><button data-panel="team">Team</button
-    ><button data-panel="activity">Activiteit <span id="workCount"></span></button
+    ><button id="toAgent" data-panel="agents">Agents</button><button data-panel="activity">Activiteit <span id="workCount"></span></button
     ><button data-panel="links">Koppelingen</button>
     <span id="netContext"></span>
   </nav>
@@ -42,6 +42,11 @@
       <div id="netTotal" class="netBlock"></div>
     </div>
     <div hidden data-view="team" id="netTeam"></div>
+    <section hidden data-view="agents" id="netAgents">
+      <button id="netAgentMemory">Agents en herinneringen</button>
+      <h3 id="agentContext"></h3>
+      <div id="monitor" hidden></div>
+    </section>
     <div hidden data-view="activity" id="netActivity"></div>
     <div hidden data-view="links" id="netLinks">
       <div class="netIntro">

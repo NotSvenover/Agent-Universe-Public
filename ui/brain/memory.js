@@ -108,7 +108,6 @@
  ${nav('projects', 'Chats & projecten', 'projects', '#91f3ea')}
  ${nav('brain', 'Brein', 'brain', '#95f8dc')}
  ${nav('find', 'Geheugen', 'search', '#a6cfff')}
- ${nav('agents', 'Agents', 'agent', '#ffc2fa')}
  ${nav('levels', 'Levels', 'levels', '#eb9dff')}
  <div class="amDivider"></div>
  ${nav('add', 'Onthouden', 'add', '#cfd2d9', 'amAux')}
