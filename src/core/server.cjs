@@ -1195,6 +1195,8 @@ const handleRequest = async (req, res) => {
       if (
         [
           'newChat',
+          'chatOption',
+          'branchChat',
           'create',
           'trash',
           'restore',

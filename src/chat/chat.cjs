@@ -83,7 +83,8 @@ function recent(all, j, compact = false) {
     .sort((a, b) => b.created - a.created)
     .slice(0, 3)
     .reverse();
-  const history = recent
+  const past = (root?.branchHistory || []).filter(t=>t.answer).slice(-3).map(t=>({task:t.task,team:[{result:t.answer}]}));
+  const history = [...past, ...recent].slice(-3)
     .map(
       (t) =>
         'Gebruiker: ' +
