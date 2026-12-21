@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.4
+
+Universe werkt bij eigen updates eerst het oudste open hoofdstuk af. Het volgende hoofdstuk begint pas na de volledige regressietest. Ook na een herstart blijven eerdere wijzigingen en open controles bewaard.
+
 ## v0.53.3
 
 De voortgang onderscheidt het actieve hoofdstuk, geslaagde deeltests en volledig bewezen groepen. Bij grote testversies bewaart Universe bewijs per onderdeel en controleert het de bijbehorende tests opnieuw voordat de groep meetelt.

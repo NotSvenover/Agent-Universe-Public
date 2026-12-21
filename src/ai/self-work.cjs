@@ -329,6 +329,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   const continuation = require('./continuous-update.cjs');
   const goals = parts.map((p) => requirements(p.goal));
   const singleGroup = automatic;
+  const sequential = j.selfEdit && steps.length > 1;
+  const firstOpen = () => steps.findIndex((s) => s.state !== 'Getest' || s.repairs?.length);
   const cycle = {};
   const persist = () => {
     fs.writeFileSync(
@@ -598,6 +600,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   const exhausted = (s) => (s.unproductive || 0) >= 4;
   const phaseIndex = new Map(steps.map((s, i) => [s, i]));
   const eligible = (s) => {
+    if (sequential && phaseIndex.get(s) !== firstOpen()) return false;
     if (s.state === 'Getest' || exhausted(s)) return false;
     const i = phaseIndex.get(s);
     const phase = parts[i]?.phase;
@@ -630,10 +633,18 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     step.chapterFirst = true;
     repair.finishRead(step);
   }
+  if (sequential) {
+    resumeAt = -1;
+    for (const [k, s] of steps.entries()) {
+      if (s.repairs?.length) s.state = 'Open';
+      if (k > firstOpen() && s.state === 'Bezig') s.state = 'Wacht';
+    }
+  }
   if(steps.some(s=>s.submission)){
     // Test externally supplied changes without allowing a failed review to start another rewrite loop.
     for(const [index,step] of steps.entries()){
       if(!step.submission)continue;
+      if (sequential && index !== firstOpen()) break;
       guard();
       const {checks,files:paths}=step.submission;
       const title=parts[index].title;
@@ -666,14 +677,23 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     if(steps.some(s=>s.submission))throw Error('Beoordeling open bij '+steps.filter(s=>s.submission).map(s=>s.title+' · '+s.reason).join(' / ').slice(0,600));
   }
   function nextPass() {
-    if (!continuous || !continuation.prepare(steps, goals, cycle)) return false;
+    if (!continuous) return false;
+    const k = firstOpen();
+    if (k < 0) return false;
+    if (sequential && cycle.chapter !== k) {
+      cycle.chapter = k;
+      delete cycle.best;
+      cycle.stalled = 0;
+    }
+    if (!continuation.prepare(sequential ? [steps[k]] : steps, sequential ? [goals[k]] : goals, cycle)) return false;
     c.stalled = cycle.stalled;
     c.recoveryRound = cycle.round;
     persist();
     return true;
   }
-  if (continuous && !cycle.round && steps.every((s) => s.state === 'Getest' || exhausted(s)))
-    nextPass();
+  if (continuous && sequential && firstOpen() >= 0) {
+    if (exhausted(steps[firstOpen()])) nextPass();
+  } else if (continuous && !cycle.round && steps.every((s) => s.state === 'Getest' || exhausted(s))) nextPass();
   persist();
   while(!submittedPassed) {
     if (continuous) {
@@ -682,14 +702,22 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       guard();
       for (const [m, until] of down) if (until <= Date.now()) down.delete(m);
     }
-    const order = steps.map((_, i) => i);
-    const first = resumeAt;
+    // One chapter per pass. The full suite below must pass before advancing.
+    const activeChapter = sequential && steps[cycle.awaitingSuite]?.state === 'Getest'
+      ? cycle.awaitingSuite : firstOpen();
+    if (sequential && activeChapter >= 0) {
+      cycle.awaitingSuite = activeChapter;
+      persist();
+    }
+    const order = sequential ? (activeChapter < 0 ? [] : [activeChapter]) : steps.map((_, i) => i);
+    const first = sequential ? -1 : resumeAt;
     if (first >= 0) {
       order.splice(order.indexOf(first), 1);
       order.unshift(first);
       resumeAt = -1;
     }
     for (const i of order) {
+      if (sequential && i !== firstOpen()) continue;
       const part = parts[i],
         step = steps[i];
       if (
@@ -1170,13 +1198,19 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     guard();
     update('Volledige regressietest in testkopie');
     try {
-      c.passed = await check.runTests(dest, signal);
+      c.passed = requirePassedTests(await check.runTests(dest, signal));
+      guard();
+      if (sequential && activeChapter >= 0 && steps[activeChapter].state === 'Getest') {
+        cycle.nextAt = 0;
+        delete cycle.awaitingSuite;
+        persist();
+      }
       if (steps.some(eligible) || nextPass()) continue;
       break;
     } catch (error) {
       guard();
       const retry = repair.schedule(steps, error.regressions, (paths) =>
-        steps.find((s, i) =>
+        (sequential && steps[activeChapter]) || steps.find((s, i) =>
           plan
             .rank(parts[i], files)
             .slice(0, 3)
@@ -1185,6 +1219,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       );
       if (retry) resumeAt = steps.findIndex((s) => s.repairs?.length && eligible(s));
       if (error.regressions) {
+        if (sequential && steps[cycle.awaitingSuite]?.state === 'Getest' && firstOpen() >= 0 && firstOpen() < cycle.awaitingSuite) delete cycle.awaitingSuite;
         delete c.passed;
         persist();
       }

@@ -1,6 +1,17 @@
 // Track individual checks without counting incomplete groups as completed.
 function parts(goal) {
-  return goal.startsWith('- ') || goal.startsWith('* ') ? goal.split(/ (?=[*-] \S)/) : [goal];
+  if (goal.startsWith('- ') || goal.startsWith('* ')) return goal.split(/ (?=[*-] \S)/);
+  // A chapter can state its goals in paragraphs instead of bullet points.
+  // Keep the entire brief in the prompt and the original group in the meter.
+  const heading = /^=+\r?\n\d+\.\s+PRIMARY OBJECTIVE[ \t]*\r?\n=+[ \t]*$/im.exec(goal);
+  if (!heading) return [goal];
+  const paragraphs = goal
+    .slice(heading.index + heading[0].length)
+    .trim()
+    .split(/\r?\n\s*\r?\n/)
+    .map((x) => x.replace(/\s+/g, ' ').trim())
+    .filter((x) => x && !/^=+$/.test(x));
+  return paragraphs.length > 1 ? paragraphs : [goal];
 }
 function focus(step, targets, pending) {
   const group = targets.findIndex((g, k) => pending === 'Group ' + k + ' ' + g);
