@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.1
+
+Universe kan Windows-starters (.cmd en .bat) in de gekozen projectmap lezen en aanpassen. Bij vragen over ontbrekende code kan de app extra fragmenten ophalen. Bij een foutmelding van een starter controleert Universe de genoemde bestanden in de gekozen map. Dit werkt ook zonder Codex.
+
 ## v0.53.0
 
 Onder **Brein → Levels** zie je per agent de XP uit opgeslagen kennis, afgerond werk, tests, reparaties, hergebruik en goedkeuringen. De app rekent eerdere bijdragen automatisch mee en telt dezelfde prestatie één keer. Elk volgend level vraagt meer XP, zonder maximum. Bij passende specialisten telt ervaring mee in de taakverdeling.
