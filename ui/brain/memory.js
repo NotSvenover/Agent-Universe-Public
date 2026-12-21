@@ -476,6 +476,12 @@
     fadeLive = null;
     const finished = !active.length;
     const heading = finished ? 'Antwoord klaar' : phase;
+    const chapters = active[0]?.updateProgress && active[0]?.council?.steps;
+    const summary = chapters
+      ? chapters.filter((s) => s.state === 'Getest').length + '/' + chapters.length +
+        ' hoofdstukken klaar · ' + chapters.reduce((n, s) => n + (s.tests || 0), 0) +
+        ' geslaagde deeltests · '
+      : '';
     const text = finished
       ? [...new Set(done.team.filter((a) => a.state === 'Klaar').map((a) => a.name))].join(' · ')
       : signal.activity?.length ? signal.activity.join(' | '):details;
@@ -483,7 +489,7 @@
     liveBar.dataset.motion = String(settings.motion);
     for (const [part, value] of [
       ['b', heading],
-      ['small', text],
+      ['small', summary + (text || '')],
     ]) {
       const el = liveBar.querySelector(part);
       if (el.textContent !== value) el.textContent = value;

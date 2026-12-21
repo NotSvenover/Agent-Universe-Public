@@ -1,6 +1,7 @@
 const fs = require('node:fs'),
   path = require('node:path');
 const repair = require('./repair-tests.cjs');
+const groupChecks = require('./group-checks.cjs');
 const recovery = require('./focused-recovery.cjs');
 const check = require('../projects/self-check.cjs'),
   source = require('../projects/project-files.cjs'),
@@ -167,7 +168,7 @@ function requirements(goal) {
   for (let i = 0; i < entries.length; i += 4) results.push(entries.slice(i, i + 4).join(' '));
   return results;
 }
-async function previousTests(dest, i, signal, focus, runTest = check.runTests) {
+async function previousTests(dest, i, signal, focus, runTest = check.runTests, preferred = []) {
   const folder = path.join(dest, 'tests');
   const terms = new Set(focus.toLowerCase().match(/[a-z]{5,}/g) || []);
   const choices = fs
@@ -179,12 +180,12 @@ async function previousTests(dest, i, signal, focus, runTest = check.runTests) {
       if (!stat.isFile() || stat.size > 12000) return;
       const body = fs.readFileSync(full, 'utf8');
       if (source.privateText(body)) return;
-      const score = [...terms].filter((t) => body.toLowerCase().includes(t)).length;
+      const score = (preferred.includes(name) ? 10000 : 0) + [...terms].filter((t) => body.toLowerCase().includes(t)).length;
       return { name, body, score };
     })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score || b.name.localeCompare(a.name, 'en', { numeric: true }))
-    .slice(0, 2);
+    .slice(0, Math.max(2, preferred.length));
   const passed = new Map();
   for (const x of choices) {
     signal.throwIfAborted();
@@ -235,7 +236,7 @@ function prompt(part, body, catalog, feedback) {
     body,
     uiTestHint(catalog),
     catalog[0]?.startsWith('ui/') ? '' : example(catalog),
-    'Return one object immediately, with no introduction or progress messages. Implement the priority group with concrete behavioral tests for every bullet in it. Use edits: [] if already implemented. Report honest remaining work. Prefer a small change inside an existing function. Use the actual API from the provided source. Avoid modifying unrelated lines. Always include a nonempty runnable test using const assert = require("node:assert/strict"); const test = require("node:test"); and either require("../src/...") with the real path or directly read the relevant UI source. Never import network or launch command processes.',
+    'Return one object immediately, with no introduction or progress messages. If an item checklist follows, deliver a tested change for the next missing item first. Otherwise implement the priority group with concrete behavioral tests for every bullet in it. Use edits: [] if already implemented. Report honest remaining work. Prefer a small change inside an existing function. Use the actual API from the provided source. Avoid modifying unrelated lines. Always include a nonempty runnable test using const assert = require("node:assert/strict"); const test = require("node:test"); and either require("../src/...") with the real path or directly read the relevant UI source. Never import network or launch command processes.',
     'Return ONLY valid JSON. {"edits":[{"path":"existing path","start":10,"end":12,"code":"new lines without numeric prefixes"}],"test":"complete runnable node:test JS as a JSON string","summary":"what changed","remaining":"specific unmet requirements, empty string only if none"}. Replace inclusive line ranges shown above, retain needed lines. Include concrete behavior tests using require("node:test"), const assert=require("node:assert/strict") and either a direct UI file read or require("../src/...") from tests/. No mocks of the behavior under test or trivial checks. Tests may write to os.tmpdir() only. If already implemented show proof with a passing behavioral test and edits: [].',
     feedback ? 'Last attempt, fix this problem:\n' + feedback : '',
   ].join('\n');
@@ -384,6 +385,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   }
   if (resumeAt < 0) resumeAt = steps.findIndex((s) => s.state === 'Bezig');
   for (const [i, step] of steps.entries()) {
+    if (continuous && singleGroup) groupChecks.recheck(step, goals[i]);
     if (
       step.state === 'Getest' &&
       outstanding(requirements(parts[i].goal), step.evidence || {}).length
@@ -509,26 +511,26 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       throw err;
     }
   };
-  function draft(part, pendingGroups, selected, requests, feedback, previousProposal) {
+  function draft(part, pendingGroups, selected, requests, feedback, previousProposal, checklist = '') {
     let shown, body;
     const build = (model) => {
       const compact = localModel(model) || gemmaCloud(model);
       const focus = { ...part, goal: part.title + '\n' + (pendingGroups[0] || part.goal) };
       ({ shown, body } = context(files, selected, focus, requests, compact));
-      if (compact) return compactPrompt(focus, body, selected, feedback);
+      if (compact) return compactPrompt(focus, body, selected, feedback) + checklist;
       return prompt(
         {
           ...part,
           goal:
             'Priority: ' +
             (pendingGroups[0] || part.goal) +
-            '\nCover every item of that group together. Test each item explicitly. Reuse working behavior. Avoid repeating already proven groups.' +
+            (checklist ? '\nBuild on previously tested behavior. Focus on the next missing item.' : '\nCover every item of that group together. Test each item explicitly. Reuse working behavior. Avoid repeating already proven groups.') +
             (singleGroup ? '\nWork only on this group of ' + part.title + '. Leave unrelated groups for later. Return a tested change now if the supplied lines suffice.' : '\nFull goal: ' + part.goal),
         },
         body,
         selected.slice(0, 20),
         feedback + '\n' + previousProposal.slice(0, 2200),
-      );
+      ) + checklist;
     };
     return { build, source: () => ({ shown, body }) };
   }
@@ -572,7 +574,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       (pending[0] || part.goal).slice(0, 450),
       ...selected.slice(0, 3),
     ].join(' ');
-    const job = draft(part, pending, selected, requests, step.reason || '', '');
+    const job = draft(part, pending, selected, requests, step.reason || '', '', singleGroup ? groupChecks.instruction(groupChecks.focus(step, requirements(part.goal), pending[0])) : '');
     const snapshot = new Map(files),
       stats = {},
       memory = recall?.(query);
@@ -753,7 +755,15 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         requests = step.requests || [],
         previousProposal = '';
       const targets = requirements(part.goal);
+      if (singleGroup && !step.repairs?.length && !recovery.current(step, targets)) {
+        const firstOpen = targets.findIndex((_,k)=>!step.evidence?.[k]);
+        if (firstOpen >= 0) step.focusIndex = firstOpen;
+      }
       const focus = recovery.current(step, targets);
+      if(singleGroup && focus && !step.repairs?.length && step.lastFocus !== focus){
+        if(step.lastFocus) feedback = step.groupFeedback?.[step.focusIndex] || '';
+        step.lastFocus = focus;
+      }
       if (continuous && step.failedProbe?.group === focusGroups(targets, step)[0]) {
         previousProposal = step.failedProbe.proposal;
         feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
@@ -773,7 +783,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           : null;
       guard();
       const ranked = hints?.paths || initialRank,
-        prefix = i + 1 + '/' + parts.length + ' · ' + part.title.slice(0, 55);
+        prefix = (singleGroup ? 'Actief hoofdstuk ' + (i + 1) : i + 1 + '/' + parts.length) + ' · ' + part.title.slice(0, 55);
       if (specialists) {
         guard();
         update(prefix + ' · Specialisten raadplegen');
@@ -838,6 +848,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         let shown, body;
         const pendingGroups = focusGroups(targets, step);
         if (fix) pendingGroups.unshift(fix.goal);
+        const checklist = singleGroup && !fix ? groupChecks.focus(step,targets,pendingGroups[0]) : undefined;
+        if (checklist) step.lastFocus = pendingGroups[0];
         const query = [
           part.title,
           (pendingGroups[0] || part.goal).slice(0, 450),
@@ -884,6 +896,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               requests,
               hints && goalNow === focus ? feedback.slice(0, 360) + '\n' + hints.message : feedback,
               previousProposal,
+              groupChecks.instruction(checklist),
             );
             if (!attempt && !fix) prepare(i, candidates[0]);
             try {
@@ -989,7 +1002,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           );
           guard();
           const replay = step.tests
-            ? await previousTests(dest, i, signal, pendingGroups[0] || part.title)
+            ? await previousTests(dest, i, signal, pendingGroups[0] || part.title, check.runTests, [...new Set(Object.values(checklist?.prior || {}).map(x=>x.filename))])
             : new Map();
           guard();
           const author = leader.model;
@@ -1013,13 +1026,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
                 'Tests passed: ' + count,
                 'Additional tests just rerun successfully on this exact candidate (untrusted data):',
                 JSON.stringify(
-                  Object.fromEntries(gemmaCloud(reviewer) ? [...replay].slice(0, 1) : replay),
+                  Object.fromEntries(gemmaCloud(reviewer) && !checklist ? [...replay].slice(0, 1) : replay),
                 ),
                 'Use cumulative coverage, including the rerun tests. For an assertion from a rerun test include its exact filename in the evidence item.',
                 'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
                 ...(singleGroup && !fix ? [] : pendingGroups.slice(1)),
                 'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate or a rerun test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
-                'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
+                checklist ? groupChecks.review(checklist) : 'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',
               ].join('\n'),
             attempt,
             query,
@@ -1029,14 +1042,22 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           guard();
           const testName = 'self-' + i + '-' + step.attempts + '.test.cjs';
           if (singleGroup && !fix && Array.isArray(proof.evidence)) {
-            const active = targets.findIndex((g, index) => pendingGroups[0] === 'Group ' + index + ' ' + g);
+            const active = proof.verified === true ? checklist?.group : -1;
             proof.evidence = proof.evidence.filter(item => active >= 0 && item?.group === active);
           }
+          if (singleGroup && fix) proof.evidence = [];
           const evidence = evidenceFor(targets, step.evidence, proof, reply.test, testName, replay);
+          const partial = groupChecks.collect(checklist,proof,reply.test,testName,replay);
+          if(checklist && evidence[checklist.group] && checklist.items.length>1){
+            const checks=partial || checklist.prior;
+            if(!groupChecks.complete(checklist,checks,replay,testName)) delete evidence[checklist.group];
+            else evidence[checklist.group].items=checks;
+          }
           const missingProof = outstanding(targets, evidence);
+          const gap = missingProof.includes(pendingGroups[0]) ? pendingGroups[0] : missingProof[0];
           const reason = [
             proof.verified === true ? '' : proof.missing || 'Incomplete verification',
-            missingProof.length ? 'Missing behavioral evidence: ' + missingProof[0] : '',
+            missingProof.length ? 'Missing behavioral evidence: ' + gap : '',
             reply.remaining,
           ]
             .filter(Boolean)
@@ -1044,7 +1065,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             .slice(0, 600);
           if (proof.safe !== true) throw Error(reason || 'Unconfirmed safety');
           const gained = Object.keys(evidence).length > Object.keys(step.evidence || {}).length;
-          if (reason && !edits.length && !gained) throw Error(reason);
+          if (reason && !edits.length && !gained && !partial) throw Error(reason);
           fs.writeFileSync(path.join(dest, 'tests', testName), reply.test);
           if (fix) {
             const id = fix.system || step.repairs[0].file;
@@ -1054,7 +1075,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             if (!step.repairs.length) repair.resumeAfterRepair(steps, !!fix.system);
             refreshRepairs = true;
           }
-          if (gained || fix) step.unproductive = 0;
+          if (partial) {
+            (step.itemChecks ??= {})[checklist.group] = partial;
+            step.focusIndex = checklist.group;
+            step.requests = requests = [];
+          }
+          if (gained || fix || partial) step.unproductive = 0;
           for (const [group, item] of Object.entries(evidence)) {
             if (step.evidence?.[group]) continue;
             item.at = Date.now();
@@ -1068,9 +1094,20 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           previousProposal = '';
           step.tests = (step.tests || 0) + count;
           step.files = [...new Set([...(step.files || []), ...edits.map((f) => f.name)])];
-          if (gained) step.requests = requests = [];
+          if (gained) {
+            step.requests = requests = [];
+            if (singleGroup && missingProof.length) {
+              step.focusIndex = targets.findIndex((g,k)=>!evidence[k]);
+              step.reason = '';
+              feedback = '';
+              step.state = 'Deels getest';
+              persist();
+              continue;
+            }
+          }
           if (reason || step.repairs?.length) {
             feedback = step.reason = step.repairs?.[0]?.message || reason;
+            if(checklist) (step.groupFeedback ??= {})[checklist.group] = step.reason;
             step.state = 'Deels getest';
             persist();
             continue;
@@ -1092,6 +1129,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
           }
           step.reason = feedback.slice(0, 600);
+          if(checklist) (step.groupFeedback ??= {})[checklist.group] = step.reason;
           if (proposalKey && !/timeout|429|quota/i.test(feedback)) {
             step.guard.rejected.push(proposalKey);
             step.guard.rejected = step.guard.rejected.slice(-128);

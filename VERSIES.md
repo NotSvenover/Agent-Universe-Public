@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.3
+
+De voortgang onderscheidt het actieve hoofdstuk, geslaagde deeltests en volledig bewezen groepen. Bij grote testversies bewaart Universe bewijs per onderdeel en controleert het de bijbehorende tests opnieuw voordat de groep meetelt.
+
 ## v0.53.2
 
 Meerhoofdstukopdrachten voor een testversie hervatten open controles automatisch met oplopende wachttijd. Universe kiest gericht chatbestanden, kan HTML en CSS rechtstreeks toetsen en bewaart de testversie voor beoordeling. Pauzeren, stoppen en de ingestelde modelbudgetten blijven beschikbaar.
