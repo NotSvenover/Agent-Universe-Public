@@ -11,7 +11,7 @@ const profile = smoke
   ? fs.mkdtempSync(path.join(app.getPath('temp'), 'universe-smoke-'))
   : path.join(
       process.env.LOCALAPPDATA || app.getPath('appData'),
-      live ? 'AgentUniverseDesktop' : 'AgentUniversePreview',
+      live ? 'AgentUniverseDesktop' : process.argv.includes('--chat-preview') ? 'UniverseChat2Preview' : 'AgentUniversePreview',
     );
 if (rehearsal)
   require('./desktop-transfer.cjs').rehearse(
@@ -119,6 +119,7 @@ function start() {
     delete env.UNIVERSE_DATA;
     if (node) delete env.ELECTRON_RUN_AS_NODE;
   } else Object.assign(env, { UNIVERSE_DATA: path.join(profile, 'data'), GEMINI_API_KEY: '' });
+  if(!live && !smoke && process.argv.includes('--chat-preview')) env.UNIVERSE_CHAT_PREVIEW='1';
   worker = fork(
     path.join(root, 'universe.cjs'),
     [live ? '--desktop-live' : '--desktop-preview', ...(rehearsal ? ['--check-profile'] : [])],
@@ -231,7 +232,7 @@ else {
       height: 940,
       minWidth: 800,
       minHeight: 560,
-      title: live ? 'Agent Universe' : 'Agent Universe Preview',
+      title: live ? 'Agent Universe' : process.argv.includes('--chat-preview') ? 'Universe Chat 2.0 Preview' : 'Agent Universe Preview',
       autoHideMenuBar: true,
       backgroundColor: '#05070a',
       show: false,
@@ -242,6 +243,9 @@ else {
         webviewTag: false,
       },
     });
+    if (!live && process.argv.includes('--chat-preview')) {
+      win.on('page-title-updated', (event) => event.preventDefault());
+    }
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (/^https:\/\//.test(url) && !smoke) shell.openExternal(url);
       return { action: 'deny' };

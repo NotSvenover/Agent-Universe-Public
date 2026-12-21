@@ -212,6 +212,7 @@ async function executeModel(
   review = false,
   images = [],
   retry = true,
+  publish,
 ) {
   firstStart.permit(model);
   if (model === 'Claude' || model.startsWith('Claude · '))
@@ -245,9 +246,9 @@ async function executeModel(
     let r = await fetch(local + 'generate', {
       method: 'POST',
       signal,
-      body: JSON.stringify({ model: model.slice(9), prompt: input, stream: false, keep_alive }),
+      body: JSON.stringify({ model: model.slice(9), prompt: input, stream: !!publish, keep_alive }),
     });
-    let d = await r.json();
+    let d = publish ? await require("../chat/stream.cjs")(r,publish) : await r.json();
     counters.tokens(model, (d.prompt_eval_count || 0) + (d.eval_count || 0));
     if (!d.response) throw Error(d.error || 'Geen antwoord');
     return d.response;
@@ -388,10 +389,17 @@ function memoryFor(j, input) {
   if (split >= 0) return input.slice(0, split) + '\n' + extra + input.slice(split);
   return input + '\n' + extra;
 }
+const partialAnswers = new WeakMap();
 function checked(j) {
   function generate(model, input, signal, ...args) {
     const execute = () => {
       signal.throwIfAborted();
+      if (model.startsWith('Ollama · ') && !j.edit && !j.selfEdit && !j.studio && !j.canva && !j.coordinated &&
+          ((!j.council && j.team.length===1 && j.rootId) || args[3]===true)) {
+        const publish = text=>{if(!signal.aborted && j.state==='Bezig'){partialAnswers.set(j,text);stateRevision++}};
+        return executeModel(model,input,signal,args[0],args[1],args[2],true,publish)
+          .finally(()=>{if(partialAnswers.delete(j))stateRevision++});
+      }
       return executeModel(model, input, signal, ...args);
     };
     return codexModel(model) ? meter.run(j, execute) : execute();
@@ -441,6 +449,7 @@ function checked(j) {
                 project,
                 review,
                 frames ?? (j.media || []).flatMap(media.frames),
+                !plan && !!actor && actor === j.team.at(-1),
               ),
         {
           role:
@@ -1045,6 +1054,7 @@ const handleRequest = async (req, res) => {
           parallelReady: true,
           jobs: allJobs().map((j) => {
             const item = j.rootId ? j : { ...j, title: titles[j.id] || chat.name(j) };
+            if(j.state==='Bezig' && partialAnswers.has(j)) return {...item, partialAnswer:partialAnswers.get(j)};
             const progress = updateProgress(j);
             return progress ? { ...item, updateProgress: progress } : item;
           }),
@@ -1647,6 +1657,7 @@ const handleRequest = async (req, res) => {
   };
 const server = embedded ? null : http.createServer(handleRequest);
 if (embedded) {
+  if(isolated && process.env.UNIVERSE_CHAT_PREVIEW==='1' && !jobs.length)projects.action({op:'newChat'});
   token = '/desktop';
   url = new URL('https://universe.internal' + token);
   require('./native-channel.cjs').serve(handleRequest, url, () =>

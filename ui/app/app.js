@@ -788,23 +788,7 @@ function roster(j) {
         [...new Set([...core, ...roles].map((x) => x[0]))].indexOf(b.name),
     );
 }
-function formatAnswer(text) {
-  return esc(text)
-    .split('```')
-    .map((s, i) =>
-      i % 2
-        ? '<pre><code>' + s.replace(/^[\w-]*\n/, '') + '</code></pre>'
-        : s
-            .replace(/^#{1,4} (.+)$/gm, '<b>$1</b>')
-            .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
-            .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-            .replace(
-              /\[([^\]\n]+)\]\((https?:\/\/[^\s"<>')]+)\)/g,
-              '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
-            ),
-    )
-    .join('');
-}
+function formatAnswer(text) { return chatMarkup(text); }
 function panelExtras() {
   const r = rootOf(job()),
     tasks = waiting.filter((x) => x.root === r),
@@ -878,9 +862,7 @@ $('#blankName').onkeydown = (e) => {
   if (e.key === 'Enter') $('#newBlank').click();
 };
 $('#wide').onclick = () => {
-  document.body.classList.toggle('wide');
-  sky();
-  draw();
+  window.chat2?.toggleLayout();
 };
 $('#queueMsg').onclick = async () => {
   const r = focused,
@@ -894,6 +876,11 @@ $('#queueMsg').onclick = async () => {
   $('#queueMsg').disabled = true;
   try {
     const build = wantsChanges(task);
+    if (window.chat2?.showStatus(task))return;
+    if(build && !job().project || selfRequest(task) || window.projectEdit.self(task,threadJobs(r))) {
+      $('#chatNotice').textContent='Stuur deze wijziging zodra de huidige stap klaar is. Je concept blijft staan.';
+      return;
+    }
     if (!(await projectDesk.permission(r, build)) || focused !== r) return;
     const res = await fetch(url + '/action', {
       method: 'POST',
@@ -910,11 +897,11 @@ $('#queueMsg').onclick = async () => {
     projectDesk.reset(r);
     if (focused === r && $('#message').value.trim() === task) {
       $('#message').value = '';
-      sessionStorage.removeItem(draftKey(r));
+      chatDraft.removeItem(draftKey(r));
     }
     await load();
   } catch (e) {
-    $('#msg').textContent = e.message;
+    $('#chatNotice').textContent = e.message;
   } finally {
     $('#queueMsg').disabled = false;
   }
@@ -1751,6 +1738,7 @@ function mediaRow() {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = f.name + ' ×';
+    if (/^image\/(png|jpeg|webp)$/.test(f.type)) { const img = new Image();img.alt='';img.width=36;img.onload=img.onerror=()=>URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(f);b.prepend(img); }
     b.disabled = preparing.has(focused);
     b.onclick = () => {
       staged(focused).splice(i, 1);
@@ -1850,6 +1838,7 @@ const projectName = (r) =>
   r === '@knowledge'
     ? 'Gedeelde kennis'
     : rootJob(r)?.title || rootJob(r)?.task.slice(0, 45) || 'Project';
+const chatDraft = {getItem:k=>localStorage.getItem(k) ?? sessionStorage.getItem(k),setItem(k,v){sessionStorage.setItem(k,v);try{localStorage.setItem(k,v)}catch{ $('#chatNotice').textContent='Concept past alleen in dit venster.'}},removeItem(k){sessionStorage.removeItem(k);localStorage.removeItem(k)}};
 const draftKey = (r) => 'universe-draft-' + r;
 function groups() {
   const groups = new Map();
@@ -1877,53 +1866,7 @@ function sidebar() {
       )
       .join('');
   $('#history').value = id;
-  const matches = list.filter((j) => projectName(rootOf(j)).toLowerCase().includes(q));
-  const category = (label, standalone) => {
-    const items = matches.filter((j) => !!rootJob(rootOf(j))?.standalone === standalone);
-    if (!items.length) return '';
-    return (
-      '<h4>' +
-      label +
-      '</h4>' +
-      items
-        .map((j) => {
-          const r = rootOf(j),
-            active = r === rootOf(job()),
-            total = threadJobs(r).filter((x) => !x.empty).length;
-          const qty = standalone
-            ? total === 1
-              ? 'bericht'
-              : 'berichten'
-            : total === 1
-              ? 'opdracht'
-              : 'opdrachten';
-          return (
-            '<button class="' +
-            (active ? 'chosen' : '') +
-            '" data-project="' +
-            j.id +
-            '"' +
-            (active ? ' aria-current="true"' : '') +
-            '><b>' +
-            esc(projectName(r)) +
-            '</b><small class="' +
-            j.state +
-            '">' +
-            (j.state === 'Bezig' ? '● ' : '') +
-            esc(j.empty ? 'Nieuw' : j.state) +
-            ' · ' +
-            total +
-            ' ' +
-            qty +
-            '</small></button>'
-          );
-        })
-        .join('')
-    );
-  };
-  $('#projectList').innerHTML =
-    category('Losse chats', true) + category('Projecten', false) ||
-    '<small>Geen chats of projecten gevonden</small>';
+  window.chat2?.list(list,q);
   document
     .querySelectorAll('[data-project]')
     .forEach((b) => (b.onclick = () => choose(b.dataset.project)));
@@ -1938,7 +1881,7 @@ function viewTab() {
   $('#dialog').hidden = !show;
   $('#composer').hidden = !show || job()?.state === 'Wacht op jou';
   $('#idleInfo').hidden = show;
-  if (show && messagesKey === '') $('#dialog').scrollTop = $('#dialog').scrollHeight;
+  // chatRender restores the reading position after the conversation has changed.
 }
 
 function selfRequest(text) {
@@ -2238,6 +2181,7 @@ function chatRender() {
     switched = focused !== r;
   if (switched) {
     $('#chatIntent').value = 'auto';
+    window.chat2?.switchTo(focused,r);
     focused = r;
     $('#renameBox').hidden = true;
     $('aside').classList.remove('showQuota');
@@ -2245,7 +2189,7 @@ function chatRender() {
   }
   if (!j) return;
   if (switched) {
-    $('#message').value = sessionStorage.getItem(draftKey(r)) || '';
+    $('#message').value = chatDraft.getItem(draftKey(r)) || '';
     cancelVoice();
     hint();
   }
@@ -2259,7 +2203,7 @@ function chatRender() {
   $('#threadName').textContent = projectName(r);
   $('#threadState').textContent = j.empty ? 'Nieuw' : j.state;
   $('#queueMsg').hidden =
-    !j.project || (!busy.includes(j.id) && !waiting.some((x) => x.root === r));
+    (!j.project && !j.standalone) || !!window.studioChat?.forRoot(r) || (!busy.includes(j.id) && !waiting.some((x) => x.root === r));
   $('#chatStop').hidden = j.legacy || j.state !== 'Bezig';
   const list = threadJobs(r)
       .filter((x) => !x.empty)
@@ -2270,7 +2214,8 @@ function chatRender() {
         .map(
           (t) =>
             t.id +
-            t.state +
+            t.state + (t.partialAnswer||'') +
+            JSON.stringify(t.council?.workers?.map(w=>[w.name,w.model,w.state,w.activity])) + (t.team.at(-1)?.result?.length || 0) +
             (t.council?.phase || '') +
             (t.updateProgress
               ? JSON.stringify([t.updateProgress, t.council.steps.map((s) => s.state)])
@@ -2284,7 +2229,9 @@ function chatRender() {
   if (key !== messagesKey) {
     const d = $('#dialog'),
       atEnd = d.scrollHeight - d.scrollTop - d.clientHeight < 60;
-    d.innerHTML = list
+    const visibleTurns = window.chat2?.slice(list,r) || list;
+    const opened = new Set([...d.querySelectorAll('details[open]')].map(x=>x.closest('[data-turn]')?.dataset.turn+'|'+x.querySelector('summary')?.textContent));
+    d.innerHTML = visibleTurns
       .map((t) => {
         let time = new Date(t.created).toLocaleString('nl-NL', {
           day: 'numeric',
@@ -2326,39 +2273,12 @@ function chatRender() {
           '</div>';
         if (t.state === 'Wacht op jou') return mine + (window.projectDesk?.intake(t) || '');
         if (t.council && t.state === 'Bezig') answer = t.council.phase + '…';
-        if (t.council?.steps?.length)
-          answer =
-            (answer || '') +
-            '\n\n' +
-            t.council.steps
-              .map(
-                (s, i) =>
-                  i +
-                  1 +
-                  '. ' +
-                  s.title +
-                  ' · ' +
-                  s.state +
-                  (s.tests ? ' · ' + s.tests + ' tests' : ''),
-              )
-              .join('\n');
         return (
           mine +
           '<div class="turn" data-turn="' +
           t.id +
           '"><small>' +
-          esc(
-            t.team.length > 1
-              ? standalone
-                ? 'AI-team'
-                : 'Projectteam'
-              : (t.localReason ? t.localReason + ' · ' : '') + (t.team[0]?.model || 'Universe'),
-          ) +
-          '</small>' +
-          (t.council?.eco ? '<small class="ecoSummary">' + esc('Eco · '+t.council.eco.reason+' · '+t.council.eco.calls+' AI-aanroepen · '+t.council.eco.characters.toLocaleString('nl-NL')+' invoertekens · '+(t.council.eco.omitted||0)+' adviezen overgeslagen')+'</small>' : '') +
-          (window.projectDesk?.trace(t) || '') +
-          updateMeter(t) +
-          progressClock(t) +
+          'Universe</small>' + (window.chat2?.activity(t) || '') +
           (t.studio?.steps?.length
             ? '<details class="rbSteps"' +
               (t.state === 'Bezig' ? ' open' : '') +
@@ -2381,30 +2301,20 @@ function chatRender() {
                 .join('') +
               '</ol></details>'
             : '') +
-          studioReports(t) +
-          '<p>' +
-          formatAnswer(answer) +
-          '</p><button class="copyTurn" data-copy="' +
-          t.id +
-          '">Kopieer</button></div>'
+          studioReports(t) + '<div class="answerBody">' + formatAnswer(window.chat2?.answer(t,answer) ?? answer) + '</div>' + (window.chat2?.actions(t) || '') + '</div>'
         );
       })
       .join('');
     window.projectDesk?.attach(j);
-    if (!list.length)
+    if (!list.length && !rootJob(r)?.branchHistory?.length)
       d.innerHTML = standalone
         ? '<h2>Waar wil je het over hebben?</h2><p>Stel een vraag of voeg een bestand toe. Dit gesprek heeft geen projectmap.</p>'
         : '<h2>Waar wil je aan werken?</h2><p>Stel een vraag of beschrijf wat je wilt laten bouwen.</p>';
-    d.querySelectorAll('[data-copy]').forEach(
-      (b) =>
-        (b.onclick = async () => {
-          await navigator.clipboard.writeText(b.previousElementSibling.innerText);
-          b.textContent = 'Gekopieerd ✓';
-        }),
-    );
+    window.chat2?.decorate(d,r,list);
+    for (const x of d.querySelectorAll('details')) if(opened.has(x.closest('[data-turn]')?.dataset.turn+'|'+x.querySelector('summary')?.textContent)) x.open=true;
     messagesKey = key;
-    if (switched || atEnd || list.length === 1) {
-      d.scrollTop = d.scrollHeight;
+    if (switched || atEnd) {
+      d.scrollTop = switched ? window.chat2?.position(r) ?? d.scrollHeight : d.scrollHeight;
       $('#intakeStep')?.scrollIntoView({ block: 'start' });
     }
   }
@@ -2424,7 +2334,9 @@ function chatRender() {
             : currentQuota?.reason || '');
   mediaRow();
   $('#sendChat').disabled = blocked || sendingRoots.has(r);
+  window.chat2?.statusButton(j, blocked);
   window.studioChat?.paint(r);
+  window.chat2?.paint(r);
 }
 $('#searchProjects').oninput = sidebar;
 function panel(open) {
@@ -2467,11 +2379,11 @@ async function newStandalone() {
       j.empty &&
       !window.studioChat?.forRoot(j.id) &&
       j.title === 'Nieuwe chat' &&
-      !sessionStorage.getItem(draftKey(j.id)) &&
+      !chatDraft.getItem(draftKey(j.id)) &&
       !staged(j.id).length &&
       !sendingRoots.has(j.id),
   );
-  if (available) choose(available.id);
+  if (available && !window.chatOptions?.[available.id]?.archive && !window.chatOptions?.[available.id]?.pin && !window.chatOptions?.[available.id]?.collection) choose(available.id);
   else await action({ op: 'newChat' });
   if (job()?.standalone) $('#message').focus();
 }
@@ -2484,7 +2396,6 @@ $('#toChat').onclick = () => {
   tab = 'chat';
   $('aside').classList.remove('showQuota');
   viewTab();
-  $('#dialog').scrollTop = $('#dialog').scrollHeight;
   $('#message').focus();
 };
 $('#toAgent').onclick = () => {
@@ -2504,13 +2415,14 @@ $('#renameBox').onsubmit = async (e) => {
 };
 
 $('#message').oninput = () => {
-  sessionStorage.setItem(draftKey(focused), $('#message').value);
+  chatDraft.setItem(draftKey(focused), $('#message').value);
   hint();
   quotaUI();
 };
 $('#message').onkeydown = (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
+    if (window.chat2?.showStatus(e.target.value)) return;
     if (!$('#sendChat').disabled) $('#composer').requestSubmit();
     else if (!$('#queueMsg').hidden) $('#queueMsg').click();
   }
@@ -2529,6 +2441,7 @@ $('#composer').onsubmit = async (e) => {
       !studio && (job()?.standalone ? window.projectEdit.self(task, threadJobs(r)) : selfRequest(task))
     ),
     build = !studio && !editingUniverse && wantsChanges(task);
+  if(window.chat2?.showStatus(task))return;
   if (!task || !r || sendingRoots.has(r) || $('#sendChat').disabled) return;
   if (editingUniverse && (staged(r).length || /^\/universe$/i.test(task))) {
     $('#chatNotice').textContent = staged(r).length
@@ -2584,8 +2497,8 @@ $('#composer').onsubmit = async (e) => {
     if (!studio) projectDesk.reset(r);
     if (focused === r) $('#chatIntent').value = 'auto';
     pendingMedia.delete(r);
-    if (sessionStorage.getItem(draftKey(r))?.trim() === task)
-      sessionStorage.removeItem(draftKey(r));
+    if (chatDraft.getItem(draftKey(r))?.trim() === task)
+      chatDraft.removeItem(draftKey(r));
     if (focused === r) {
       if ($('#message').value.trim() === task) $('#message').value = '';
       $('#message').style.height = 'auto';
@@ -2754,7 +2667,6 @@ function choose(v) {
   panel(true);
   document.body.classList.remove('drawer');
   idle = null;
-  document.body.classList.remove('wide');
   tab = 'chat';
   messagesKey = '';
   demoStart = 0;
@@ -2798,6 +2710,7 @@ async function load() {
   $('#mediaHelp').hidden = !d.mediaReady;
   document.body.classList.toggle('projects', chatReady);
   $('#projects').hidden = !chatReady;
+  window.chatOptions = d.chatOptions || {};
   bin = d.trash || [];
   waiting = d.waiting || [];
   pausedQueues = d.queuePaused || [];
@@ -2891,13 +2804,14 @@ async function action(d) {
       throw Error(v);
     }
     await load();
-    if (d.op === 'create' || d.op === 'newChat') choose(v);
+    if (['create','newChat','branchChat'].includes(d.op)) choose(v);
     if (d.op === 'start') {
       choose(v);
       $('#task').value = '';
     }
   } catch (e) {
     $('#msg').textContent = e.message;
+    if (job() && tab==='chat') $('#chatNotice').textContent=e.message;
   } finally {
     sending = false;
   }

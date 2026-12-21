@@ -208,6 +208,7 @@ function apply({ root, dir, id, files, verifiedBatch = false }) {
   return {
     changed: done.map((f) => f.name),
     backup: done.some((f) => f.before),
+    revisions: done.map(f=>({name:f.name, hash:hash(Buffer.from(f.text)), prior:f.before?.hash||null, copy:f.before ? path.basename(backup) : null})),
     files: done.map((f) => ({ name: f.name, hash: hash(Buffer.from(f.text)) })),
   };
 }
@@ -366,6 +367,20 @@ function create({ base, dir, allJobs, chat, running, prefs }) {
       return rows;
     }
     const root = pathFor(id, items.scope);
+    if(key==='compare'){
+      const turn=allJobs().find(row=>row.id===items.turn && chat.rootId(row)===id && !row.selfEdit && (row.folder||'')===(items.scope||''));
+      const rev=turn?.council?.revisions?.find(entry=>entry.name===items.name);
+      if(!rev || !/^[a-zA-Z0-9-]{1,60}$/.test(id))throw Error('Geen vastgelegde versie.');
+      const current=read(root,rev.name);
+      if(!current || current.hash!==rev.hash)throw Error('Het bestand is intussen gewijzigd. Bekijk de huidige versie via Bestanden.');
+      let before=null;
+      if(rev.prior){
+        if(!/^[a-f0-9-]{36}$/.test(rev.copy))throw Error('Geen geldige kopie.');
+        before=read(path.join(dir,'local-backups',id,rev.copy),rev.name);
+        if(before?.hash!==rev.prior)throw Error('De vorige versie is niet meer beschikbaar.');
+      }
+      return {current,previous:before?.text??null}
+    }
     if (key === 'list')
       return { files: list(root), folders: grants[id] || [], access: prefs.read(id).access };
     if (key === 'read') return read(root, items.name);

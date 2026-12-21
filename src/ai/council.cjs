@@ -919,7 +919,9 @@ function create({
               fleet.prefs.read(root).access === 'read' || (fleet.prefs.read(root).access==='ask'&&!j.approved)
             )
               throw Error('Bestandstoegang veranderd.');
-            const changed = source.differences(before, source.revision(dirPath));
+            const after = source.revision(dirPath);
+            const changed = source.differences(before, after);
+            c.fileKinds = changed.slice(0,100).map(name=>!after.has(name)?'Verwijderd':!before.has(name)?'Nieuw':'Gewijzigd');
             if (!changed.length)
               throw Error(
                 'Geen wijziging in de zichtbare projectbestanden vastgesteld. ' +
@@ -951,6 +953,8 @@ function create({
             c.fixedTests = testIds.filter(id => failedTests.has(id));
             c.verification = report;
             c.changed = result.changed;
+            c.revisions = result.revisions;
+            c.fileKinds = result.revisions?.map(x=>x.prior?'Gewijzigd':'Nieuw');
             answer =
               'Opgeslagen in ' +
               result.changed.join(', ') +
