@@ -33,6 +33,20 @@ function locate(refresh = false) {
   return exe;
 }
 const extra = exe ? ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.3-astra'] : [];
+// On Windows the npm launcher starts a second process without windowsHide.
+function nativeCodex(js, arch = process.arch) {
+  const target = { x64: 'x86_64', arm64: 'aarch64' }[arch];
+  if (!target) return null;
+  const root = p.resolve(p.dirname(js), '..');
+  const pkg = 'codex-win32-' + arch;
+  for (const dir of [p.join(root, 'node_modules/@openai', pkg), p.join(root, '..', pkg), root]) {
+    for (const sub of ['bin', 'codex']) {
+      const file = p.join(dir, 'vendor', target + '-pc-windows-msvc', sub, 'codex.exe');
+      if (fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+    }
+  }
+  return null;
+}
 function runtime(preferDesktop = false, base = APP_ROOT) {
   const cli = locate();
   if (preferDesktop && cli) return { file: cli, args: [] };
@@ -42,6 +56,10 @@ function runtime(preferDesktop = false, base = APP_ROOT) {
     p.join(base, 'providers/codex/node_modules/@openai/codex/bin/codex.js'),
   ];
   const js = candidates.find((v) => v && fs.existsSync(v));
+  if (js && process.platform === 'win32') {
+    const file = nativeCodex(js) || cli;
+    if (file) return { file, args: [] };
+  }
   if (js) return { file: process.execPath, args: [js] };
   return cli ? { file: cli, args: [] } : null;
 }
@@ -52,4 +70,5 @@ module.exports = {
   locate,
   extra,
   runtime,
+  nativeCodex,
 };

@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.54.2
+
+Universe start de Windows-versie van Codex rechtstreeks op de achtergrond zodat de npm-launcher geen zwart consolevenster opent.
+
 ## v0.54.1
 
 Complexe vervolgvragen kunnen eerdere herinneringen weer ophalen zonder de fout tokens is not defined.
