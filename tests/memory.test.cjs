@@ -425,3 +425,13 @@ test('Een actieve update ziet nieuwe leerbronnen maar geen latere chatberichten'
   rows[0].text = 'Testing is also a surname.';
   assert.equal(read(), '');
 });
+
+test('complex Aurental follow-up uses text terms from earlier turns in both memory modes', (t) => {
+  const { m, jobs } = setup(t);
+  jobs.unshift(turn('village', 'Ontwerp D', 'Aurental gebruikt bergpercelen voor skidorpen.', 'r', 201));
+  const q = turn('later', 'Aurental ontwerp D. Hoe kan de speler extra grond kopen en dorpen en pistes bouwen zonder vast te lopen met te weinig budget? Geef 3 korte spelregels voor grond, bereikbaarheid en bouwkosten plus een UI-tip.', '', 'r', 400);
+  jobs.unshift(q);
+  for (const compact of [false, true]) {
+    assert.match(m.recall(jobs, q, '', compact), /bergpercelen/);
+  }
+});

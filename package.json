@@ -2,7 +2,7 @@
   "name": "agent-universe",
   "private": true,
   "main": "src/core/desktop-main.cjs",
-  "version": "0.54.0",
+  "version": "0.54.1",
   "productName": "Agent Universe Preview",
   "scripts": {
     "test": "node --test \"tests/*.test.cjs\"",

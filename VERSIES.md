@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.54.1
+
+Complexe vervolgvragen kunnen eerdere herinneringen weer ophalen zonder de fout tokens is not defined.
+
 ## v0.54.0
 
 - Chat 2.0 met concepten, vertakkingen, bewerken, zoeken via Ctrl+F en een verstelbaar gesprek naast het brein.

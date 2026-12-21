@@ -900,7 +900,7 @@ function create(dir, learning) {
       const relatedWords = new Set(concepts);
       for (const row of best) {
         if (!row.turn || !turns.has(row.turn)) continue;
-        for (const word of tokens(row)) {
+        for (const word of terms(row.text)) {
           if (word.length > 4) relatedWords.add(word);
           if (relatedWords.size >= concepts.length + 16) break;
         }
