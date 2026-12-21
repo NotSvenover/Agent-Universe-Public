@@ -126,14 +126,32 @@ function connections(files) {
   }
   return graph;
 }
+// Select the interface itself before modules that only mention design or chats.
+const chatAreas = [
+  [/message composer|chat composer|invoerveld/i, ['app.js', 'index.html', 'app.css', 'desktop-send.js'], ["$('#composer').onsubmit", 'id="composer"', '#composer {']],
+  [/conversation sidebar|chat sidebar|gesprekszijbalk/i, ['app.js', 'index.html', 'app.css', 'src/chat/chat.cjs'], ['function sidebar(', 'id="sidePanel"', '#sidePanel']],
+  [/agent overview|agentenoverzicht/i, ['app.js','app.css','index.html','ui/brain/memory.js'], ['function flow(', '#monitor','id="monitor"']],
+  [/visual redesign|chat (?:design|layout|interface)|chatweergave/i, ['app.css','index.html','app.js','panelen.css'], ['#dialog', 'id="thread"', 'function chatRender(']],
+  [/response quality and presentation|message rendering|berichtweergave/i, ['app.js','app.css','index.html','src/chat/chat.cjs'], ['function chatRender(', '#dialog','id="dialog"']],
+];
+function chatArea(title) {
+  const match = chatAreas.find(([pattern]) => pattern.test(title));
+  if (!match) return new Map();
+  return new Map(match[1].map((file, i) => [
+    file.includes('/') ? file : 'ui/app/' + file,
+    { weight: 420 - i * 70, anchor: match[2][i] },
+  ]));
+}
 function rank({ title, goal }, files, graph = connections(files)) {
+  const area = chatArea(title);
   const scores = new Map();
   const relevant = goal.split('\n').filter((line) => !/\b(?:not|never|avoid|niet|geen|unrelated|example)\b/i.test(line)).join('\n');
   const terms = [...new Set((title + '\n' + relevant).toLowerCase().match(/[a-z_][a-z0-9_]{3,}/g) || [])].slice(0, 100);
   const identifiers = new Set((relevant.match(/\b[A-Za-z_$][\w$]*\b/g) || []).filter((word) => /[a-z][A-Z]|[a-z]_[a-z]/.test(word)).map((word) => word.toLowerCase()));
   for (const [name, file] of files) {
-    let score = 0;
+    let score = area.get(name)?.weight || 0;
     if (
+      !area.has(name) &&
       /\.css$/i.test(name) &&
       !/css|stylesheet|styling|theme|layout|typography|kleur/i.test(title)
     )
@@ -175,4 +193,4 @@ function select(task, files = inventory()) {
     .slice(0, 10)
     .map((n) => files.get(n));
 }
-module.exports = { split, inventory, rank, select };
+module.exports = { split, inventory, rank, select, chatArea };

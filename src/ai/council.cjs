@@ -685,7 +685,7 @@ function create({
         leader.result = result;
         leader.end = Date.now();
         leader.state = j.state = 'Klaar';
-        c.phase = 'Getest en opgeslagen';
+        c.phase = c.previewFiles?.length ? 'Testkopie klaar voor beoordeling' : 'Getest en opgeslagen';
         return;
       }
       const prior = j.rootId ? chat.recent(allJobs(), j, true) : {};
