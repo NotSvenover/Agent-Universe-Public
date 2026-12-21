@@ -92,3 +92,80 @@ test('Vier losse deeltests worden pas na heruitvoering en onafhankelijke goedkeu
   assert.equal(Object.keys(j.council.steps[0].evidence[0].items).length, 4);
   assert.equal(j.council.steps[0].state, 'Getest');
 });
+test('Two unsuccessful attempts rotate within one group and preserve proof on restart', () => {
+  const target = '- First. - Second. - Third.';
+  let step = { itemChecks: { 0: { 1: { filename: 'saved' } } } };
+  const next = () => groups.focus(step, [target], 'Group 0 ' + target);
+  assert.equal(next().next, 0);
+  assert.equal(groups.advance(step, next()), false);
+  step = JSON.parse(JSON.stringify(step));
+  assert.equal(groups.advance(step, next()), true);
+  assert.equal(next().next, 2);
+  assert.equal(groups.advance(step, next()), false);
+  assert.equal(groups.advance(step, next()), true);
+  assert.equal(next().next, 0);
+  assert.deepEqual(step.itemChecks, { 0: { 1: { filename: 'saved' } } });
+  assert.equal(step.evidence, undefined);
+  step.itemChecks[0][0] = { filename: 'new' };
+  assert.equal(next().next, 2);
+});
+test('Rejected UI probes switch items inside a chapter without carrying stale layout feedback', async (t) => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'retry-items-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'tests'));
+  t.mock.method(check, 'stage', () => dir);
+  t.mock.method(require('../src/ai/continuous-update.cjs'), 'wait', async () => {});
+  const ctrl = new AbortController();
+  const steps = [
+    {
+      title: 'MESSAGE COMPOSER',
+      state: 'Open',
+      attempts: 0,
+      failedProbe: {
+        message: 'Supply a real node:test assertion importing a source module',
+        proposal: 'old panel width',
+        group: 'Group 0 - Input - Send',
+      },
+    },
+    { title: 'OTHER SECTION', state: 'Open', attempts: 0 },
+  ];
+  const j = {
+    id: 'test',
+    selfEdit: true,
+    task: 'Alleen een preview\n1. MESSAGE COMPOSER\n- Input\n- Send\n2. OTHER SECTION\n- Later',
+    team: [{}],
+    council: { steps, replayReview: true },
+  };
+  const seen = [];
+  t.mock.method(check, 'runTests', async (d, s, probe) => {
+    if (probe) throw Error('Assertion line 12');
+    return 1;
+  });
+  await assert.rejects(
+    work.run({
+      j,
+      dir,
+      models: ['Gemini'],
+      save() {},
+      allowed: () => true,
+      signal: ctrl.signal,
+      specialists: { plan: async () => true, write: (m, input, bg, fn) => fn(m, input) },
+      ask: async (m, p) => {
+        seen.push([p.match(/test item (\d+) first/)?.[1], p.includes('old panel width')]);
+        if (seen.length >= 3) ctrl.abort();
+        return JSON.stringify({
+          edits: [],
+          test: 'assert.equal(value,' + seen.length + ')',
+          remaining: '',
+        });
+      },
+    }),
+    { name: 'AbortError' },
+  );
+  assert.deepEqual(seen, [
+    ['0', false],
+    ['0', false],
+    ['1', false],
+  ]);
+  assert.equal(steps[1].attempts, 0);
+});

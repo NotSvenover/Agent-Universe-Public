@@ -63,6 +63,14 @@ test('Staged interface probes check HTML and CSS without a dummy import and stil
     '});',
   ].join('\n');
   assert.equal(await run(probe), 1);
+  const joined =
+    "const path=require('node:path'); const root=path.resolve(__dirname,'..');\n" +
+    probe.replace(/'ui\/([^']+)'/g, "path.join(root,'ui/$1')");
+  assert.equal(await run(joined), 1);
+  assert.equal(await run(joined.replaceAll("root,'ui/", "__dirname,'..','ui/")), 1);
+  await assert.rejects(run(joined.replaceAll("root,'ui/", "root,'../ui/")), /Supply a real/);
+  await assert.rejects(run(joined.replaceAll("root,'ui/", "unknown,'ui/")), /Supply a real/);
+  await assert.rejects(run(joined + "require('node:child_process')"), /Supply a real/);
   fs.writeFileSync(path.join(root, 'ui', 'app.css'), '#composer { display: none }');
   await assert.rejects(run(probe), /AssertionError|did not match|display/);
   await assert.rejects(run(probe + "require('node:child_process')"), /Supply a real/);

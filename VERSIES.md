@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.6
+
+Universe herkent ook vaste UI-paden via path.join en path.resolve. Na twee pogingen zonder nieuw bewijs wisselt het van deeldoel binnen de actieve testgroep. Oude foutmeldingen blijven na een geslaagde test niet meer de volgende opdracht sturen.
+
 ## v0.53.5
 
 De desktopapp behoudt het zoekpad voor Git bij systeemtests. Universe meet het chatpaneel bij mislukte breedtecontroles in Edge. De interne herstelpauze duurt maximaal twintig seconden en vervalt bij nieuwe deelresultaten. Limieten van aanbieders blijven gelden.

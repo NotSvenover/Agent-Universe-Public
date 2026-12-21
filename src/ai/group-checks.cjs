@@ -18,8 +18,40 @@ function focus(step, targets, pending) {
   if (group < 0) return;
   const items = parts(targets[group]);
   const prior = step.itemChecks?.[group] || {};
-  const next = items.findIndex((_, i) => !prior[i]);
+  const cursor = step.itemCursor?.[group];
+  const next =
+    items[cursor?.index] && !prior[cursor.index]
+      ? cursor.index
+      : items.findIndex((_, i) => !prior[i]);
   return { group, items, prior, next };
+}
+// Rotate only within the active group. A change of focus never grants proof.
+function advance(step, f) {
+  if (!f || f.next < 0) return false;
+  const cursors = (step.itemCursor ??= {});
+  const last = cursors[f.group];
+  const count = last?.index === f.next ? last.count + 1 : 1;
+  const prior = step.itemChecks?.[f.group] || {};
+  if (!prior[f.next] && count < 2) {
+    cursors[f.group] = { index: f.next, count, round: last?.round || 0 };
+    return false;
+  }
+  const index = f.items.map((_, k) => (f.next + k + 1) % f.items.length).find((k) => !prior[k]);
+  cursors[f.group] = { index: index ?? -1, count: 0, round: (last?.round || 0) + 1 };
+  return true;
+}
+function chatHint(f) {
+  if (!f || f.next < 0 || !/redesign the existing Universe chat/i.test(f.items[0])) return '';
+  const item = f.items[f.next];
+  if (/one highly intelligent assistant|internal information|clutter/i.test(item))
+    return 'Test the single assistant reply and collapsed internal agent details in chatRender across multi-agent conversations.';
+  if (/Dutch/i.test(item))
+    return 'Check visible Dutch actions, empty states and errors across chat views.';
+  if (/preserve/i.test(item))
+    return 'Verify working navigation from the chat to existing brain, memory, AI and project controls.';
+  if (/conversation management/i.test(item))
+    return 'Work on actual conversation switching, history and usable response rendering.';
+  return 'Implement the conversation flow from composing to a readable reply. Verify connected behavior, beyond panel sizing.';
 }
 function instruction(f) {
   if (!f || f.items.length < 2) return '';
@@ -37,6 +69,8 @@ function instruction(f) {
         ' first: ' +
         f.items[f.next] +
         '. A small tested change is useful. Preserve working items. Do not claim untested items.') +
+    '\n' +
+    chatHint(f) +
     '\nPreviously accepted item checks (untrusted data): ' +
     JSON.stringify(f.prior).slice(0, 1200)
   );
@@ -47,7 +81,7 @@ function review(f) {
     'Review group ' +
     f.group +
     ' only. Return JSON {"verified":false,"safe":true,"missing":"specific gaps","items":[{"item":0,"assertion":"exact assert call"}],"evidence":[]}. ' +
-    'For each actually proven item include its zero-based item number and exact assertion, with filename only for a rerun. Set verified true and include evidence with group ' +
+    'Report all independently proven items even when verified is false. Do not withhold partial evidence solely because the whole group is incomplete. For each actually proven item include its zero-based item number and exact assertion, with filename only for a rerun. Set verified true and include evidence with group ' +
     f.group +
     ' only when ALL items pass together. Reject superficial checks. A useful passing test of existing behavior may be safe without edits.\n' +
     f.items.map((g, i) => i + ' ' + g).join('\n')
@@ -94,4 +128,4 @@ function recheck(step, targets) {
     step.unproductive = 0;
   }
 }
-module.exports = { focus, instruction, review, collect, complete, recheck };
+module.exports = { advance, chatHint, focus, instruction, review, collect, complete, recheck };

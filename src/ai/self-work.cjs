@@ -517,7 +517,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     let shown, body;
     const build = (model) => {
       const compact = localModel(model) || gemmaCloud(model);
-      const focus = { ...part, goal: part.title + '\n' + (pendingGroups[0] || part.goal) };
+      const focus = { ...part, goal: part.title + '\n' + (part.title.endsWith(' · message rendering') ? part.goal : pendingGroups[0] || part.goal) };
       ({ shown, body } = context(files, selected, focus, requests, compact));
       if (compact) return compactPrompt(focus, body, selected, feedback) + checklist;
       return prompt(
@@ -540,7 +540,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   // can touch the staging directory, commit evidence or invoke a reviewer.
   delete c.preparing;
   let queued;
-  function prepare(i, current) {
+  function prepare(i, current, active) {
     if (
       queued ||
       i === undefined ||
@@ -571,12 +571,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       requests,
       attempts: step.attempts + 1,
     });
-    const query = [
+    const query = active?.query || [
       part.title,
       (pending[0] || part.goal).slice(0, 450),
       ...selected.slice(0, 3),
     ].join(' ');
-    const job = draft(part, pending, selected, requests, step.reason || '', '', singleGroup ? groupChecks.instruction(groupChecks.focus(step, requirements(part.goal), pending[0])) : '');
+    const job = active?.job || draft(part, pending, selected, requests, step.reason || '', '', singleGroup ? groupChecks.instruction(groupChecks.focus(step, requirements(part.goal), pending[0])) : '');
     const snapshot = new Map(files),
       stats = {},
       memory = recall?.(query);
@@ -792,6 +792,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         if(step.lastFocus) feedback = step.groupFeedback?.[step.focusIndex] || '';
         step.lastFocus = focus;
       }
+      if (continuous && /^Supply a real node:test/.test(step.failedProbe?.message || '')) {
+        // A preflight rejection was never a layout failure.
+        feedback = step.groupFeedback?.[step.focusIndex] || 'Use real UI file reads and runnable node:test assertions.';
+        delete step.failedProbe;
+      }
       if (continuous && step.failedProbe && !step.repairs?.length && step.failedProbe.group === focusGroups(targets, step)[0]) {
         const panel = require('../projects/panel-check.cjs');
         const diagnostic = await panel.diagnose(step, () => fs.readFileSync(path.join(dest, 'ui/app/app.css'), 'utf8'), signal);
@@ -887,12 +892,26 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         if (fix) pendingGroups.unshift(fix.goal);
         const checklist = singleGroup && !fix ? groupChecks.focus(step,targets,pendingGroups[0]) : undefined;
         if (checklist) step.lastFocus = pendingGroups[0];
+        const chatHint = groupChecks.chatHint(checklist);
+        if (chatHint && !requests.length) {
+          const order = /Dutch|navigation/.test(chatHint) ? ['index.html','app.js','app.css'] : ['app.js','index.html','app.css'];
+          const first = order.map(n=>'ui/app/'+n).filter(n=>files.has(n));
+          selected.splice(0,selected.length,...new Set([...first,...selected]));
+        }
         const query = [
           part.title,
+          ...(chatHint ? [chatHint] : []),
           (pendingGroups[0] || part.goal).slice(0, 450),
           ...selected.slice(0, 3),
         ].join(' ');
         const rollback = [];
+        const rotate = () => {
+          if (!continuous || !checklist || !groupChecks.advance(step, checklist)) return;
+          requests = step.requests = [];
+          previousProposal = '';
+          if (step.failedProbe && step.failedProbe.group === pendingGroups[0]) delete step.failedProbe;
+          feedback = step.reason = ('Change approach. Work on the indicated item using a different behavior or integration test. Do not redo passing tests. Last gap: ' + feedback.replace(/^(?:Change approach.*?Last gap: )+/, '')).slice(0,600);
+        };
         let proposalKey;
         try {
           let reply;
@@ -927,7 +946,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           }
           if (!reply) {
             const job = draft(
-              goalNow && !fix ? { ...part, goal: goalNow } : part,
+              chatHint ? { ...part, title: part.title + ' · message rendering', goal: chatHint } : goalNow && !fix ? { ...part, goal: goalNow } : part,
               pendingGroups,
               selected,
               requests,
@@ -935,7 +954,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               previousProposal,
               groupChecks.instruction(checklist),
             );
-            if (!attempt && !fix) prepare(i, candidates[0]);
+            if (!attempt && !fix) {
+              const parallel = chatHint ? {
+                query,
+                job: draft({ ...part, title: part.title + ' · message rendering', goal: chatHint }, pendingGroups, selected, requests, feedback, previousProposal, groupChecks.instruction(checklist))
+              } : undefined;
+              prepare(i, candidates[0], parallel);
+            }
             try {
               reply = await invoke(job.build, Math.max(0, attempt - 1), query, step, avoidAuthor);
             } finally {
@@ -1014,9 +1039,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             let passed;
             try {
               passed = await check.runTests(dest, signal, reply.test);
+            if (!fix && step.failedProbe && step.failedProbe.group === pendingGroups[0]) delete step.failedProbe;
             } catch (error) {
               guard();
-              if (continuous && !fix && pendingGroups[0]) {
+              if (continuous && !fix && pendingGroups[0] && !/^Supply a real node:test/.test(error.message)) {
                 step.failedProbe = {
                   group: pendingGroups[0],
                   message: String(error.message).slice(0, 700),
@@ -1146,6 +1172,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             feedback = step.reason = step.repairs?.[0]?.message || reason;
             if(checklist) (step.groupFeedback ??= {})[checklist.group] = step.reason;
             step.state = 'Deels getest';
+            if (!gained) rotate();
             persist();
             continue;
           }
@@ -1171,6 +1198,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             step.guard.rejected.push(proposalKey);
             step.guard.rejected = step.guard.rejected.slice(-128);
           }
+          if ((proposalKey || /Eerder afgewezen voorstel/.test(feedback)) && !requests.length && !/timeout|429|quota/i.test(feedback)) rotate();
           step.failedChecks = (step.failedChecks || 0) + 1;
           repair.finishRead(step);
           step.state = 'Open';

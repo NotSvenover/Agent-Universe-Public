@@ -103,15 +103,36 @@ function diagnostic(stdout) {
   return (frame ? 'Assertion line ' + frame[1] + '\n' : '') + detail.slice(0, 1950);
 }
 const system = require('./system-tests.cjs');
-// UI assets aren't CommonJS modules. Only allow direct references to
-// existing interface sources. All probes still run in the same sandbox.
+// Recognize static paths relative to the staged root or tests/ directory.
+// Never evaluate candidate expressions to resolve the path.
 function readsInterface(cwd, probe) {
   if (!/\brequire\(\s*['"](?:node:)?fs['"]\s*\)/.test(probe)) return false;
-  const reads = /\breadFileSync\s*\(\s*(['"])(ui\/(?:[\w-]+\/)*[\w.-]+\.(?:html|css|js))\1\s*,/g;
-  for (const [, , name] of probe.matchAll(reads)) {
+  const roots = new Set(['process.cwd()']);
+  for (const [, name] of probe.matchAll(
+    /\bconst\s+(\w+)\s*=\s*path\.(?:resolve|join)\(\s*__dirname\s*,\s*['"]\.\.['"]\s*\)/g,
+  ))
+    roots.add(name);
+  const names = [];
+  for (const [, , name] of probe.matchAll(/\breadFileSync\s*\(\s*(['"])([^'"\r\n]+)\1\s*[,)]/g))
+    names.push(name);
+  for (const [, base, args] of probe.matchAll(
+    /\breadFileSync\s*\(\s*path\.(?:join|resolve)\(\s*(\w+|process\.cwd\(\))((?:\s*,\s*['"][\w./-]+['"])+)\s*\)\s*[,)]/g,
+  )) {
+    const parts = Array.from(args.matchAll(/['"]([\w./-]+)['"]/g), (m) => m[1]);
+    if (base === '__dirname') {
+      if (parts[0] === '..') parts.shift();
+      else if (parts[0]?.startsWith('../')) parts[0] = parts[0].slice(3);
+      else continue;
+    } else if (!roots.has(base)) continue;
+    names.push(parts.join('/'));
+  }
+  for (const name of names) {
+    if (!/^ui\/(?:[\w-]+\/)*[\w.-]+\.(?:html|css|js)$/.test(name)) continue;
     try {
       if (source.read(cwd, name)) return true;
-    } catch { /* Missing, unreadable and linked files cannot establish coverage. */ }
+    } catch {
+      /* Missing, unreadable and linked files cannot establish coverage. */
+    }
   }
   return false;
 }
@@ -130,9 +151,16 @@ async function runTests(cwd, signal, probe, only) {
   for (const k of ['SystemRoot', 'PATH', 'ComSpec', 'WINDIR', 'PATHEXT'])
     if (process.env[k]) env[k] = process.env[k];
   if (process.platform === 'win32' && !probe) {
-    const dirs = [process.env.ProgramFiles, process.env.ProgramW6432, process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')];
-    const git = dirs.filter(Boolean).map(d=>path.join(d,'Git','cmd')).find(d=>fs.existsSync(path.join(d,'git.exe')));
-    if (git) env.PATH = [env.PATH,git].filter(Boolean).join(path.delimiter);
+    const dirs = [
+      process.env.ProgramFiles,
+      process.env.ProgramW6432,
+      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs'),
+    ];
+    const git = dirs
+      .filter(Boolean)
+      .map((d) => path.join(d, 'Git', 'cmd'))
+      .find((d) => fs.existsSync(path.join(d, 'git.exe')));
+    if (git) env.PATH = [env.PATH, git].filter(Boolean).join(path.delimiter);
   }
   try {
     let verified = 0;
