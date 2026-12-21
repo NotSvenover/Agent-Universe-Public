@@ -1,0 +1,512 @@
+body.atlasMode main #sidePanel.threadMode {
+  background: #101216;
+  color: #eef1f6;
+  font:
+    15px/1.55 'Segoe UI',
+    sans-serif;
+  container-type: inline-size;
+}
+body.atlasMode #sidePanel #thread {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto;
+  width: 100%;
+  gap: 8px;
+}
+body.atlasMode #sidePanel #conversationTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+body.atlasMode #sidePanel #threadName {
+  font:
+    600 17px/1.4 'Segoe UI',
+    sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.atlasMode #sidePanel #tabs {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 0 10px;
+  border-bottom: 1px solid #292e37;
+}
+body.atlasMode #sidePanel #tabs button,
+body.atlasMode #sidePanel #thread button:not(.primary) {
+  font:
+    500 13px 'Segoe UI',
+    sans-serif;
+  background: transparent;
+  color: #bec6d3;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  min-height: 30px;
+}
+#cxMore {
+  margin-left: auto;
+}
+html
+  body.atlasMode
+  #sidePanel
+  #thread
+  button:is(:hover, .on, [aria-pressed='true']):not(:disabled) {
+  background: #233334;
+  color: #9af7df;
+}
+#thread button:focus-visible,
+#projects button:focus-visible,
+#cxGrip:focus-visible {
+  outline: 2px solid #81edd4;
+  outline-offset: 1px;
+}
+#cxMenu:not([hidden]) {
+  position: absolute;
+  z-index: 25;
+  right: 2px;
+  top: 82px;
+  padding: 8px;
+  border: 1px solid #36404b;
+  box-shadow: 0 12px 30px #0007;
+  border-radius: 15px;
+  background: #1a1e24;
+  display: grid;
+  max-height: 70%;
+  overflow: auto;
+  width: min(236px, 95%);
+}
+#cxMenu button {
+  text-align: left;
+  padding: 8px;
+}
+#cxMenu label {
+  padding: 8px;
+  font-size: 12px;
+}
+#cxMenu select {
+  width: 100%;
+  margin-top: 5px;
+}
+#cxQuery:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#cxQuery input {
+  flex: 1;
+  min-width: 60px;
+}
+#cxQuery small {
+  white-space: nowrap;
+}
+body.atlasMode #sidePanel #dialog {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 12px 6px;
+  gap: 15px;
+  scrollbar-color: #454c57 transparent;
+  min-height: 0;
+}
+body.atlasMode #sidePanel #dialog[hidden] {
+  display: none;
+}
+body.atlasMode #sidePanel #dialog > * {
+  flex: none;
+  width: min(100%, 760px);
+  max-width: 100%;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+body.atlasMode #sidePanel #dialog > .turn:not(.mine) {
+  background: none;
+  border: none;
+  padding: 5px 1px 14px;
+}
+body.atlasMode #sidePanel #dialog .mine {
+  margin-left: auto;
+  margin-right: max(0px, calc((100% - 760px) / 2));
+  background: #222830;
+  color: #f5f7fb;
+  padding: 12px 16px;
+  width: fit-content;
+  max-width: min(86%, 632px);
+  border: 0;
+  border-radius: 19px 19px 5px 19px;
+}
+body.atlasMode #sidePanel #dialog .turn > small {
+  font: 600 12px 'Segoe UI';
+  letter-spacing: 0;
+  color: #9de7d7;
+}
+body.atlasMode #sidePanel #dialog .mine > small {
+  color: #acb7c8;
+}
+body.atlasMode #sidePanel #dialog .turn p {
+  font:
+    400 15.5px/1.65 'Segoe UI',
+    sans-serif;
+  margin: 0.32em 0;
+  white-space: pre-wrap;
+  color: #eef1f5;
+}
+#dialog .answerBody {
+  white-space: normal;
+}
+#dialog .answerBody :is(h2, h3, h4, h5) {
+  margin: 1em 0 0.45em;
+  line-height: 1.3;
+}
+#dialog .answerBody :first-child {
+  margin-top: 0.25em;
+}
+#dialog .answerBody :is(ul, ol) {
+  padding-left: 24px;
+  margin: 6px 0;
+}
+#dialog .answerBody blockquote {
+  margin: 8px 0;
+  border-left: 3px solid #64cbb3;
+  padding-left: 14px;
+}
+#dialog .tableScroll,
+#dialog .snippet {
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid #363b45;
+  margin: 12px 0;
+  background: #0a0c11;
+}
+#dialog table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+#dialog :is(th, td) {
+  padding: 8px 12px;
+  border: 1px solid #303743;
+  min-width: 88px;
+}
+#dialog .snippet header {
+  position: static;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #20252d;
+  color: #ced6e3;
+  height: auto;
+  padding: 5px 14px;
+  font-size: 12px;
+}
+#dialog .snippet pre {
+  margin: 0;
+  padding: 16px;
+  white-space: pre;
+  overflow: auto;
+}
+#dialog .snippet b {
+  color: #ad9dff;
+}
+#dialog code {
+  font:
+    14px/1.55 Consolas,
+    monospace;
+  color: #9ae6d4;
+}
+#dialog .cxHit {
+  outline: 2px solid #9de7d7;
+}
+#dialog .cxActions {
+  display: flex;
+  gap: 1px;
+  flex-wrap: wrap;
+}
+body.atlasMode #sidePanel #thread #dialog button {
+  font-size: 12px;
+  padding: 4px 6px;
+  color: #aab7ca;
+}
+body.atlasMode #sidePanel #dialog details.cxActivity {
+  background: none;
+  border: none;
+  padding: 3px 0;
+  font: 13px/1.6 'Segoe UI';
+  color: #afbccc;
+  white-space: normal;
+}
+#dialog .cxActivity summary {
+  cursor: pointer;
+}
+#dialog .cxActivity[open] {
+  margin-bottom: 10px;
+}
+#sidePanel #thread #cxBottom:not([hidden]) {
+  align-self: center;
+  background: #242a33;
+  border: 1px solid #394251;
+  border-radius: 18px;
+}
+body.atlasMode #sidePanel #thread #composer {
+  flex: none;
+  box-sizing: border-box;
+  margin: 0 auto;
+  width: min(100%, 790px);
+  padding: 10px 13px;
+  background: #1d2129;
+  border: 1px solid #363e49;
+  border-radius: 22px;
+  max-height: 50%;
+  overflow: auto;
+}
+body.atlasMode #sidePanel #thread #composer:focus-within {
+  border-color: #548b80;
+}
+body.atlasMode #sidePanel #thread #composer textarea {
+  resize: none;
+  border: none;
+  padding: 9px 5px;
+  color: #fff;
+  outline: none;
+  min-height: 46px;
+}
+body.atlasMode #sidePanel #thread #composer #sendChat {
+  border: none;
+  border-radius: 17px;
+  background: #96eed9;
+  padding: 7px 14px;
+  color: #102521;
+  font-weight: 600;
+}
+#composer #deskBar:not(.expanded) > :not(#teamPicker, #cxTools) {
+  display: none !important;
+}
+#composer #deskBar {
+  flex-wrap: wrap;
+}
+#composer :is(#help, #mediaHelp) {
+  display: none;
+}
+#composer:has(.expanded) :is(#help, #mediaHelp) {
+  display: block;
+}
+#composer #chatNotice:empty {
+  display: none;
+}
+#cxGrip {
+  position: absolute;
+  left: 0;
+  inset-block: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 4;
+}
+#cxGrip:hover {
+  background: #69ddbc55;
+}
+body.cxWide #cxGrip {
+  display: none;
+}
+html
+  body.atlasMode.panelOpen.cxWide
+  main:has(#sidePanel.threadMode:not(.showQuota)):not(:has(#amCard:not([hidden]))) {
+  grid-template-columns: 0 1fr !important;
+  grid-template-rows: 1fr !important;
+}
+html body.atlasMode.panelOpen.cxWide main #sidePanel.threadMode:not(.showQuota) {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100% !important;
+  height: 100% !important;
+}
+body.cxFocus.panelOpen:has(.threadMode) #atlasRail,
+body.cxFocus #threadState,
+body.cxFocus #tabs > :not(#chatControls, #cxMore) {
+  display: none !important;
+}
+html body.cxFocus.panelOpen:has(.threadMode) main {
+  margin-left: 0;
+}
+html body.atlasMode.drawer main #projects:not([hidden]) {
+  z-index: 80;
+  background: #15191f;
+  border-radius: 15px;
+  padding: 14px;
+  box-shadow: 0 16px 70px #0009;
+  font: 14px 'Segoe UI';
+}
+#projects #projectList button {
+  padding: 10px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+}
+#projects #projectList button.chosen,
+#projects #projectList button:hover {
+  background: #243335;
+}
+#projects #projectList h4 {
+  font-size: 12px;
+  color: #98acbe;
+  letter-spacing: 0;
+  margin: 18px 6px 5px;
+}
+@media (max-width: 900px) {
+  #cxGrip {
+    display: none;
+  }
+  html body.atlasMode.panelOpen main #sidePanel.threadMode:not(.showQuota) #thread {
+    min-height: 0;
+  }
+}
+@container (max-width:405px) {
+  #thread #tabs button svg {
+    display: none;
+  }
+  body.atlasMode #sidePanel #tabs button {
+    padding: 4px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #thread button,
+  #projects button {
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+}
+body.atlasMode #thread #wide {
+  display: inline-flex;
+}
+@media (max-width: 900px) {
+  html body.atlasMode.panelOpen.cxWide main:has(#sidePanel.threadMode) #sidePanel.threadMode {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+  }
+}
+body.atlasMode #sidePanel #thread #dialog strong {
+  font-family: inherit;
+  letter-spacing: normal;
+  color: inherit;
+  font-weight: 650;
+  text-transform: none;
+}
+body.atlasMode #sidePanel #thread #dialog .cxActions button {
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+}
+#dialog .cxActions svg {
+  width: 16px;
+  height: 16px;
+}
+#dialog .mine [data-edit] {
+  opacity: 0;
+}
+#dialog .mine:hover [data-edit],
+#dialog .mine:focus-within [data-edit] {
+  opacity: 1;
+}
+#sidePanel #thread #dialog .mine {
+  position: relative;
+  padding-right: 42px;
+}
+#dialog .mine [data-edit] {
+  position: absolute;
+  top: 6px;
+  right: 5px;
+}
+#dialog .mine [data-edit] svg {
+  width: 16px;
+}
+#thread #composer #deskBar:not(.expanded) {
+  float: left;
+  width: auto;
+  border: 0;
+  padding: 0;
+  margin: 0 6px 0 0;
+}
+#sidePanel #thread #composer #deskBar + div {
+  align-items: center;
+  min-height: 34px;
+}
+#sidePanel #thread #composer #message {
+  margin: 0 0 6px;
+}
+#thread #composer #deskBar {
+  max-width: 100%;
+}
+#sidePanel #thread #composer #sendChat {
+  margin-left: auto;
+}
+#sidePanel #thread #composer #chatNotice {
+  font-size: 12px;
+  margin: 0;
+}
+#sidePanel #thread #composer #chatNotice:empty {
+  display: none;
+}
+@container (max-width:425px) {
+  body.atlasMode #sidePanel #thread #composer #deskBar:not(.expanded) {
+    float: none;
+  }
+}
+.cxDiff {
+  width: min(90vw, 1160px);
+  max-height: 85dvh;
+  border: 1px solid #394451;
+  border-radius: 20px;
+  background: #12161c;
+  color: #eee;
+  padding: 22px;
+}
+.cxDiff > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.cxDiff section {
+  min-width: 0;
+  background: #191e26;
+  padding: 16px;
+  border-radius: 10px;
+}
+.cxDiff pre {
+  overflow: auto;
+  max-height: 50vh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cxDiff::backdrop {
+  background: #0009;
+}
+.cxDiff form {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+#dialog .cxChanges {
+  padding: 10px;
+  border-radius: 12px;
+}
+
+#chatControls:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+#chatControls [hidden], #chatControls[hidden] { display: none !important; }
+#chatControls #retry { max-width: min(185px, 55cqw); }
+body.atlasMode #sidePanel #thread #chatStop { color: #ffaba4; }
+body.atlasMode #sidePanel #thread #resume { color: #8af3d9; }
+#netAgents { max-width: 940px; margin: auto; overflow-wrap: anywhere; }
+#netAgents #monitor p { white-space: pre-wrap; }
+#dash #toAgent svg { margin-right: 5px; vertical-align: middle; }

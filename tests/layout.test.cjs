@@ -9,10 +9,14 @@ const page = require('../src/core/page.cjs');
 test('The local page assembles all UI modules in dependency order', () => {
   const html = page.render();
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.equal(scripts.length, 12);
+  assert.equal(scripts.length, 14);
   const intent = scripts.findIndex(([, s]) => s.includes('window.projectEdit = projectEdit'));
   const chat = scripts.findIndex(([, s]) => s.includes('function wantsChanges('));
   assert.ok(intent >= 0 && chat > intent);
+  const markup = scripts.findIndex(([,s])=>s.includes('function chatMarkup('));
+  const controls = scripts.findIndex(([,s])=>s.includes('window.chat2 ='));
+  assert.ok(markup >= 0 && markup < chat && controls > chat);
+  assert.match(html, /#cxGrip/);
   const context = { window: {} };
   vm.runInNewContext(scripts[intent][1], context);
   assert.equal(context.window.projectEdit('Maak een scherm dat niet flitst.'), true);
@@ -25,7 +29,7 @@ test('The local page assembles all UI modules in dependency order', () => {
   assert.ok(launch);
   assert.match(launch[1], /id="uvLaunch"/);
   assert.equal((launch[1].match(/<style>/g) || []).length, 1);
-  assert.equal((html.replace(launch[0], '').match(/<style>/g) || []).length, 9);
+  assert.equal((html.replace(launch[0], '').match(/<style>/g) || []).length, 10);
   assert.match(html, /id="rbActive"/);
   assert.match(html, /id="rbConnect"/);
   assert.match(html, /id="rbChecks"/);

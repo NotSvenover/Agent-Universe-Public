@@ -291,8 +291,7 @@
             <small id="threadState"></small>
           </div>
           <div id="tabs">
-            <button id="toChat">Gesprek</button><button id="toAgent">Agents</button
-            ><button id="wide" title="Gesprek vergroten of verkleinen">⤢</button
+            <button id="toChat">Gesprek</button><div id="chatControls"><button id="pause" hidden>Pauze na deze stap</button><label id="retryChoice" hidden>Model<select id="retry"></select></label><button id="resume" hidden>Hervatten</button><button id="chatStop" type="button" hidden>Stop</button></div><button id="wide" title="Gesprek vergroten of verkleinen">⤢</button
             ><button id="rename">Hernoem</button><button id="trash">Verwijder</button>
           </div>
           <form id="renameBox" hidden>
@@ -339,7 +338,6 @@
                 Dicteren</button
               ><span id="voiceInfo" role="status"></span
               ><button id="queueMsg" type="button" hidden>In wachtrij</button
-              ><button id="chatStop" type="button" hidden>Stop</button
               ><button id="sendChat" class="primary">Verstuur ↑</button>
             </div>
             <select
@@ -364,7 +362,7 @@
           </form>
         </div>
         <div id="idleInfo"></div>
-        <div id="monitor" hidden></div>
+
       </aside>
     </main>
     <!-- FreeSurfer fsaverage5 pial surfaces, Nilearn, rounded millimetres. See README. -->

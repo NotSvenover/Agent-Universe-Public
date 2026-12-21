@@ -4,6 +4,12 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.54.0
+
+- Chat 2.0 met concepten, vertakkingen, bewerken, zoeken via Ctrl+F en een verstelbaar gesprek naast het brein.
+- Pauzeren, hervatten en stoppen staan in het gesprek. Het agentoverzicht staat onder AI-netwerk.
+- Lange gesprekken laden in delen. Oudere berichten blijven beschikbaar.
+
 ## v0.53.16
 
 - De eindcontrole krijgt de oorspronkelijke opdracht bij een lijst met specialismen. Tests volgen adviezen tot in de opdracht aan de schrijver.

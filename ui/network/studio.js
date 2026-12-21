@@ -1380,6 +1380,11 @@
         'Geen modellen gevonden. Staat Ollama aan?';
   };
   close.onclick = () => dash.close();
+  el('netAgentMemory').onclick = () => {
+    dash.close();
+    if (document.body.classList.contains('cxWide')) window.chat2.toggleLayout();
+    el('amListAll').click();
+  };
   window.openNetwork = (tab = 'overview', model = '') => {
     currentRoot = rootOf(job()) || 'default';
     target = currentRoot;

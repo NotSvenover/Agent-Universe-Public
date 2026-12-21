@@ -248,6 +248,21 @@ window.projectDesk = (() => {
       note(e.message, true);
     }
   }
+  async function openReference(name) {
+    if(desk.open || !focused) return;
+    const target = focused;
+    owner = target;
+    scope = picked(target).scope;
+    $('#sdFilter').value = name;
+    $('#sdPath').value = '';
+    $('#sdLinkBox').hidden = true;
+    desk.showModal();
+    await reload();
+    if (!desk.open || target !== focused || owner !== target) return;
+    const i=files.filter(f=>f.name.toLowerCase().includes(name.toLowerCase())).findIndex(f=>f.name===name);
+    if(i < 0) return note('Dit bestand staat niet in de gekozen map.', true);
+    $('#sdPick').querySelector('[data-file="'+i+'"]')?.click();
+  }
   $('#deskOpen').onclick = () => {
     owner = focused;
     scope = picked(owner).scope;
@@ -483,5 +498,5 @@ window.projectDesk = (() => {
       }
     };
   }
-  return { controls, reset, selected, permission, trace, intake, attach, pref };
+  return { controls, reset, selected, permission, trace, intake, attach, pref, openReference };
 })();

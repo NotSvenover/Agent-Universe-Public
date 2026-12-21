@@ -13,6 +13,7 @@ const styles = [
 ];
 const panels = ['network/panel', 'updates/update', 'workspace/files'];
 const scripts = [
+  'app/answer',
   'app/app',
   'network/panel',
   'brain/scene',
@@ -30,6 +31,8 @@ styles.push('workspace/roblox');
 panels.push('workspace/roblox');
 scripts.push('workspace/roblox');
 
+scripts.push('app/chat2');
+styles.push('app/chat2');
 function render() {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   const css = styles.map((name) => '<style>\n' + read('ui/' + name + '.css') + '\n</style>');

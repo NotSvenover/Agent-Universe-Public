@@ -58,6 +58,10 @@ module.exports = (win, app, stop) => {
  const atlas=await api('atlas');
  return {eco:true,scheme:location.protocol, chat:state.jobs.some(j=>j.id===id),composer:!!document.querySelector('#composer'),rows:atlas.rows.length,models:(await api('models')).length,node:typeof require};
  })()`);
+      if (process.argv.includes('--chat-benchmark') && !process.argv.includes('--check-profile'))
+        await require('./chat-benchmark.cjs')(win);
+      if (process.argv.includes('--chat-check') && !process.argv.includes('--check-profile'))
+        await require('./chat2-desktop.cjs')(win);
       if (Array.isArray(result.rows)) {
         const digest = require('./desktop-transfer.cjs').digest;
         log(digest(result));

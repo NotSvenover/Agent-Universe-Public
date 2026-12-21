@@ -39,6 +39,7 @@ module.exports = function ({
   const latest = (r) => all().find((j) => chat.rootId(j) === r);
   const visible = () => all().filter((j) => !store.removed.includes(chat.rootId(j)));
   const state = () => ({
+    chatOptions: store.chatOptions || {},
     trash: store.removed
       .map(project)
       .filter(Boolean)
@@ -111,6 +112,34 @@ module.exports = function ({
       return id;
     }
     if (store.removed.includes(id)) throw Error('Project staat in de prullenbak');
+    if (op === 'chatOption') {
+      const options = store.chatOptions ??= {};
+      if (!/^[a-f0-9-]{36}$/i.test(id)) throw Error('Onbekend gesprek.');
+      const current = options[id] ??= {};
+      if (key === 'pin' || key === 'archive') current[key] = !!items;
+      else if (key === 'collection' && root.standalone) {
+        if (items && (!project(items)?.project || project(items).standalone || store.removed.includes(items)))
+          throw Error('Kies een bestaand project.');
+        current.collection = items || '';
+      } else throw Error('Onbekende instelling.');
+      commit();
+      return id;
+    }
+    if (op === 'branchChat') {
+      const thread = visible().filter(row=>chat.rootId(row)===id && !row.empty).reverse();
+      const cut = thread.findIndex(row=>row.id===key);
+      if (cut < 0 && key !== id) throw Error('Dit bericht is niet beschikbaar.');
+      const prior = [...(root.branchHistory || []), ...thread.slice(0,cut+1).map(row=>({
+        task:row.task, answer:row.state==='Klaar' ? row.team.at(-1)?.result || '' : ''
+      }))];
+      if (JSON.stringify(prior).length > 4000000) throw Error('Dit gesprek is te groot om te kopiëren.');
+      const next = uuid();
+      jobs.unshift({id:next,standalone:true,empty:true,title:('Kopie · '+chat.name(root)).slice(0,60),
+        created: Date.now(),state:'Klaar',task:'',branchHistory:prior,
+        team:[{name:'Assistent',role:'Gesprek zonder projectmap',model:'Universe',state:'Klaar',stage:0}]});
+      save();
+      return next;
+    }
     if (op === 'trash') {
       if (all().some((j) => chat.rootId(j) === id && (running.has(j.id) || j.state === 'Bezig')))
         throw Error('Stop eerst de lopende opdracht.');
@@ -118,7 +147,7 @@ module.exports = function ({
       if (!store.paused.includes(id)) store.paused.push(id);
     } else if (op === 'enqueue') {
       if (
-        !root.project ||
+        (!root.project && !(root.standalone && build === false && !scope && !selection?.length)) ||
         !Array.isArray(items) ||
         !items.length ||
         items.length > 10 ||
@@ -202,7 +231,7 @@ module.exports = function ({
         j.files = item.files;
         j.folder = item.folder;
         j.interviewRequested = item.interview;
-        j.explicitAsk = item.explicitAsk;
+        j.explicitAsk = !!item.explicitAsk || (j.standalone && !j.edit);
         if (!prepareTeam?.(j)) prepare(j);
         jobs.unshift(j);
         save();

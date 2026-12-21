@@ -43,7 +43,15 @@ function launch(waitFor = 0) {
 if (require.main === module) {
   try {
     if (process.argv.includes('--prepare')) prepare();
-    else launch();
+    else if (process.argv.includes('--chat-preview')) {
+      const preview = cp.spawn(prepare(), [root, '--chat-preview'], {
+        cwd: root,
+        windowsHide: false,
+        detached: true,
+        stdio: 'ignore',
+      });
+      preview.unref();
+    } else launch();
   } catch {
     console.error(
       'De desktopsoftware kon niet starten. Controleer internet, Node.js en npm. Je gegevens blijven bewaard.',
