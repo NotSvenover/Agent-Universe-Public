@@ -1,3 +1,4 @@
+const groups = require('./group-checks.cjs');
 const { split } = require('../projects/self-plan.cjs');
 const { requirements } = require('./self-work.cjs');
 
@@ -7,11 +8,37 @@ module.exports = function updateProgress(j) {
   const parts = split(j.selfTask || j.task);
   if (parts.length !== steps.length) return null;
   let total = 0,
-    proven = 0;
+    proven = 0,
+    checked = 0,
+    items = 0,
+    ready = 0,
+    gaps = 0,
+    chapter;
   for (const [i, part] of parts.entries()) {
-    const goals = requirements(part.goal);
-    total += goals.length;
-    proven += goals.filter((_, n) => steps[i].evidence?.[n]).length;
+    const step = steps[i],
+      goals = requirements(part.goal);
+    let count = 0,
+      size = 0;
+    for (const [k, goal] of goals.entries()) {
+      const n = groups.parts(goal).length;
+      total++;
+      size += n;
+      if (step.evidence?.[k]) {
+        proven++;
+        count += n;
+        continue;
+      }
+      const accepted = groups.accepted(step, k, n);
+      count += accepted.length;
+      if (accepted.length === n) {
+        if (step.groupReviews?.[k]?.missing) gaps++;
+        else ready++;
+      }
+    }
+    if (!chapter && step.state !== 'Getest')
+      chapter = { number: i + 1, checked: count, items: size };
+    items += size;
+    checked += count;
   }
-  return { proven, total };
+  return { proven, total, checked, items, ready, gaps, chapter };
 };

@@ -20,12 +20,39 @@ test('De balk volgt bewijs zonder pogingnummers of verouderde groepen mee te tel
   assert.equal(meter({}), '');
   assert.equal(progress({ ...j, selfEdit: false }), null);
   j.updateProgress = progress(j);
-  assert.deepEqual(j.updateProgress, { proven: 1, total: 3 });
+  assert.deepEqual(j.updateProgress, {
+    proven: 1,
+    total: 3,
+    checked: 4,
+    items: 6,
+    ready: 0,
+    gaps: 0,
+    chapter: { number: 1, checked: 4, items: 5 },
+  });
   assert.match(meter(j), /33%/);
+  assert.match(meter(j), /67%.*4 van 6 deelvereisten bewezen/);
   j.council.steps[0].evidence[1] = {};
   j.updateProgress = progress(j);
   j.state = 'Fout';
   assert.match(meter(j), /67%.*value="2" max="3".*Gestopt bij fout/);
   j.updateProgress = { proven: 200, total: 201 };
   assert.match(meter(j), /99%/);
+});
+
+test('Saved items count once, with separate review and repair status', () => {
+  const proof = { filename: 'self-0-1.test.cjs', assertion: 'assert.equal(a, true)' };
+  const step = { itemChecks: { 0: { 0: proof, 1: proof, 9: proof } } };
+  const job = {
+    selfEdit: true,
+    task: '1. FIRST SECTION\n- a\n- b\n2. NEXT SECTION\n- c',
+    council: { steps: [step, {}] },
+  };
+  assert.equal(progress(job).checked, 1);
+  step.itemChecks[0][1] = { ...proof, assertion: 'assert.equal(b, true)' };
+  assert.equal(progress(job).ready, 1);
+  assert.equal(progress(job).proven, 0);
+  step.groupReviews = { 0: { missing: 'integration' } };
+  assert.equal(progress(job).gaps, 1);
+  step.repairs = [{ file: proof.filename }];
+  assert.equal(progress(job).checked, 0);
 });

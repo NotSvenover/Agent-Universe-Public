@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.8
+
+Chat en Brein tonen deelvereisten en volledige testgroepen afzonderlijk. Universe controleert een volle groep in het actieve hoofdstuk opnieuw voordat het meer wijzigingen vraagt.
+
 ## v0.53.7
 
 Universe controleert direct geraakte UI-tests vóór het bewaren van een wijziging. Gegenereerde tests kunnen een exacte HTML-tag met extra toegankelijkheidskenmerken opnieuw controleren. De oorspronkelijke test blijft als back-up bewaard.

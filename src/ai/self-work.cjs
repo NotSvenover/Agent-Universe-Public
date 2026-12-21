@@ -364,6 +364,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       throw Error('De opgeslagen controlelijst hoort bij een andere fase-indeling.');
     Object.assign(cycle, previous.cycle);
     for (const f of previous.edits) {
+      if (f.name === 'ui/app/app.js' && files.get(f.name)?.hash !== f.hash)
+        require('./progress-migration.cjs').mergeMeter(f,files.get(f.name));
       if (files.get(f.name)?.hash !== f.hash)
         throw Error('De basis van de testkopie is gewijzigd.');
       source.check(f.name, f.text);
@@ -775,6 +777,34 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         if (!step.repairs.length) repair.resumeAfterRepair(steps, systemRepair);
         persist();
       }
+      if (singleGroup && continuous && !step.repairs?.length) {
+        const review = require('./group-review.cjs');
+        const targets = goals[i];
+        let approved=false;
+        for (const group of review.pending(step,targets)) {
+          guard();
+          update('Hoofdstuk ' + (i+1) + ' · Eindcontrole testgroep ' + (group.k+1));
+          const names=plan.rank({title:part.title,goal:group.goal},files);
+          specialists.clear?.();
+          try {
+            approved = await review.review({
+              dest,index:i,step,group,signal,runTest:check.runTests,
+              body:context(files,names,{...part,goal:group.goal}).body,
+              ask:input=>invoke(input,0,part.title,step,step.lastAuthor)
+            });
+          } catch(error) {
+            guard();
+            step.reason=String(error.message).slice(0,300);
+          }
+          guard();
+          persist();
+        }
+        if (approved && !outstanding(targets,step.evidence||{}).length && !step.reason) {
+          step.state='Getest';
+          persist();
+          continue;
+        }
+      }
       if (specialists && recovery.schedule(step, requirements(part.goal))) persist();
       if (step.state === 'Getest' || (!eligible(step) && (!specialists || step.specialistPass)))
         continue;
@@ -1173,6 +1203,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             if(checklist) (step.groupFeedback ??= {})[checklist.group] = step.reason;
             step.state = 'Deels getest';
             if (!gained) rotate();
+            if (continuous && checklist && require('./group-review.cjs').pending(step,targets).length) {
+              persist();
+              order.push(i);
+              break;
+            }
             persist();
             continue;
           }

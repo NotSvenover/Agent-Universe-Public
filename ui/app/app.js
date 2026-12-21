@@ -1193,6 +1193,25 @@ function updateMeter(j) {
     return '';
   const percent = proven === total ? 100 : Math.min(99, Math.round((proven * 100) / total));
   const status = j.state === 'Fout' ? 'Gestopt bij fout' : j.state === 'Bezig' ? 'Bezig' : j.state;
+  // Begin item progress
+  const { checked, items, ready, gaps, chapter } = j.updateProgress;
+  if (Number.isInteger(checked) && Number.isInteger(items) && items > 0 && checked >= 0 && checked <= items) {
+    const itemPercent = Math.min(checked === items ? 100 : 99, Math.round(100 * checked / items));
+    const label = (n, max, title, pct) =>
+      '<div><strong>' + pct + '%</strong> ' + n + ' van ' + max + ' ' + title + '</div>' +
+      '<progress aria-label="' + title + '" value="' + n + '" max="' + max + '"></progress>';
+    const pending = [
+      ready ? ready + ' wacht op eindcontrole' : '',
+      gaps ? gaps + ' extra bewijs nodig' : ''
+    ].filter(Boolean).join(' · ');
+    return '<div class="updateMeter">' +
+      label(checked, items, 'deelvereisten bewezen', itemPercent) +
+      label(proven, total, 'testgroepen goedgekeurd', percent) +
+      (chapter ? '<div>Hoofdstuk ' + chapter.number + ' · ' + chapter.checked + '/' + chapter.items + ' deelvereisten</div>' : '') +
+      (pending ? '<div>' + pending + '</div>' : '') +
+      '<div>' + esc(status) + ' · ' + j.council.steps.filter(s=>s.state==='Getest').length + '/' + j.council.steps.length + ' hoofdstukken getest</div></div>';
+  }
+  // End item progress
   return (
     '<div class="updateMeter"><div><strong>' +
     percent +

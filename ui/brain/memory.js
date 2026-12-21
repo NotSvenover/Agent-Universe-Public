@@ -480,7 +480,7 @@
     const summary = chapters
       ? chapters.filter((s) => s.state === 'Getest').length + '/' + chapters.length +
         ' hoofdstukken klaar · ' + chapters.reduce((n, s) => n + (s.tests || 0), 0) +
-        ' geslaagde deeltests · '
+        ' geslaagde tests (totaal) · '
       : '';
     const text = finished
       ? [...new Set(done.team.filter((a) => a.state === 'Klaar').map((a) => a.name))].join(' · ')

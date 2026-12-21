@@ -128,4 +128,31 @@ function recheck(step, targets) {
     step.unproductive = 0;
   }
 }
-module.exports = { advance, chatHint, focus, instruction, review, collect, complete, recheck };
+function accepted(step, k, n) {
+  const checks = step.itemChecks?.[k] || {};
+  const seen = new Set();
+  return Array.from({ length: n }, (_, i) => checks[i]).filter((x) => {
+    if (
+      !x ||
+      !/^self-\d+-\d+\.test\.cjs$/.test(x.filename) ||
+      !/^assert(?:\.\w+)?\s*\(/.test(x.assertion) ||
+      seen.has(x.assertion) ||
+      step.repairs?.some((r) => r.file === x.filename)
+    )
+      return false;
+    seen.add(x.assertion);
+    return true;
+  });
+}
+module.exports = {
+  parts,
+  accepted,
+  advance,
+  chatHint,
+  focus,
+  instruction,
+  review,
+  collect,
+  complete,
+  recheck,
+};
