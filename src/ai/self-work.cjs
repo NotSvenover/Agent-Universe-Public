@@ -814,11 +814,12 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         for (const group of review.pending(step,targets)) {
           guard();
           update('Hoofdstuk ' + (i+1) + ' · Eindcontrole testgroep ' + (group.k+1));
-          const names=plan.rank({title:part.title,goal:group.goal},files);
+          const scope = probes.reviewScope(part, group.items);
+          const names = scope ? ['src/ai/specialist-team.cjs', 'src/ai/specialist-fields.cjs', 'src/ai/self-work.cjs'].filter(name => files.has(name)) : plan.rank({title:part.title,goal:group.goal},files);
           specialists.clear?.();
           try {
             approved = await review.review({
-              dest,index:i,step,group,signal,runTest:check.runTests,
+              dest,index:i,step,group:scope ? {...group,goal:scope+'\n'+group.goal} : group,signal,runTest:check.runTests,
               body:context(files,names,{...part,goal:group.goal}).body,
               ask:input=>invoke(input,0,part.title,step,step.lastAuthor)
             });
@@ -1023,9 +1024,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               guard();
             }
           }
-          if (!reply && continuous && dispatch && !requests.length && !step.roleProbes?.[checklist.group+':'+checklist.next]) {
+          if (!reply && continuous && dispatch && !requests.length && step.roleProbes?.[checklist.group+':'+checklist.next] !== 'delivery') {
             const slot=checklist.group+':'+checklist.next;
-            (step.roleProbes ??= {})[slot]=true;
+            (step.roleProbes ??= {})[slot]='delivery';
             roleCheck = true;
             reply={edits:[],test:probes.roleProbe(dispatch.field),remaining:''};
             ({shown,body}=context(files,selected,{...part,goal:dispatch.goal}));
@@ -1192,7 +1193,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
                   Object.fromEntries(gemmaCloud(reviewer) && !checklist ? [...replay].slice(0, 1) : replay),
                 ),
                 'Use cumulative coverage, including the rerun tests. For an assertion from a rerun test include its exact filename in the evidence item.',
-                'Priority for this review: ' + (pendingGroups[0] || 'full integration'),
+                'Priority for this review: ' + (checklist ? probes.reviewScope(part, checklist.items) + ' ' : '') + (pendingGroups[0] || 'full integration'),
                 ...(singleGroup && !fix ? [] : pendingGroups.slice(1)),
                 'Include an evidence array of {"group":0,"assertion":"exact assert call copied from the candidate or a rerun test"} for proven groups only. Use the given group numbers. Supply a distinct assertion per group. No credit unless all items within that group are tested. Do not equate keywords, configuration or placeholder tests with behavior.',
                 roleCheck ? groupChecks.review(checklist) + '\nOnly consider item ' + checklist.next + ' here. Quote the exact role and duty assertion when proven.' : checklist ? groupChecks.review(checklist) : 'Return JSON only {"verified":true,"missing":"","safe":true} ONLY if the actual connected code and tests cover every requirement. Reject trivial tests, missing integrations, unverified claims and regressions. Otherwise set verified false and give concrete missing work. Set safe true only for connected, useful regression-tested partial changes without unsafe side effects or test weakening.',

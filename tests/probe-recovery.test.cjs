@@ -29,6 +29,11 @@ test('Specialist dispatch probes run against actual plan and reject unrelated re
       '\n\nOther work',
   };
   assert.equal(probes.target({ goal: 'Unrelated' }, { items, next: 1 }), undefined);
+  assert.equal(probes.reviewScope({ goal: 'Unrelated' }, items), '');
+  assert.match(
+    probes.reviewScope(part, items.slice(-4)),
+    /Security.*Testing.*Code review.*Integration.*Assign relevant/,
+  );
   const code = items
     .map((_, next) => '{\n' + probes.roleProbe(probes.target(part, { items, next }).field) + '\n}')
     .join('\n');
@@ -118,4 +123,10 @@ test('Changing only the test cannot resubmit a broken edit and vice versa', () =
     /invalid test/,
   );
   assert.equal(step.evidence, undefined);
+});
+
+test('Recovery distinguishes logic failures from presentation issues', () => {
+  const { diagnosis } = require('../src/ai/continuous-update.cjs');
+  assert.match(diagnosis({ message: 'dispatch rejected' }, 1), /state transitions/);
+  assert.match(diagnosis({ group: 'CSS', message: 'width' }, 1), /cascade/);
 });

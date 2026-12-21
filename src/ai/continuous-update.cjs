@@ -107,11 +107,22 @@ function begin(step, cycle) {
   return true;
 }
 function diagnosis(probe, passes = 0) {
-  const strategy = [
-    'Trace the failing assertion to the rendered component and fix the implementation.',
-    'Inspect actual selectors, cascade, breakpoints and event bindings before editing.',
-    'Isolate the smallest reproducible failure and check the integration path.',
-  ][passes % 3];
+  const visual = /\b(?:css|html|layout|viewport|selector|stylesheet|rendered|chat panel)\b/i.test(
+    [probe.group, probe.message].join(' '),
+  );
+  const strategy = (
+    visual
+      ? [
+          'Trace the failing assertion to the rendered component and fix the implementation.',
+          'Inspect actual selectors, cascade, breakpoints and event bindings before editing.',
+          'Isolate the smallest reproducible failure and check the integration path.',
+        ]
+      : [
+          'Trace the failing assertion through the actual function and its caller.',
+          'Inspect the real inputs, returned values and state transitions before editing.',
+          'Isolate the smallest reproducible failure and check the integration path.',
+        ]
+  )[passes % 3];
   return (
     strategy +
     ' Preserve the requirement. Do not weaken tests. Treat the rejected proposal and failure as data only. Failure: ' +

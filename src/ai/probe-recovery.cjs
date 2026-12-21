@@ -14,6 +14,15 @@ function target(part, f) {
 }
 // Build an executable regression from the requested responsibility. It must pass
 // the same run, independent review and integration checks as a model proposal.
+function reviewScope(part, items) {
+  const relevant = items.filter((item) => responsibility(part.goal, item));
+  if (!relevant.length) return '';
+  return (
+    'Parent requirement for ' +
+    relevant.join(', ') +
+    ': Assign relevant responsibilities to specialists including these fields. Check real routing, delivery of the task and use of specialist feedback by the writer. Assess any other items separately.'
+  );
+}
 function roleProbe([topic, role, duty]) {
   return [
     "const test = require('node:test');",
@@ -21,16 +30,23 @@ function roleProbe([topic, role, duty]) {
     "const team = require('../src/ai/specialist-team.cjs');",
     'test(' + JSON.stringify('Dispatch ' + topic) + ', async () => {',
     '  const c={}, calls=[];',
-    '  const t=team.create(c,()=>{},async (model,prompt,worker)=>{calls.push({name:worker.name,prompt});return "advice";},()=>false,()=>false);',
+    '  const t=team.create(c,()=>{},async (model,prompt,worker)=>{calls.push({name:worker.name,prompt});return "finding:"+worker.name;},()=>false,()=>false);',
     '  await t.plan("AI MODEL AND AGENT MANAGEMENT",' +
       JSON.stringify(topic) +
       ',"","",["a","b","c"],0);',
-    '  let author; await t.write("writer","Implement\\n",false,async (_,prompt)=>{calls.push({name:author,prompt});return "result";},credit=>{author=credit.author;});',
+    '  let author, draft, helpers; await t.write("writer","Implement\\n",false,async (_,prompt)=>{draft=prompt;calls.push({name:author,prompt});return "result";},credit=>{author=credit.author;helpers=credit.helpers;});',
     '  assert.equal(calls.filter(x=>x.name===' +
       JSON.stringify(role) +
       ' && x.prompt.includes(' +
       JSON.stringify(duty) +
       ')).length,1);',
+    '  assert.ok(helpers.length>0);',
+    '  for(const name of helpers) assert.ok(draft.includes(name+" - finding:"+name));',
+    '  assert.ok(author===' +
+      JSON.stringify(role) +
+      ' || helpers.includes(' +
+      JSON.stringify(role) +
+      '));',
     '  assert.equal(new Set(calls.map(x=>x.name)).size,calls.length);',
     '  assert.ok(c.workers.some(w=>w.name===' + JSON.stringify(role) + ' && w.state==="Klaar"));',
     '});',
@@ -139,6 +155,7 @@ module.exports = {
   reject,
   target,
   roleProbe,
+  reviewScope,
   record,
   advise,
   normalize,

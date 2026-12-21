@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.16
+
+- De eindcontrole krijgt de oorspronkelijke opdracht bij een lijst met specialismen. Tests volgen adviezen tot in de opdracht aan de schrijver.
+
 ## v0.53.15
 
 - Herstel herkenbare testpaden, onthoud afwijzingen per deeleis en voorkom herhaalde bronvragen bij groepswissels.
