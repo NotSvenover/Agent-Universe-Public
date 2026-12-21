@@ -1665,3 +1665,8 @@ body.roundViewer #atlasShell :is([data-am='dock'],
 #missionTime .agentRoster small {grid-column:1/-1;color:#aec8ca}
 
 #atlasShell #amChatLive .liveModels:not([hidden]) {white-space:normal;overflow-wrap:anywhere;color:var(--mint)}
+
+#missionTime > small {
+  display: block;
+  overflow-wrap: anywhere;
+}
