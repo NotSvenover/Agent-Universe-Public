@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.11
+
+Universe kan in een doorlopende update twee aparte programmeervoorstellen tegelijk voorbereiden. Elk voorstel wordt afzonderlijk gecontroleerd. Onafhankelijke zoekopdrachten bij het leren kunnen samen starten. Alle geheugenvormen zoomen uit tot 30%.
+
 ## v0.53.10
 
 Agents toont per ronde wie bezig is, wie klaar is en welke modellen meedoen. Het brein toont de actieve modellen naast de voortgang.

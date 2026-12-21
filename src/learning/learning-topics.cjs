@@ -455,11 +455,15 @@ async function plan(terms, catalog, signal, get = request, recent = new Set()) {
   const matches = new Set(),
     picks = [],
     missing = [];
-  for (const term of terms) {
+  // Search independent topics concurrently. Merge in input order for fair rotation.
+  const batches = await require("../ai/chapter-checks.cjs").pairs(terms, async term => {
     const exactGuides=docs.filter(d=>guides.trusted(d.area,d.url)&&normalize(d.area)===normalize(term));
     let items = [...new Set([...exactGuides,...rank(term, docs).filter((d) => suitable(term, d))])];
     if (!items.length && !group(term) && !tokens(term).includes('coding'))
       items = (await wiki(term, signal, get)).filter((d) => suitable(term, d));
+    return {term,items};
+  },signal);
+  for(const {term,items} of batches) {
     if (!items.length) missing.push(term);
     // Alternate new sources even when one topic has many more recent hits.
     picks.push(items.filter((doc) => !recent.has(doc.key)));

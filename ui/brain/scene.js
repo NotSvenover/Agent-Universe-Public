@@ -1569,28 +1569,22 @@ const createAtlasScene = ({ field, overlay, pick, tip, playing, progress, zoomCh
     invalidate();
   }
   function change(n, x = centerX, y = centerY) {
-    const next = clamp(n, 1, 7);
+    const next = clamp(n, 0.3, 7);
     const factor = next / target;
-    if (!focusItem) {
-      toX =
-        next === 1
-          ? 0
-          : clamp(
-              toX * factor + (x - centerX) * (1 - factor),
-              -width * next * 0.49,
-              width * next * 0.49,
-            );
-      toY =
-        next === 1
-          ? 0
-          : clamp(
-              toY * factor + (y - centerY) * (1 - factor),
-              -height * next * 0.5,
-              height * next * 0.5,
-            );
-    } else if (next === 1) {
+    if (next <= 1) {
       focusItem = null;
       toX = toY = 0;
+    } else if (!focusItem) {
+      toX = clamp(
+        toX * factor + (x - centerX) * (1 - factor),
+        -width * next * 0.49,
+        width * next * 0.49,
+      );
+      toY = clamp(
+        toY * factor + (y - centerY) * (1 - factor),
+        -height * next * 0.5,
+        height * next * 0.5,
+      );
     }
     target = next;
     zoomChanged(next);

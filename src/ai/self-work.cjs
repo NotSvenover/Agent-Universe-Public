@@ -1,5 +1,6 @@
 const fs = require('node:fs'),
   path = require('node:path');
+const lanes = require('./parallel-items.cjs');
 const chapter = require('./chapter-checks.cjs');
 const repair = require('./repair-tests.cjs');
 const groupChecks = require('./group-checks.cjs');
@@ -428,7 +429,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       return invoke(input, index, query, step, avoid);
     }
     const online = available.filter((m) => !localModel(m));
-    const choices = online.length ? online : available;
+    const pool = online.length ? online : available;
+    const free = pool.filter(m => !queued?.lane || m !== queued.model);
+    const choices = free.some(m => m !== avoid) ? free : pool;
     if(step.submission && typeof input==='string' && input.startsWith('Independent code review.')){
       const order=m=>/^Gemini .*Flash-Lite/.test(m)?0:/^gpt-/.test(m)?1:2;
       choices.sort((a,b)=>order(a)-order(b));
@@ -443,7 +446,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       guard();
       if (down.has(m)) return invoke(input, index, query, step, avoid, undefined, tried);
     }
-    if (background && !choices.includes(background)) throw Error('Model niet beschikbaar');
+    if (background && !available.includes(background)) throw Error('Model niet beschikbaar');
     if (typeof input === 'function') input = input(m);
     if (/daily-budget\.cjs|day budget|daily (?:limit|budget)|daglimiet|dagbudget/i.test(input)) {
       const at = input.indexOf('\n') + 1;
@@ -531,6 +534,38 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   // can touch the staging directory, commit evidence or invoke a reviewer.
   delete c.preparing;
   let queued;
+  function independent(i, checklist, primary, attempt, avoid) {
+    if (!continuous || queued || attempt >= 3 || !checklist || checklist.items.length < 2) return;
+    const available = candidates.filter(m => !down.has(m));
+    const online = available.filter(m => !localModel(m));
+    const main = chooseModel(online, Math.max(0, attempt - 1), avoid);
+    const model = lanes.partner(available, main, localModel, c.workers);
+    if (!model) return;
+    const part = parts[i];
+    const rank = goal => {
+      if (/redesign the existing Universe chat/i.test(checklist.items[0])) {
+        if (/preserve|Dutch|navigation/i.test(goal)) return ['ui/app/index.html'];
+        if (/polished|clean|modern|consistent|visual/i.test(goal)) return ['ui/app/app.css'];
+        return ['ui/app/app.js'];
+      }
+      return plan.rank({ title: goal.slice(0, 100), goal }, files);
+    };
+    const lane = lanes.pick(checklist, primary, files, rank, steps[i].attempts);
+    if (!lane) return;
+    const query = [part.title, lane.goal, lane.file].join(' ');
+    const task = { ...part, goal: lane.goal };
+    const instruction = '\nIndependent item. Only edit ' + lane.file +
+      '. Return a real patch and behavior test for this item alone. Never depend on another pending change.';
+    const job = draft(task, [lane.goal], [lane.file], [], '', '', instruction);
+    const stats = {}, snapshot = new Map(files), memory = recall?.(query);
+    const result = invoke(job.build, 0, query, stats, undefined, model)
+      .then(reply => ({reply}), () => null);
+    queued = {i, lane, job, model, snapshot, stats, memory, query, result};
+    c.preparing = {step:i+1, model, item:lane.next+1, file:lane.file};
+    save();
+    result.finally(() => { delete c.preparing; }).catch(() => {});
+    return lane;
+  }
   function prepare(i, current, active) {
     if (
       queued ||
@@ -910,7 +945,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         let shown, body;
         const pendingGroups = focusGroups(targets, step);
         if (fix) pendingGroups.unshift(fix.goal);
-        const checklist = singleGroup && !fix ? groupChecks.focus(step,targets,pendingGroups[0]) : undefined;
+        let checklist = singleGroup && !fix ? groupChecks.focus(step,targets,pendingGroups[0]) : undefined;
         if (checklist) step.lastFocus = pendingGroups[0];
         const chatHint = groupChecks.chatHint(checklist);
         if (chatHint && !requests.length) {
@@ -918,7 +953,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           const first = order.map(n=>'ui/app/'+n).filter(n=>files.has(n));
           selected.splice(0,selected.length,...new Set([...first,...selected]));
         }
-        const query = [
+        let query = [
           part.title,
           ...(chatHint ? [chatHint] : []),
           (pendingGroups[0] || part.goal).slice(0, 450),
@@ -935,7 +970,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         let proposalKey;
         try {
           let reply;
-          if (queued?.i === i) {
+          if (queued?.i === i && !(queued.lane && requests.length && !fix)) {
             const saved = queued;
             queued = undefined;
             const source = saved.job.source();
@@ -943,12 +978,19 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               source.shown &&
               [...source.shown.keys()].every((n) => files.get(n) === saved.snapshot.get(n)) &&
               saved.model !== avoidAuthor &&
-              saved.query === query &&
-              recall?.(query) === saved.memory
+              (saved.lane ? checklist && !requests.length && !fix : saved.query === query) &&
+              recall?.(saved.query) === saved.memory
             ) {
               const value = await saved.result;
               guard();
-              if (value && recall?.(query) === saved.memory) {
+              if (value && recall?.(saved.query) === saved.memory &&
+                  (!saved.lane || lanes.usable(saved.lane, checklist, value.reply, files, saved.snapshot))) {
+                if (saved.lane) {
+                  checklist = { ...checklist, next: saved.lane.next };
+                  query = saved.query;
+                  step.parallelItems = (step.parallelItems || 0) + 1;
+                  update(prefix + ' · Parallel voorstel testen · ' + saved.lane.file);
+                }
                 reply = value.reply;
                 ({ shown, body } = source);
                 leader.model = step.lastAuthor = saved.model;
@@ -965,16 +1007,17 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             }
           }
           if (!reply) {
+            const lane = !fix && !requests.length && independent(i, checklist, selected[0], attempt, avoidAuthor);
             const job = draft(
               chatHint ? { ...part, title: part.title + ' · message rendering', goal: chatHint } : goalNow && !fix ? { ...part, goal: goalNow } : part,
               pendingGroups,
-              selected,
+              lane ? selected.filter(n => n !== lane.file) : selected,
               requests,
               hints && goalNow === focus ? feedback.slice(0, 360) + '\n' + hints.message : feedback,
               previousProposal,
               groupChecks.instruction(checklist),
             );
-            if (!attempt && !fix) {
+            if (!attempt && !fix && !lane && !(continuous && checklist?.items.length > 1)) {
               const parallel = chatHint ? {
                 query,
                 job: draft({ ...part, title: part.title + ' · message rendering', goal: chatHint }, pendingGroups, selected, requests, feedback, previousProposal, groupChecks.instruction(checklist))
