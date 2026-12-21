@@ -23,7 +23,7 @@ async function verify(dest, edits, signal, runTest, original) {
     if (!fs.lstatSync(file).isFile()) throw Error('Ongeldige gedragstest');
     const body = fs.readFileSync(file, 'utf8');
     if (body === original) continue;
-    const paths = [...body.matchAll(/['"]\.\.\/((?:src|ui)\/[^'"]+)['"]/g)].map((m) => m[1]);
+    const paths = system.dependencies(body);
     const affected = paths.filter((n) => touched.has(n));
     if (!affected.length) continue;
     try {

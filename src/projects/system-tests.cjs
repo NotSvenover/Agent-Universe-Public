@@ -4,7 +4,7 @@ function valid(name) {
   return typeof name === 'string' && /^(?!self-\d+-\d+\.test\.cjs$)[\w.-]+\.test\.cjs$/.test(name);
 }
 function dependencies(body) {
-  return [...new Set([...body.matchAll(/['"]\.\.\/((?:src|ui)\/[\w./-]+)['"]/g)].map((m) => m[1]))];
+  return [...new Set([...body.matchAll(/['"](?:\.\.\/)?((?:src|ui)\/[\w./-]+)['"]/g)].map((m) => m[1]))];
 }
 function failures(cwd, stdout, files) {
   const result = new Map();
