@@ -110,7 +110,7 @@ function compactPrompt(part, body, names, feedback) {
     'Other paths: ' + names.slice(3, 10).join(' '),
     'Numbered source, gaps omitted:',
     body,
-    'Only change visible lines. Return JSON with edits array of {path,start,end,code} replacing inclusive 1-based lines, test (node:test JavaScript string using assert and require("../src/...") from tests/), remaining (unmet work). No markdown. Small patch and real behavior test under 450 tokens. If more context needed set read to [{path,line}], otherwise read: [].',
+    'Only change visible lines. Return JSON with edits array of {path,start,end,code} replacing inclusive 1-based lines, test (node:test JavaScript string using assert and either a direct UI file read or require("../src/...") from tests/), remaining (unmet work). No markdown. Small patch and real behavior test under 450 tokens. If more context needed set read to [{path,line}], otherwise read: [].',
     uiTestHint(names),
     feedback.slice(0, 650),
   ].join('\n');
@@ -236,7 +236,7 @@ function prompt(part, body, catalog, feedback) {
     uiTestHint(catalog),
     catalog[0]?.startsWith('ui/') ? '' : example(catalog),
     'Return one object immediately, with no introduction or progress messages. Implement the priority group with concrete behavioral tests for every bullet in it. Use edits: [] if already implemented. Report honest remaining work. Prefer a small change inside an existing function. Use the actual API from the provided source. Avoid modifying unrelated lines. Always include a nonempty runnable test using const assert = require("node:assert/strict"); const test = require("node:test"); and either require("../src/...") with the real path or directly read the relevant UI source. Never import network or launch command processes.',
-    'Return ONLY valid JSON. {"edits":[{"path":"existing path","start":10,"end":12,"code":"new lines without numeric prefixes"}],"test":"complete runnable node:test JS as a JSON string","summary":"what changed","remaining":"specific unmet requirements, empty string only if none"}. Replace inclusive line ranges shown above, retain needed lines. Include concrete behavior tests using require("node:test"), const assert=require("node:assert/strict") and require("../src/...") from tests/. No mocks of the behavior under test or trivial checks. Tests may write to os.tmpdir() only. If already implemented show proof with a passing behavioral test and edits: [].',
+    'Return ONLY valid JSON. {"edits":[{"path":"existing path","start":10,"end":12,"code":"new lines without numeric prefixes"}],"test":"complete runnable node:test JS as a JSON string","summary":"what changed","remaining":"specific unmet requirements, empty string only if none"}. Replace inclusive line ranges shown above, retain needed lines. Include concrete behavior tests using require("node:test"), const assert=require("node:assert/strict") and either a direct UI file read or require("../src/...") from tests/. No mocks of the behavior under test or trivial checks. Tests may write to os.tmpdir() only. If already implemented show proof with a passing behavioral test and edits: [].',
     feedback ? 'Last attempt, fix this problem:\n' + feedback : '',
   ].join('\n');
 }
@@ -321,10 +321,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     files = plan.inventory(),
     original = new Map(files);
   const record = path.join(dest, 'progress.json');
+  const automatic = parts.length > 1 && (previewOnly(j.task) || previewOnly(j.selfTask));
+  if (j.selfEdit && specialists && automatic && c.continueUntilTested == null)
+    c.continueUntilTested = true;
   const continuous = j.selfEdit && c.continueUntilTested === true && !!specialists;
   const continuation = require('./continuous-update.cjs');
   const goals = parts.map((p) => requirements(p.goal));
-  const singleGroup = parts.length > 1 && previewOnly(j.task);
+  const singleGroup = automatic;
   const cycle = {};
   const persist = () => {
     fs.writeFileSync(
@@ -615,6 +618,13 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       if (exhausted(step)) step.unproductive = 3;
       step.reason = 'Retry with a direct read of the real UI file and behavioral assertions. No shell, external services or skip.';
     }
+    if (continuous && exhausted(step) && step.state !== 'Getest' &&
+        !step.assertionRetry && !step.repairs?.length && /AssertionError|Assertion line/.test(step.reason || '')) {
+      step.assertionRetry = true;
+      step.unproductive = 2;
+      step.requests = [];
+      step.reason = continuation.diagnosis({ message: step.reason });
+    }
     step.chapterFirst = true;
     repair.finishRead(step);
   }
@@ -655,7 +665,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   }
   function nextPass() {
     if (!continuous || !continuation.prepare(steps, goals, cycle)) return false;
-    if(cycle.stalled>=3)throw Error('Drie rondes zonder nieuw bewijs. Testkopie bewaard voor gerichte reparatie.');
+    c.stalled = cycle.stalled;
     c.recoveryRound = cycle.round;
     persist();
     return true;
@@ -744,6 +754,10 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         previousProposal = '';
       const targets = requirements(part.goal);
       const focus = recovery.current(step, targets);
+      if (continuous && step.failedProbe?.group === focusGroups(targets, step)[0]) {
+        previousProposal = step.failedProbe.proposal;
+        feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
+      }
       const initialRank = plan.rank(
         focus ? { title: part.title + ' ' + focus, goal: focus } : part,
         files,
@@ -797,7 +811,11 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         const avoidAuthor = attempt || fix ? step.lastAuthor : undefined;
         step.state = 'Bezig';
         persist();
-        if(continuous)continuation.attempt(step);
+        if (continuous && !continuation.begin(step, cycle)) {
+          step.state = 'Open';
+          persist();
+          break;
+        }
         step.attempts++;
         step.unproductive = (step.unproductive || 0) + 1;
         const goalNow = recovery.current(step, targets);
@@ -943,7 +961,20 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
               requirePassedTests(await check.runTests(dest,signal,fix.system?undefined:fix.test,fix.system?[fix.system]:undefined));
               guard();
             }
-            const passed = await check.runTests(dest, signal, reply.test);
+            let passed;
+            try {
+              passed = await check.runTests(dest, signal, reply.test);
+            } catch (error) {
+              guard();
+              if (continuous && !fix && pendingGroups[0]) {
+                step.failedProbe = {
+                  group: pendingGroups[0],
+                  message: String(error.message).slice(0, 700),
+                  proposal: previousProposal.slice(0, 2200),
+                };
+              }
+              throw error;
+            }
             guard();
             return passed;
           }, (name) => source.read(dest, name)?.text);
@@ -1029,6 +1060,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             item.at = Date.now();
             if (item.filename === testName) Object.assign(item, credits.get(reply));
           }
+          if (step.failedProbe && targets.some((goal, k) => evidence[k] && step.failedProbe.group === 'Group ' + k + ' ' + goal)) delete step.failedProbe;
           step.evidence = evidence;
           for (const f of edits) files.set(f.name, f);
           rollback.length = 0;
@@ -1056,8 +1088,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             previousProposal = '';
             feedback = step.repairs[0].message;
           }
-          step.reason = feedback.slice(0, 280);
-          if(proposalKey && !/timeout|429|quota/i.test(feedback))step.guard.rejected.push(proposalKey);
+          if (continuous && step.failedProbe?.group === pendingGroups[0] && step.failedProbe.proposal === previousProposal.slice(0, 2200)) {
+            feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
+          }
+          step.reason = feedback.slice(0, 600);
+          if (proposalKey && !/timeout|429|quota/i.test(feedback)) {
+            step.guard.rejected.push(proposalKey);
+            step.guard.rejected = step.guard.rejected.slice(-128);
+          }
           step.failedChecks = (step.failedChecks || 0) + 1;
           repair.finishRead(step);
           step.state = 'Open';

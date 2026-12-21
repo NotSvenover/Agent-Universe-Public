@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.2
+
+Meerhoofdstukopdrachten voor een testversie hervatten open controles automatisch met oplopende wachttijd. Universe kiest gericht chatbestanden, kan HTML en CSS rechtstreeks toetsen en bewaart de testversie voor beoordeling. Pauzeren, stoppen en de ingestelde modelbudgetten blijven beschikbaar.
+
 ## v0.53.1
 
 Universe kan Windows-starters (.cmd en .bat) in de gekozen projectmap lezen en aanpassen. Bij vragen over ontbrekende code kan de app extra fragmenten ophalen. Bij een foutmelding van een starter controleert Universe de genoemde bestanden in de gekozen map. Dit werkt ook zonder Codex.

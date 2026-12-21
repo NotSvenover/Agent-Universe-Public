@@ -154,3 +154,92 @@ test('Een afgewezen externe bijdrage blijft open en start geen schrijfronde', as
   assert.equal(step.state, 'Open');
   assert.ok(!step.evidence?.[0]);
 });
+
+test('Een hoofdstuk geeft andere taken ruimte en bewaart afwijzingen na hervatten', () => {
+  const { begin, proposal } = require('../src/ai/continuous-update.cjs');
+  const step = { state: 'Open', evidence: {}, attempts: 8 };
+  const reply = { edits: [], test: 'assert.equal(width, 680)' };
+  for (let i = 0; i < 6; i++) assert.ok(begin(step, {}));
+  step.guard.rejected.push(proposal(step, reply));
+  const resumed = JSON.parse(JSON.stringify(step));
+  assert.equal(begin(resumed, {}), false);
+  assert.equal(resumed.unproductive, 4);
+  assert.ok(begin(resumed, { round: 1 }));
+  assert.throws(() => proposal(resumed, reply), /afgewezen/);
+});
+
+test('Preview herstelt na drie stille rondes en een mislukte breedtecontrole', async (t) => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'preview-retry-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'tests'));
+  t.mock.method(check, 'stage', () => dir);
+  const rounds = [];
+  t.mock.method(require('../src/ai/continuous-update.cjs'), 'wait', async (cycle) => {
+    rounds.push(cycle.round);
+    if (rounds.length > 10) throw Error('Geen voortgang');
+  });
+  const task =
+    'Alleen een preview\n1. MESSAGE COMPOSER\n- Display control\n2. OTHER SECTION\n- SeparateZZ';
+  const j = {
+    id: 'test',
+    selfEdit: true,
+    task,
+    team: [{}],
+    council: {
+      replayReview: true,
+      steps: [
+        {
+          title: 'MESSAGE COMPOSER',
+          state: 'Open',
+          attempts: 8,
+          unproductive: 4,
+          chapterFirst: true,
+          specialistPass: true,
+          focusedAttempts: { 0: true },
+        },
+        {
+          title: 'OTHER SECTION',
+          state: 'Getest',
+          attempts: 4,
+          evidence: { 0: { assertion: 'prior' } },
+        },
+      ],
+    },
+  };
+  let probes = 0,
+    corrected = false;
+  t.mock.method(check, 'runTests', async (d, s, probe) => {
+    if (probe && ++probes <= 8) throw Error('Assertion line 19: panel width');
+    return 1;
+  });
+  const specialists = { plan: async () => true, write: (model, input, bg, fn) => fn(model, input) };
+  let assertion;
+  await assert.rejects(
+    run({
+      j,
+      dir,
+      specialists,
+      models: ['Gemini'],
+      save() {},
+      allowed: () => true,
+      signal: new AbortController().signal,
+      ask: async (m, p) => {
+        if (p.startsWith('Independent'))
+          return JSON.stringify({
+            verified: true,
+            safe: true,
+            evidence: [{ group: 0, assertion }],
+          });
+        if (p.includes('panel width') && p.includes('Previous proposed')) corrected = true;
+        assertion = 'assert.equal(width,680) // ' + probes;
+        return JSON.stringify({ edits: [], test: assertion, remaining: '' });
+      },
+    }),
+    /Geen nieuwe bronwijzigingen/,
+  );
+  assert.ok(corrected);
+  assert.ok(rounds.includes(5));
+  assert.equal(j.council.steps[0].state, 'Getest');
+  assert.equal(j.council.steps[1].attempts, 4);
+  assert.equal(j.council.continueUntilTested, true);
+});

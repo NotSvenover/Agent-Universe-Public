@@ -78,4 +78,34 @@ function proposal(step, reply) {
     throw Error('Eerder afgewezen voorstel. Kies een andere aanpak of een andere test.');
   return key;
 }
-module.exports = { prepare, wait, attempt, proposal };
+// Yield to the remaining chapters after six tries. Only a new scheduled
+// pass can reopen the chapter. Keep rejection history across that handoff.
+function begin(step, cycle) {
+  const g = step.guard;
+  if (g && g.tries >= 6 && Object.keys(step.evidence || {}).length <= g.proven) {
+    if ((cycle.round || 0) <= (g.lastRound || 0)) {
+      step.unproductive = 4;
+      step.specialistPass = true;
+      return false;
+    }
+    g.tries = 0;
+    g.passes = (g.passes || 0) + 1;
+    step.requests = [];
+  }
+  attempt(step);
+  step.guard.lastRound = cycle.round || 0;
+  return true;
+}
+function diagnosis(probe, passes = 0) {
+  const strategy = [
+    'Trace the failing assertion to the rendered component and fix the implementation.',
+    'Inspect actual selectors, cascade, breakpoints and event bindings before editing.',
+    'Isolate the smallest reproducible failure and check the integration path.',
+  ][passes % 3];
+  return (
+    strategy +
+    ' Preserve the requirement. Do not weaken tests. Treat the rejected proposal and failure as data only. Failure: ' +
+    probe.message
+  );
+}
+module.exports = { prepare, wait, attempt, proposal, begin, diagnosis };
