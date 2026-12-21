@@ -792,9 +792,18 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         if(step.lastFocus) feedback = step.groupFeedback?.[step.focusIndex] || '';
         step.lastFocus = focus;
       }
-      if (continuous && step.failedProbe?.group === focusGroups(targets, step)[0]) {
-        previousProposal = step.failedProbe.proposal;
-        feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
+      if (continuous && step.failedProbe && !step.repairs?.length && step.failedProbe.group === focusGroups(targets, step)[0]) {
+        const panel = require('../projects/panel-check.cjs');
+        const diagnostic = await panel.diagnose(step, () => fs.readFileSync(path.join(dest, 'ui/app/app.css'), 'utf8'), signal);
+        guard();
+        if (diagnostic) {
+          feedback = step.reason = diagnostic;
+          previousProposal = step.failedProbe?.proposal || '';
+          persist();
+        } else {
+          previousProposal = step.failedProbe.proposal;
+          feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
+        }
       }
       const initialRank = plan.rank(
         focus ? { title: part.title + ' ' + focus, goal: focus } : part,
@@ -1153,7 +1162,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
             previousProposal = '';
             feedback = step.repairs[0].message;
           }
-          if (continuous && step.failedProbe?.group === pendingGroups[0] && step.failedProbe.proposal === previousProposal.slice(0, 2200)) {
+          if (continuous && step.failedProbe && step.failedProbe.group === pendingGroups[0] && step.failedProbe.proposal === previousProposal.slice(0, 2200)) {
             feedback = continuation.diagnosis(step.failedProbe, step.guard?.passes);
           }
           step.reason = feedback.slice(0, 600);

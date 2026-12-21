@@ -1,7 +1,15 @@
 const { setTimeout: sleep } = require('node:timers/promises');
+const maxRecoveryDelay = 20000;
 function score(steps) {
   return steps.reduce(
-    (n, s) => n + Object.keys(s.evidence || {}).length + Number(s.state === 'Getest'),
+    (n, s) =>
+      n +
+      Object.values(s.itemChecks || {}).reduce(
+        (sum, items) => sum + Object.keys(items || {}).length,
+        0,
+      ) +
+      Object.keys(s.evidence || {}).length +
+      Number(s.state === 'Getest'),
     0,
   );
 }
@@ -13,7 +21,7 @@ function prepare(steps, goals, cycle, now = Date.now()) {
   cycle.best = Math.max(work, cycle.best || 0);
   cycle.stalled = stalled;
   cycle.round = (cycle.round || 0) + 1;
-  cycle.nextAt = now + (stalled ? Math.min(900000, 30000 * 2 ** (stalled - 1)) : 0);
+  cycle.nextAt = now + (stalled ? Math.min(maxRecoveryDelay, 2000 * 2 ** (stalled - 1)) : 0);
   for (const [i, s] of steps.entries()) {
     if (s.state === 'Getest') continue;
     const missing = goals[i].map((_, k) => k).filter((k) => !s.evidence?.[k]);
@@ -41,7 +49,9 @@ function prepare(steps, goals, cycle, now = Date.now()) {
 }
 async function wait(cycle, signal, update, delay = sleep) {
   signal.throwIfAborted();
-  const remaining = cycle.nextAt - Date.now();
+  const now = Date.now();
+  if (cycle.nextAt > now + maxRecoveryDelay) cycle.nextAt = now + maxRecoveryDelay;
+  const remaining = cycle.nextAt - now;
   if (remaining > 0) {
     update(
       'Automatisch verder om ' +

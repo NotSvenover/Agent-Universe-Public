@@ -107,7 +107,14 @@ function start() {
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
   const bundled = path.join(root, 'runtime', 'node', 'node.exe');
   const node = live && (fs.existsSync(bundled) ? bundled : process.env.UNIVERSE_NODE);
-  if (node) env.PATH = path.dirname(node) + path.delimiter + (env.PATH || '');
+  if (node) {
+    // Windows exposes Path and PATH as aliases until the environment is copied.
+    const inherited = process.env.PATH || process.env.Path || '';
+    if (process.platform === 'win32') {
+      for (const key of Object.keys(env)) if (key.toUpperCase() === 'PATH') delete env[key];
+    }
+    env.PATH = [path.dirname(node), inherited].filter(Boolean).join(path.delimiter);
+  }
   if (live) {
     delete env.UNIVERSE_DATA;
     if (node) delete env.ELECTRON_RUN_AS_NODE;

@@ -129,6 +129,11 @@ async function runTests(cwd, signal, probe, only) {
   };
   for (const k of ['SystemRoot', 'PATH', 'ComSpec', 'WINDIR', 'PATHEXT'])
     if (process.env[k]) env[k] = process.env[k];
+  if (process.platform === 'win32' && !probe) {
+    const dirs = [process.env.ProgramFiles, process.env.ProgramW6432, process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')];
+    const git = dirs.filter(Boolean).map(d=>path.join(d,'Git','cmd')).find(d=>fs.existsSync(path.join(d,'git.exe')));
+    if (git) env.PATH = [env.PATH,git].filter(Boolean).join(path.delimiter);
+  }
   try {
     let verified = 0;
     const args = ['--test', '--test-reporter=spec'];

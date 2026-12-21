@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.5
+
+De desktopapp behoudt het zoekpad voor Git bij systeemtests. Universe meet het chatpaneel bij mislukte breedtecontroles in Edge. De interne herstelpauze duurt maximaal twintig seconden en vervalt bij nieuwe deelresultaten. Limieten van aanbieders blijven gelden.
+
 ## v0.53.4
 
 Universe werkt bij eigen updates eerst het oudste open hoofdstuk af. Het volgende hoofdstuk begint pas na de volledige regressietest. Ook na een herstart blijven eerdere wijzigingen en open controles bewaard.

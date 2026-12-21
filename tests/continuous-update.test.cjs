@@ -15,9 +15,18 @@ test('Open eisen rouleren, pauze stopt wachttijd en voortgang hervat direct', as
   assert.equal(s.focusIndex, 0);
   assert.ok(prepare(steps, goals, cycle, 20));
   assert.equal(s.focusIndex, 2);
-  assert.equal(cycle.nextAt, 30020);
+  assert.equal(cycle.nextAt, 2020);
   for (let i = 0; i < 8; i++) prepare(steps, goals, cycle, 100);
-  assert.equal(cycle.nextAt, 900100);
+  assert.equal(cycle.nextAt, 20100);
+  await wait(
+    { nextAt: Date.now() + 900000 },
+    new AbortController().signal,
+    () => {},
+    async (ms) => assert.equal(ms, 20000),
+  );
+  s.itemChecks = { 0: { first: {} } };
+  prepare(steps, goals, cycle, 100);
+  assert.equal(cycle.nextAt, 100);
   assert.deepEqual(done, { state: 'Getest' });
   const ctrl = new AbortController();
   const waiting = wait({ nextAt: Date.now() + 60000 }, ctrl.signal, () => {});
