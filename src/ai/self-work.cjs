@@ -1,5 +1,6 @@
 const fs = require('node:fs'),
   path = require('node:path');
+const chapter = require('./chapter-checks.cjs');
 const repair = require('./repair-tests.cjs');
 const groupChecks = require('./group-checks.cjs');
 const recovery = require('./focused-recovery.cjs');
@@ -168,7 +169,7 @@ function requirements(goal) {
   for (let i = 0; i < entries.length; i += 4) results.push(entries.slice(i, i + 4).join(' '));
   return results;
 }
-async function previousTests(dest, i, signal, focus, runTest = check.runTests, preferred = []) {
+async function previousTests(dest, i, signal, focus, runTest = check.runTests, preferred = [], verified = new Map()) {
   const folder = path.join(dest, 'tests');
   const terms = new Set(focus.toLowerCase().match(/[a-z]{5,}/g) || []);
   const choices = fs
@@ -187,14 +188,15 @@ async function previousTests(dest, i, signal, focus, runTest = check.runTests, p
     .sort((a, b) => b.score - a.score || b.name.localeCompare(a.name, 'en', { numeric: true }))
     .slice(0, Math.max(2, preferred.length));
   const passed = new Map();
-  for (const x of choices) {
+  const results = await chapter.pairs(choices, async (x) => {
     signal.throwIfAborted();
     try {
-      if ((await runTest(dest, signal, x.body)) > 0) passed.set(x.name, x.body);
+      return verified.get(x.name) === x.body || (await runTest(dest, signal, x.body)) > 0;
     } catch {
       signal.throwIfAborted();
     }
-  }
+  }, signal);
+  choices.forEach((x, i) => { if (results[i]) passed.set(x.name, x.body); });
   return passed;
 }
 function evidenceFor(targets, prior, proof, test, filename, replay = new Map()) {
@@ -411,7 +413,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
   // Context requests from older versions could stay pinned for every later round.
   for (const s of steps)
     if (s.attempts >= 4 && s.requests?.length && s.requestAt == null) s.requests = [];
-  const down = new Map();
+  const { down, record: recordLimit } = chapter.cooldowns(cycle, candidates, c);
   const invoke = async (input, index, query, step, avoid, background, tried = new Set()) => {
     const originalInput = input;
     guard();
@@ -420,9 +422,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     if (!available.length) {
       if (background || tried.size) throw Error('Geen ander beschikbaar model.');
       const wait = Math.min(...down.values()) - Date.now();
-      if (!Number.isFinite(wait) || wait > 66000) throw Error('Geen model meer beschikbaar.');
-      update('Tijdelijke modelgrens · automatisch verder binnen 65 seconden');
-      await require('node:timers/promises').setTimeout(Math.max(1, wait), undefined, { signal });
+      if (!Number.isFinite(wait) || (!continuous && wait > 66000)) throw Error('Geen model meer beschikbaar.');
+      update('Tijdelijke modelgrens · volgende controle over ' + Math.ceil(Math.min(wait,900000)/1000) + ' seconden');
+      await require('node:timers/promises').setTimeout(Math.max(1, Math.min(wait, 900000)), undefined, { signal });
       return invoke(input, index, query, step, avoid);
     }
     const online = available.filter((m) => !localModel(m));
@@ -489,22 +491,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       guard();
       const reason = String(err.message);
       const timeout = /timeout|timed out|operation was aborted/i.test(reason);
-      if (
-        !timeout &&
-        !/429|quota|limit|limiet|overload|503|unavailable|geen chattegoed|dagbudget|codex-reserve/i.test(
-          reason,
-        )
-      )
-        throw err;
-      const permanent = /daglimiet|daily|per day|dagbudget|codex-reserve|geen chattegoed/i.test(
-        reason,
-      );
-      down.set(m, permanent ? Infinity : Date.now() + (timeout ? 60000 : 65000));
-      if (/^gpt-/i.test(m) && /dagbudget|codex-reserve voor vandaag/i.test(reason)) {
-        c.daySkipped = true;
-        const reset = require('../usage/daily-budget.cjs').bounds(Date.now()).reset;
-        for (const other of candidates) if (/^gpt-/i.test(other)) down.set(other, reset);
-      }
+      if (!recordLimit(m, err)) throw err;
       tried.add(m);
       // A transport failure isn't a rejected proposal. Rebuild the prompt for
       // the replacement (including compact local context) without stacking memory.
@@ -516,12 +503,14 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
     }
   };
   function draft(part, pendingGroups, selected, requests, feedback, previousProposal, checklist = '') {
+    const index = parts.findIndex(p => p.title === part.title || part.title.startsWith(p.title + ' · '));
+    const contracts = chapter.contracts(dest, index, selected, feedback);
     let shown, body;
     const build = (model) => {
       const compact = localModel(model) || gemmaCloud(model);
       const focus = { ...part, goal: part.title + '\n' + (part.title.endsWith(' · message rendering') ? part.goal : pendingGroups[0] || part.goal) };
       ({ shown, body } = context(files, selected, focus, requests, compact));
-      if (compact) return compactPrompt(focus, body, selected, feedback) + checklist;
+      if (compact) return compactPrompt(focus, body, selected, feedback) + checklist + contracts.slice(0, 1300);
       return prompt(
         {
           ...part,
@@ -534,7 +523,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
         body,
         selected.slice(0, 20),
         feedback + '\n' + previousProposal.slice(0, 2200),
-      ) + checklist;
+      ) + checklist + contracts.slice(0, 2200);
     };
     return { build, source: () => ({ shown, body }) };
   }
@@ -868,6 +857,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           code,
           candidates.filter((m) => !down.has(m)),
           i,
+          recordLimit,
         );
         guard();
         if (exhausted(step) && helped && !step.specialistPass) {
@@ -1086,7 +1076,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           }, (name) => source.read(dest, name)?.text);
 
           guard();
-          await require('./affected-tests.cjs').verify(
+          const verified = await require('./affected-tests.cjs').verify(
             dest,
             edits,
             signal,
@@ -1095,7 +1085,7 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           );
           guard();
           const replay = step.tests
-            ? await previousTests(dest, i, signal, pendingGroups[0] || part.title, check.runTests, [...new Set(Object.values(checklist?.prior || {}).map(x=>x.filename))])
+            ? await previousTests(dest, i, signal, pendingGroups[0] || part.title, check.runTests, [...new Set(Object.values(checklist?.prior || {}).map(x=>x.filename))], verified)
             : new Map();
           guard();
           const author = leader.model;
@@ -1238,13 +1228,8 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
           repair.finishRead(step);
           step.state = 'Open';
           persist();
-          if (down.size === candidates.length && [...down.values()].every((t) => t === Infinity)) {
-            if (!continuous) throw Error('Geen model meer beschikbaar. Hervat later.');
-            update('Geen model beschikbaar · nieuwe controle over 15 minuten');
-            await require('node:timers/promises').setTimeout(900000, undefined, { signal });
-            guard();
-            down.clear();
-          }
+          if (!continuous && candidates.every(m => down.has(m)) && Math.min(...down.values()) > Date.now() + 66000)
+            throw Error('Geen model meer beschikbaar. Hervat later.');
         }
       }
       if (queued?.i === i) {
@@ -1268,6 +1253,9 @@ async function run({ j, dir, models, signal, ask, save, allowed, recall, special
       }
     }
     guard();
+    // Candidate checks already ran. A completed chapter must still pass the full suite.
+    if (continuous && sequential && activeChapter >= 0 && steps[activeChapter].state !== 'Getest' &&
+        (eligible(steps[activeChapter]) || nextPass())) continue;
     update('Volledige regressietest in testkopie');
     try {
       c.passed = requirePassedTests(await check.runTests(dest, signal));

@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.53.9
+
+Hoofdstukken bewaren eerdere testverwachtingen, controleren wijzigingen gericht en voeren onafhankelijke gedragstests per twee uit. De volledige testset blijft verplicht bij hoofdstukafronding. Tijdelijke modelgrenzen blijven bij hervatten bewaard.
+
 ## v0.53.8
 
 Chat en Brein tonen deelvereisten en volledige testgroepen afzonderlijk. Universe controleert een volle groep in het actieve hoofdstuk opnieuw voordat het meer wijzigingen vraagt.

@@ -75,7 +75,6 @@ test('Hervatten kiest het eerste open hoofdstuk en laat een later hoofdstuk wach
   await assert.rejects(run(), /Geen nieuwe bronwijzigingen/);
   assert.deepEqual(events, [
     'MESSAGE COMPOSER',
-    'suite',
     'MESSAGE COMPOSER',
     'suite',
     'OTHER SECTION',

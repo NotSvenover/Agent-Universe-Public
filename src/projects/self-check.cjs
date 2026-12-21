@@ -95,7 +95,7 @@ function patch(files, edits, shown) {
 function diagnostic(stdout) {
   const report = stdout.split('failing tests:').at(-1);
   // Keep the failing assertion even when a large diff pushes the stack off screen.
-  const frame = report.match(/standalone-check\.cjs:(\d+):\d+\)/);
+  const frame = report.match(/standalone-check(?:-[a-f0-9-]+)?\.cjs:(\d+):\d+\)/);
   const detail = report
     .split(/\r?\n/)
     .filter((line) => !/^\s*at /.test(line))
@@ -162,6 +162,7 @@ async function runTests(cwd, signal, probe, only) {
       .find((d) => fs.existsSync(path.join(d, 'git.exe')));
     if (git) env.PATH = [env.PATH, git].filter(Boolean).join(path.delimiter);
   }
+  let probePath;
   try {
     let verified = 0;
     const args = ['--test', '--test-reporter=spec'];
@@ -183,8 +184,9 @@ async function runTests(cwd, signal, probe, only) {
         throw Error(
           'Supply a real node:test assertion importing a source module or reading an existing UI file with fs.readFileSync("ui/app/index.html","utf8"). No shell, external services or skip.',
         );
-      const file = 'tests/standalone-check.cjs';
-      fs.writeFileSync(path.join(cwd, file), probe);
+      const file = 'tests/standalone-check-' + require('node:crypto').randomUUID() + '.cjs';
+      fs.writeFileSync(path.join(cwd, file), probe, {flag:'wx'});
+      probePath = path.join(cwd, file);
       args.unshift(
         '--permission',
         '--allow-fs-read=' + cwd,
@@ -257,6 +259,7 @@ async function runTests(cwd, signal, probe, only) {
       throw Error('No passing tests confirmed.');
     return n + verified;
   } finally {
+    if (probePath) fs.rmSync(probePath, {force:true});
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
   }
 }

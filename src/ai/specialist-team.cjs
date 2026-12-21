@@ -54,7 +54,7 @@ function create(c, save, ask, local, codex, scores) {
       helpers = [];
       c.workers = [];
     },
-    async plan(title, goal, reason, code, models, index) {
+    async plan(title, goal, reason, code, models, index, onUnavailable) {
       const lang=require('./languages.cjs');
       const experts=require('../memory/experience.cjs').prefer(lang.team(title+' '+goal), scores);
       author = lead(title);
@@ -92,7 +92,10 @@ function create(c, save, ask, local, codex, scores) {
             reason.slice(0, 350),
             code.slice(0, 4200),
           ].join('\n');
-          const text = await track(name, model, prompt, ask, true);
+          const text = await track(name, model, prompt, ask, true).catch(error => {
+            onUnavailable?.(model, error);
+            throw error;
+          });
           return { name, model, text: text.trim().slice(0, 500) };
         }),
       );

@@ -4,7 +4,22 @@ function valid(name) {
   return typeof name === 'string' && /^(?!self-\d+-\d+\.test\.cjs$)[\w.-]+\.test\.cjs$/.test(name);
 }
 function dependencies(body) {
-  return [...new Set([...body.matchAll(/['"](?:\.\.\/)?((?:src|ui)\/[\w./-]+)['"]/g)].map((m) => m[1]))];
+  const joined = [
+    ...body.matchAll(
+      /\b(?:join|resolve)\(\s*(?:__dirname|process\.cwd\(\))\s*,((?:\s*['\x22][\w./-]+['\x22]\s*,?)+)\)/g,
+    ),
+  ].map((m) =>
+    path.posix
+      .join(...[...m[1].matchAll(/['\x22]([\w./-]+)['\x22]/g)].map((x) => x[1]))
+      .replace(/^\.\.\//, ''),
+  );
+  return [
+    ...new Set(
+      [...body.matchAll(/['"](?:\.\.\/)?((?:src|ui)\/[\w./-]+)['"]/g)]
+        .map((m) => m[1])
+        .concat(joined.filter((x) => /^(src|ui)\//.test(x))),
+    ),
+  ];
 }
 function failures(cwd, stdout, files) {
   const result = new Map();
