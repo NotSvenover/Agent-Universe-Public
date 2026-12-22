@@ -4,6 +4,10 @@ Gebruik voor dagelijks gebruik de [nieuwste versie](README.md). De [volledige li
 
 De eerste 34 nummers zijn achteraf toegekend aan de opeenvolgende standen van de hoofdbranch. De datums zijn de oorspronkelijke commitdatums.
 
+## v0.54.3
+
+Universe herkent een oud procesnummer na een Windows-herstart en beschermt actieve sessies.
+
 ## v0.54.2
 
 Universe start de Windows-versie van Codex rechtstreeks op de achtergrond zodat de npm-launcher geen zwart consolevenster opent.

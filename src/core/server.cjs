@@ -21,12 +21,7 @@ const transfer = require('./desktop-transfer.cjs');
 const browserData = transfer.reader(dir);
 const desktopLock = p.join(dir, 'desktop-running.json');
 if(!process.env.UNIVERSE_DATA){
-  if(fs.existsSync(desktopLock)){
-    const lock=JSON.parse(fs.readFileSync(desktopLock));
-    if(!Number.isSafeInteger(lock.pid)||lock.pid<=0)throw Error('Controleer de appstatus');
-    try{ process.kill(lock.pid,0); throw Error('Desktopapp is al actief'); }
-    catch(e){if(e.code!=='ESRCH')throw e;fs.unlinkSync(desktopLock);}
-  }
+  require('./desktop-lock.cjs')(desktopLock);
   if(liveDesktop){
     fs.writeFileSync(desktopLock,JSON.stringify({pid:process.pid}),{flag:'wx'});
     process.on('exit',()=>{try{if(JSON.parse(fs.readFileSync(desktopLock)).pid===process.pid)fs.unlinkSync(desktopLock);}catch{}});
