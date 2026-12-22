@@ -15,3 +15,10 @@ for(const [term,title] of [['TikTok audience retention','Measure video audience 
   assert.equal(video.extract(result.queue[0],'Firefox tracking protection is unrelated to our learning focus.'),'');
  });
 }
+
+test('Skip known video subjects and stop once exhausted',()=>{
+ const terms=['viral video hooks'];
+ assert.equal(video.next(terms,0,q=>q==='Short-form video'),'Digital storytelling');
+ assert.equal(video.next(terms,1,()=>true),undefined);
+ assert.equal(video.next(['speaker tracking'],0),'Speaker diarisation');
+});

@@ -605,7 +605,9 @@ async function follow(terms, catalog, signal, recent, turn, get = request) {
   if(video){
     const rest=video.remaining.length?await follow(video.remaining,catalog,signal,recent,turn,get):[];
     if(video.queue.length)return [...video.queue,...rest];
-    const query=require('./video-guides.cjs').next(terms,turn);
+    const query=require('./video-guides.cjs').next(terms,turn,
+      title=>recent.has(hash('https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_')))));
+    if(!query)return rest;
     const results=await wiki(query,signal,get,true);
     const relevant=results.filter(d=>normalize(d.title)===normalize(query)).slice(0,1).filter(d=>!recent.has(d.key));
     return [...relevant,...rest];

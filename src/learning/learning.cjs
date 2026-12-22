@@ -624,6 +624,7 @@ function create(
                 (k) => now() - data.seen[k] < 86400000 || data.seen[k] >= status.start,
               ),
               ...data.facts.map((f) => f.key),
+              ...(Array.isArray(data.failed)||data.failed instanceof Set?data.failed:[]),
             ]);
             try {
               const found = await follow(round.topics, catalog, signal, seen, turn++);
@@ -640,9 +641,10 @@ function create(
               event(queue.length + ' extra bronnen gevonden');
               batch = queue.splice(0, 4);
             } else {
-              status.phase = 'Geen nieuwe resultaten · verder zoeken met andere termen';
+              status.phase = empty>=6 ? 'Geen nieuwe passende bronnen · wacht 5 minuten' : 'Geen nieuwe resultaten · verder zoeken met andere termen';
+              if(round.continuous)session.persist(round,status);
               await require('node:timers/promises').setTimeout(
-                Math.min(60000, 3000 * 2 ** Math.min(empty++, 5)),
+                empty>=6 ? 300000 : Math.min(60000, 3000 * 2 ** Math.min(empty++, 5)),
                 null,
                 { signal },
               );

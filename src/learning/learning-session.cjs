@@ -41,7 +41,10 @@ function create(dir, now, slot = 0) {
       failed,
       reviews,
     };
-    if (round.continuous) marker.continuous = true;
+    if (round.continuous) {
+      marker.continuous = true;
+      if(reason==='active'){marker.checkedAt=now();marker.waiting=!!status.phase?.startsWith('Geen nieuwe');}
+    }
     marker.withoutCodex = round.withoutCodex === true;
     marker.attempts = status.attempts || {};
     if (reason === 'active' && round.topics?.length) marker.topics = round.topics;

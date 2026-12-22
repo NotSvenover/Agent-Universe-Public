@@ -12,7 +12,21 @@ const documents = [["TikTok","Creative best practices for performance ads","ads.
 ["Twitch","Stream clips and highlights","dev.twitch.tv/docs/api/clips/","twitch"],
 ["WhisperX","Speaker diarization and word timestamps","raw.githubusercontent.com/m-bain/whisperX/main/README.md","speech"],
 ["FFmpeg","Video encoding and stream selection","ffmpeg.org/ffmpeg.html","ffmpeg"],
-["Google Research","AutoFlip video reframing","research.google/blog/autoflip-an-open-source-framework-for-intelligent-video-reframing/","reframing"]].map(([area,title,path,topic])=>({area,title,url:'https://'+path,topic}));
+["Google Research","AutoFlip video reframing","research.google/blog/autoflip-an-open-source-framework-for-intelligent-video-reframing/","reframing"],
+["YouTube","Compare Shorts engagement and audience retention","support.google.com/youtube/answer/12942217","engagement"],
+["YouTube","Understand content performance by format","support.google.com/youtube/answer/12220281","retention"],
+["YouTube","Archive and highlight past broadcasts","support.google.com/youtube/answer/6247592","twitch"],
+["Twitch","Finding broadcasts and highlights","dev.twitch.tv/docs/api/videos/","twitch"],
+["Twitch","Clip timestamps and broadcaster metadata","dev.twitch.tv/docs/api/reference/clips","twitch"],
+["Twitch","Monitor stream start and end events","dev.twitch.tv/docs/eventsub/reference/stream","twitch"],
+["PySceneDetect","Scene detection examples and thresholds","www.scenedetect.com/docs/latest/api.html","highlight"],
+["FFmpeg","Selecting video and subtitle streams","ffmpeg.org/ffprobe.html","ffmpeg"],
+["W3C","Caption cue layout and vertical alignment","www.w3.org/TR/webvtt1/","subtitles"],
+["W3C","Making videos accessible with captions","www.w3.org/WAI/media/av/","subtitles"],
+["W3C","Recording clear speech and background sound","www.w3.org/WAI/media/av/av-content/","composition"],
+["MDN","Audio compression and gain","developer.mozilla.org/en-US/docs/Web/API/DynamicsCompressorNode","composition"],
+["MDN","Video subtitle positioning and timing","developer.mozilla.org/en-US/docs/Web/API/VTTCue","subtitles"],
+["YouTube","Viewer retention and watch duration metrics","developers.google.com/youtube/analytics/metrics","retention"]].map(([area,title,path,topic])=>({area,title,url:'https://'+path,topic}));
 const interests = {
  hooks:/viral video hooks|short.form storytelling|gaming video storytelling|tiktok (?:content originality|audience retention)|video hooks/i,
  retention:/audience retention|viewer engagement|video storytelling|kijkersbehoud/i,
@@ -37,7 +51,7 @@ function extract(src,text){
  const topic=documents.find(d=>d.url===src.url)?.topic;
  if(!topic)return text;
  const focus={
- hooks:/hook|first .*seconds|creative|storytelling/i, retention:/retention|dips|spikes|intro/i,
+ hooks:/hook|first .*seconds|creative|storytelling|shorts/i, retention:/retention|dips|spikes|intro|watch time|watching/i,
  engagement:/engagement|watch time|duration/i, subtitles:/caption|subtitle|cue|timing/i,
  composition:/audio|sound|contrast|speech/i,ffmpeg:/crop|subtitle|video filter|stream selection|video stream/i,
  highlight:/scene|threshold|frame/i,speech:/timestamp|diariz|speaker|transcrib/i,
@@ -46,19 +60,20 @@ function extract(src,text){
  return text.split(/\n+|(?<=[.!?])\s+/).map(s=>s.trim()).filter(s=>s.length>42&&s.length<1300&&focus.test(s)&&!/^([#!`]|\[!)/.test(s)).slice(0,16).join('\n\n');
 }
 const searches={
- hooks:['Short-form video','Digital storytelling','Narrative hook'],
- retention:['Audience retention','Audience engagement'],
+ hooks:['Short-form video','Digital storytelling','Narrative hook','Story arc','Plot twist','Cliffhanger','Storytelling','Cold open'],
+ retention:['Audience retention','Audience engagement','Audience analysis','Audience measurement'],
  engagement:['Social media engagement'],
  subtitles:['Closed captioning','Kinetic typography','Subtitles'],
- composition:['Vertical video','Sound design','Video editing'],
+ composition:['Vertical video','Sound design','Video editing','Match cut','Jump cut','J cut','L cut','Audio normalization','Dynamic range compression','Noise reduction'],
  ffmpeg:['FFmpeg','Video processing'],
  highlight:['Shot transition detection','Video summarization'],
- speech:['Speaker diarisation','Speech recognition','Forced alignment'],
- twitch:['Twitch (service)','Live streaming'],
- reframing:['Pan and scan','Smart cropping']
+ speech:['Speaker diarisation','Speech recognition','Forced alignment','Voice activity detection','Speaker recognition'],
+ twitch:['Twitch (service)','Live streaming','Video game live streaming','Esports'],
+ reframing:['Pan and scan','Smart cropping','Object tracking','Optical flow','Motion estimation']
 };
-function next(terms,turn){
+function next(terms,turn,seen=()=>false){
  const queries=Object.keys(interests).filter(k=>terms.some(t=>interests[k].test(t))).flatMap(k=>searches[k]);
- return queries[turn%queries.length];
+ const start=turn%queries.length;
+ return queries.slice(start).concat(queries.slice(0,start)).find(q=>!seen(q));
 }
 module.exports={select,trusted,extract,next};
