@@ -246,15 +246,18 @@ async function download(src, signal) {
     signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
   });
   if (!r.ok || !r.body) throw Error('Bron niet bereikbaar');
+  const video=require('./video-guides.cjs');
+  const curated=video.trusted(src.area,src.url);
   const blocks = [];
   let n = 0;
   for await (const b of r.body) {
     n += b.length;
-    if (n > 1500000) throw Error('Bron te groot');
+    if (n > (curated ? 2500000 : 1500000)) throw Error('Bron te groot');
     blocks.push(b);
   }
   const text=Buffer.concat(blocks).toString('utf8'),guides=require('./guides.cjs');
- return guides.trusted(src.area,src.url)?guides.content(text):text;
+  if(curated) return video.extract(src,guides.content(text));
+  return guides.trusted(src.area,src.url)?guides.content(text):text;
 }
 // Generate only fixed matching expressions from the bundled vocabulary. No fetched text is code.
 function compile(keys) {

@@ -161,6 +161,7 @@ function start() {
       return;
     }
     if (ready) {
+      if (closing || !win || win.isDestroyed()) return;
       win.loadURL(home);
       return;
     }
@@ -174,7 +175,8 @@ function start() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => {
-    win?.show();
+    if (closing || !win || win.isDestroyed()) return;
+    win.show();
     win?.focus();
   });
   app.whenReady().then(async () => {
@@ -212,7 +214,8 @@ else {
     }
     session.defaultSession.webRequest.onBeforeRequest((d, done) => {
       const allowed =
-        d.webContentsId === win?.webContents.id &&
+        !closing && !!win && !win.isDestroyed() && !win.webContents.isDestroyed() &&
+        d.webContentsId === win.webContents.id &&
         d.url.startsWith(home) &&
         (d.resourceType === 'mainFrame' ? d.url === home : d.frame?.url === home);
 
@@ -221,6 +224,7 @@ else {
     protocol.handle(scheme, route);
     session.defaultSession.setPermissionRequestHandler((wc, permission, done, details) =>
       done(
+        !closing && !!win && !win.isDestroyed() && !wc?.isDestroyed() &&
         wc === win.webContents &&
           wc.getURL() === home &&
           permission === 'media' &&
@@ -254,12 +258,13 @@ else {
       if (url !== home) e.preventDefault();
     });
     win.once('ready-to-show', () => {
-      if (!smoke) win.show();
+      if (!smoke && !closing && !win.isDestroyed()) win.show();
     });
     win.on('close', async (e) => {
       if (closing) return;
       e.preventDefault();
       const state = await request({ check: true }).catch(() => ({ busy: true }));
+      if (closing || win.isDestroyed()) return;
       if (
         state.busy &&
         dialog.showMessageBoxSync(win, {

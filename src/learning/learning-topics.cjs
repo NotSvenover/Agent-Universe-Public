@@ -424,6 +424,11 @@ function suitable(term, doc) {
   return words.filter((w) => hits.has(w)).length >= 2;
 }
 async function plan(terms, catalog, signal, get = request, recent = new Set()) {
+  const video=require('./video-guides.cjs').select(terms,source,recent);
+  if(video){
+    const rest=video.remaining.length?await plan(video.remaining,catalog,signal,get,recent):{queue:[],total:0,missing:[],failed:[]};
+    return {...rest,queue:[...video.queue,...rest.queue],total:video.total+rest.total};
+  }
   terms = [...new Set(terms.flatMap(subjects))];
   const areas = new Set();
   for (const text of terms) {
@@ -596,6 +601,15 @@ const alternatives = [
   ],
 ];
 async function follow(terms, catalog, signal, recent, turn, get = request) {
+  const video=require('./video-guides.cjs').select(terms,source,recent);
+  if(video){
+    const rest=video.remaining.length?await follow(video.remaining,catalog,signal,recent,turn,get):[];
+    if(video.queue.length)return [...video.queue,...rest];
+    const query=require('./video-guides.cjs').next(terms,turn);
+    const results=await wiki(query,signal,get,true);
+    const relevant=results.filter(d=>normalize(d.title)===normalize(query)).slice(0,1).filter(d=>!recent.has(d.key));
+    return [...relevant,...rest];
+  }
   const variants = terms.map((t) => [
     t,
     ...alternatives.filter(([re]) => re.test(t)).flatMap(([, a]) => a),

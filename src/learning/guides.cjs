@@ -27,7 +27,7 @@ Python concurrency|docs.python.org/3/library/asyncio.html|asyncio python concurr
       return { area, url: 'https://' + host, title: area + ' ' + words, words };
     });
 function trusted(area, url) {
-  return entries.some((e) => area === e.area && url === e.url);
+  return require("./video-guides.cjs").trusted(area,url) || entries.some((e) => area === e.area && url === e.url);
 }
 function discover(terms, known, source) {
   const words = new Set(
